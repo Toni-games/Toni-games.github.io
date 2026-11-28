@@ -1,0 +1,70 @@
+name: Fabricar APK de Pulso
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'pulso/**'
+      - 'pulso-apk/**'
+      - '.github/workflows/pulso-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pulso-apk
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Copiar el juego
+        run: |
+          mkdir -p app/src/main/assets/fonts
+          cp ../pulso/index.html app/src/main/assets/index.html
+
+      - name: Fuentes para jugar sin internet
+        run: |
+          curl -fsSL -o app/src/main/assets/fonts/LilitaOne-Regular.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/lilitaone/LilitaOne-Regular.ttf || echo "Sin fuente Lilita One"
+          curl -fsSL -o app/src/main/assets/fonts/Nunito.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/nunito/Nunito%5Bwght%5D.ttf" || echo "Sin fuente Nunito"
+
+      - name: Llave de firma
+        run: base64 -d firma/pulso.keystore.b64 > app/pulso.keystore
+
+      - name: Fabricar la APK
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle --no-daemon assembleRelease 2>&1 | tee build.log
+          cp app/build/outputs/apk/release/app-release.apk ../Pulso.apk
+
+      - name: Publicar en Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: pulso-v2.0.${{ github.run_number }}
+          name: Pulso 2.0 (versión ${{ github.run_number }})
+          body: Descarga Pulso.apk en tu móvil Android y ábrelo para instalarlo. Si ya lo tenías, se instala encima y conservas tu progreso.
+          files: Pulso.apk
+          make_latest: true
+
+      - name: Avisar si falla
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          { echo "La fabricación de la APK de Pulso falló. Últimas líneas del registro:"; echo '```'; tail -n 150 build.log 2>/dev/null || echo "Sin registro"; echo '```'; } > fallo.md
+          gh issue create --title "Fallo al fabricar la APK de Pulso (#${{ github.run_number }})" --body-file fallo.md
