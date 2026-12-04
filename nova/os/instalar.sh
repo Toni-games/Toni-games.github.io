@@ -88,8 +88,19 @@ if [ -f /etc/default/grub ]; then
   update-grub || true
 fi
 update-initramfs -u || true
-systemctl daemon-reload
+# WiFi guardado por el instalador de Windows (si se instaló con cable, se configura aquí)
+if [ -s /root/nova-wifi.txt ]; then
+  SSID=$(sed -n 1p /root/nova-wifi.txt); PSK=$(sed -n 2p /root/nova-wifi.txt)
+  IF=$(ls -d /sys/class/net/*/wireless 2>/dev/null | head -1 | cut -d/ -f5)
+  if [ -n "$SSID" ] && [ -n "$IF" ] && ! grep -rqs "wpa-ssid" /etc/network/interfaces /etc/network/interfaces.d; then
+    printf 'allow-hotplug %s\niface %s inet dhcp\n    wpa-ssid "%s"\n    wpa-psk "%s"\n' "$IF" "$IF" "$SSID" "$PSK" > /etc/network/interfaces.d/nova-wifi
+    chmod 600 /etc/network/interfaces.d/nova-wifi
+  fi
+  rm -f /root/nova-wifi.txt
+fi
+[ -n "$NOVA_CHROOT" ] || systemctl daemon-reload
 systemctl enable nova-servidor.service nova-aplicar.service nova-actualizar.service
 systemctl set-default multi-user.target
+if [ -n "$NOVA_CHROOT" ]; then echo "=== NOVA OS instalado (desde el instalador automático) ==="; exit 0; fi
 echo; echo "=== ¡NOVA OS instalado! Se reinicia en 5 segundos y arrancará directamente en NOVA. ==="
 sleep 5; systemctl reboot
