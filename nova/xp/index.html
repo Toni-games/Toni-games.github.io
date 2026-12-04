@@ -1,28 +1,65 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NOVA para Windows XP</title><link rel="icon" href="../jugar/nova-icon.png">
+<title>NOVA · Descargas</title><link rel="icon" href="../jugar/nova-icon.png">
 <style>
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0e1022;color:#fff;font-family:'Segoe UI',Tahoma,Arial,sans-serif}
-.c{max-width:620px;padding:34px;background:#1a1d3a;border-radius:20px;text-align:center}
-img{width:110px;height:110px}h1{margin:10px 0 4px;font-size:34px}p{color:#c8cbe8;line-height:1.5}
-a.b{display:inline-block;margin:16px 0;padding:14px 30px;border-radius:30px;background:#fff;color:#14163a;font-weight:bold;font-size:18px;text-decoration:none}
-ol{text-align:left;color:#c8cbe8;line-height:1.7}small{color:#8a8db0}
+body{margin:0;background:#0e1022;color:#fff;font-family:'Segoe UI',Tahoma,Arial,sans-serif}
+.w{max-width:760px;margin:0 auto;padding:24px}
+.c{padding:28px 32px;background:#1a1d3a;border-radius:20px;margin:18px 0}
+.top{text-align:center}img{width:96px;height:96px}h1{margin:8px 0 4px;font-size:32px}h2{margin:0 0 6px;font-size:26px}h3{margin:22px 0 6px;color:#9cc0ff}
+p,li{color:#c8cbe8;line-height:1.6}
+a.b{display:inline-block;margin:10px 8px 10px 0;padding:13px 26px;border-radius:30px;background:#fff;color:#14163a;font-weight:bold;font-size:17px;text-decoration:none}
+a.b2{background:#3b5bdb;color:#fff}a{color:#8fb4ff}
+code{background:#0e1022;padding:3px 7px;border-radius:5px;color:#fff}
+.cmd{display:block;padding:12px;margin:8px 0;font-size:16px;word-break:break-all}
+.aviso{background:#3a1c22;border-left:4px solid #ff6b6b;padding:10px 14px;border-radius:6px;color:#ffd6d6}
+.nuevo{display:inline-block;background:#ffd43b;color:#222;font-weight:bold;font-size:13px;padding:3px 10px;border-radius:12px;vertical-align:middle}
+small{color:#8a8db0}
 </style></head>
-<body><div class="c">
-<img src="../jugar/nova-icon.png" alt="">
-<h1>NOVA para Windows XP</h1>
-<p>Versión básica de la consola: todos los juegos, con gráficos más sencillos para ordenadores antiguos.</p>
-<p id="msg">La descarga empieza sola en unos segundos…</p>
-<a class="b" href="NOVA-XP.zip" download>⬇ Descargar NOVA-XP.zip</a>
+<body><div class="w">
+<div class="top"><img src="../jugar/nova-icon.png" alt=""><h1>NOVA · Descargas</h1><small id="ver"></small></div>
+
+<div class="c">
+<h2>NOVA OS <span class="nuevo">NUEVO</span></h2>
+<p>Convierte el portátil en una consola: lo enciendes y sale directamente NOVA, sin Windows. Se actualiza sola.</p>
+<div class="aviso"><b>Ojo:</b> se <b>borra Windows XP</b> y todo lo que haya en el portátil. Copia antes lo que quieras guardar.</div>
+
+<h3>1. Prepara un pendrive (en tu PC normal)</h3>
 <ol>
-<li>Instala el navegador <b>Supermium</b> (32 bits): <b>github.com/win32ss/supermium</b> → Releases.</li>
-<li>Descomprime <b>NOVA-XP.zip</b> en una carpeta que no vayas a borrar.</li>
-<li>Haz doble clic en <b>Crear acceso directo.vbs</b> y abre NOVA desde el escritorio.</li>
+<li>Pendrive de <b>1 GB o más</b> (se borrará).</li>
+<li>Descarga Debian 12 de 32 bits: <a href="https://www.debian.org/releases/oldstable/debian-installer/">debian.org/releases/oldstable/debian-installer</a> → apartado <b>netinst</b> → <b>i386</b> (archivo <code>debian-12.x.x-i386-netinst.iso</code>, unos 650 MB).</li>
+<li>Descarga <a href="https://rufus.ie">Rufus</a>, elige el pendrive y esa ISO y pulsa <b>Empezar</b> (si pregunta, modo ISO).</li>
 </ol>
-<small id="ver"></small>
+<h3>2. Instala Debian en el portátil</h3>
+<ol>
+<li>Portátil apagado → mete el pendrive → enciéndelo pulsando <b>F12</b> varias veces → elige el USB.</li>
+<li>Elige <b>Install</b>. Idioma <b>Español</b>, país <b>España</b>, teclado <b>Español</b>.</li>
+<li>Conecta el WiFi cuando lo pida. Si falla, usa un <b>cable de red</b> al router (hace falta internet).</li>
+<li><b>Contraseña de root</b>: una fácil de recordar. Luego crea un usuario, por ejemplo <code>nova</code>.</li>
+<li>Particionado: <b>Guiado - utilizar todo el disco</b> → todo en una partición → <b>Sí</b>.</li>
+<li>En <b>Selección de programas</b>: <b>quita</b> "Entorno de escritorio Debian" y "GNOME". Deja solo <b>utilidades estándar del sistema</b>.</li>
+<li>GRUB: <b>Sí</b>, en el disco (<code>/dev/sda</code>). Al acabar quita el pendrive y reinicia.</li>
+</ol>
+<h3>3. Conviértelo en NOVA OS</h3>
+<ol>
+<li>En <code>login:</code> escribe <code>root</code> y su contraseña (no se ven las letras, es normal).</li>
+<li>Escribe esto y pulsa Enter:<code class="cmd">wget -qO- https://toni-games.github.io/nova/os/instalar.sh | bash</code></li>
+<li>Espera 10-30 minutos (verás los pasos 1/6 a 6/6). Se reinicia solo y arranca en <b>NOVA</b>.</li>
+</ol>
+<p><small>El botón ⏻ de NOVA apaga el portátil. Para arreglar algo: Ctrl + Alt + F2 (Ctrl + Alt + F1 vuelve a NOVA).</small></p>
+</div>
+
+<div class="c">
+<h2>NOVA para Windows XP</h2>
+<p>Si prefieres seguir con Windows XP: la consola en versión básica.</p>
+<a class="b" href="NOVA-XP.zip" download>⬇ NOVA-XP.zip</a><a class="b b2" href="s.html">⬇ Supermium (navegador necesario)</a>
+<ol>
+<li>Instala <b>Supermium</b> con el botón azul.</li>
+<li>Abre <b>NOVA-XP.zip</b> con WinRAR → <b>Extraer en</b> → una carpeta que no vayas a borrar.</li>
+<li>En la carpeta extraída, doble clic en <b>Crear acceso directo.vbs</b> y abre NOVA desde el escritorio.</li>
+</ol>
+</div>
 </div>
 <script>
-fetch('version.txt?x=' + Date.now()).then(r => r.text()).then(v => { document.getElementById('ver').textContent = 'Versión ' + v.trim(); }).catch(() => {});
-setTimeout(() => { location.href = 'NOVA-XP.zip'; document.getElementById('msg').textContent = 'Si la descarga no ha empezado, pulsa el botón.'; }, 1500);
+fetch('version.txt?x=' + Date.now()).then(function (r) { return r.text(); }).then(function (v) { document.getElementById('ver').textContent = 'Versión ' + v.trim(); }).catch(function () {});
 </script>
 </body></html>
