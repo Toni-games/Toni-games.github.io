@@ -82,7 +82,20 @@
   try { if (!lite && window.top !== window) lite = /[?&]lite=1/.test(window.top.location.search); } catch (e) {}
   try { if (!lite) lite = localStorage.getItem('novaLite') === '1'; } catch (e) {}
   window.NOVA_LITE = lite; if (!lite) return;
-  const pr = () => Math.max(0.2, Math.min(0.5, 400 / Math.max(1, innerWidth)));   // ~400 píxeles de ancho
+  // CSS: desenfoques y sombras de la interfaz son muy lentos sin tarjeta gráfica
+  const css = () => { try { const st = document.createElement('style'); st.textContent = '*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;filter:none!important;box-shadow:none!important;text-shadow:none!important}'; (document.head || document.documentElement).appendChild(st); } catch (e) {} };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', css); else css();
+  // 2D: los juegos que usan devicePixelRatio dibujan a la mitad de resolución (4 veces menos píxeles)
+  try { Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get() { return 0.5; } }); } catch (e) {}
+  // 2D: las sombras difuminadas y los filtros son lentísimos sin tarjeta gráfica → se desactivan
+  try {
+    const C = CanvasRenderingContext2D.prototype;
+    const d = Object.getOwnPropertyDescriptor(C, 'shadowBlur');
+    if (d && d.set) Object.defineProperty(C, 'shadowBlur', { configurable: true, get() { return 0; }, set() { d.set.call(this, 0); } });
+    const f = Object.getOwnPropertyDescriptor(C, 'filter');
+    if (f && f.set) Object.defineProperty(C, 'filter', { configurable: true, get() { return 'none'; }, set() {} });
+  } catch (e) {}
+  const pr = () => Math.max(0.2, Math.min(0.5, 320 / Math.max(1, innerWidth)));   // ~320 píxeles de ancho
   const wrap = Orig => {
     if (!Orig || Orig.__lite) return Orig;
     function LiteRenderer(p) {
