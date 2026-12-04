@@ -76,3 +76,30 @@
   // Tab / Inicio abren el menú rápido de la consola
   addEventListener('keydown', e => { if (e.code === 'Tab' || e.code === 'Home') { e.preventDefault(); try { parent.postMessage({ nova: 'key', code: e.code }, '*'); } catch (e2) {} } }, true);
 })();
+/* NOVA · modo básico (versión para Windows XP / ordenadores viejos): todo a muy poca resolución, sin suavizado ni sombras. */
+(function () {
+  let lite = /[?&]lite=1/.test(location.search);
+  try { if (!lite && window.top !== window) lite = /[?&]lite=1/.test(window.top.location.search); } catch (e) {}
+  try { if (!lite) lite = localStorage.getItem('novaLite') === '1'; } catch (e) {}
+  window.NOVA_LITE = lite; if (!lite) return;
+  const pr = () => Math.max(0.2, Math.min(0.5, 400 / Math.max(1, innerWidth)));   // ~400 píxeles de ancho
+  const wrap = Orig => {
+    if (!Orig || Orig.__lite) return Orig;
+    function LiteRenderer(p) {
+      p = Object.assign({}, p || {}, { antialias: false, powerPreference: 'low-power', precision: 'mediump' });
+      const r = new Orig(p), sp = r.setPixelRatio.bind(r); r.setPixelRatio = () => sp(pr()); sp(pr());
+      try { Object.defineProperty(r.shadowMap, 'enabled', { get: () => false, set() {} }); } catch (e) {}
+      try { r.domElement.style.imageRendering = 'auto'; } catch (e) {}
+      return r;
+    }
+    LiteRenderer.prototype = Orig.prototype; LiteRenderer.__lite = true; return LiteRenderer;
+  };
+  const hook = obj => {
+    if (!obj || typeof obj !== 'object' || obj.__liteHooked) return; obj.__liteHooked = true;
+    let R0 = obj.WebGLRenderer;
+    if (R0) obj.WebGLRenderer = wrap(R0);
+    else try { Object.defineProperty(obj, 'WebGLRenderer', { configurable: true, enumerable: true, get() { return R0; }, set(v) { R0 = wrap(v); } }); } catch (e) {}
+  };
+  if (window.THREE) hook(window.THREE);
+  else { let T; try { Object.defineProperty(window, 'THREE', { configurable: true, enumerable: true, get() { return T; }, set(v) { T = v; hook(v); } }); } catch (e) {} }
+})();

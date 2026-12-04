@@ -232,6 +232,7 @@ body.playing.showExit #exitBtn { opacity: 1; transform: translateX(-50%) scale(1
 .tile.shop { background: linear-gradient(135deg, #3d8bff, #8a5cff); }
 .gcard .own { position: absolute; top: 10px; right: 10px; padding: 3px 10px; border-radius: 99px; background: #2fd06a; color: #032; font-size: 11px; font-weight: 800; }
 #toast.tro { border-color: #ffcc00; }
+html.lite *, html.lite *::before, html.lite *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; text-shadow: none !important; filter: none !important; transition: none !important; animation-duration: 0.01s !important; }
 </style>
 </head>
 <body>
@@ -347,6 +348,11 @@ body.playing.showExit #exitBtn { opacity: 1; transform: translateX(-50%) scale(1
 <div id="help"><span><kbd id="hOk">✕</kbd>Aceptar</span><span><kbd id="hBack">○</kbd>Atrás</span><span><kbd>⇆</kbd>Moverse</span></div>
 <script src="games/nova-pad.js" defer></script>
 <script>
+// Modo básico (versión para Windows XP / ordenadores viejos): index.html?lite=1
+const NOVA_LITE = /[?&]lite=1/.test(location.search);
+if (NOVA_LITE) { document.documentElement.classList.add('lite'); try { localStorage.setItem('novaLite', '1'); } catch (e) {} }
+else { try { localStorage.removeItem('novaLite'); } catch (e) {} }
+
 {
 const $ = id => document.getElementById(id);
 const fmt = t => { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(2); };
@@ -559,6 +565,7 @@ const GTA = { id: 'gta', title: 'GTA SAN ANDREAS', short: 'GTA San Andreas', fil
     else toast('💻', 'Solo en NOVA para Windows', 'El GTA se abre desde la app NOVA instalada en tu PC.');
   } };
 CATALOG.unshift(GTA, ...NOVA2);
+if (NOVA_LITE) CATALOG.splice(CATALOG.indexOf(GTA), 1);   // en Windows XP no se puede abrir el GTA desde NOVA
 // Tony City vuelve a los juegos principales (justo detrás del GTA)
 { const t = CATALOG.find(g => g.id === 'tony'); if (t) { t.classic = false; t.title = 'TONY CITY'; CATALOG.splice(CATALOG.indexOf(t), 1); CATALOG.splice(1, 0, t); } }
 // TURBO TOTAL (el juego de coches) también vuelve a los juegos principales, justo detrás de Tony City
@@ -1133,7 +1140,7 @@ function launch(g) {
   void L.offsetWidth; L.classList.add('on'); const launchT = performance.now();
   cfg.last[g.id] = Date.now(); store();
   running = g; document.body.classList.add('playing'); for (const s of PANELS) $(s).classList.remove('on'); screen = 'loading';
-  frame = document.createElement('iframe'); frame.id = 'frame'; frame.allow = 'gamepad; autoplay'; frame.src = g.file; $('gameWrap').appendChild(frame);
+  frame = document.createElement('iframe'); frame.id = 'frame'; frame.allow = 'gamepad; autoplay'; frame.src = g.file + (NOVA_LITE ? (g.file.includes('?') ? '&' : '?') + 'lite=1' : ''); $('gameWrap').appendChild(frame);
   frame.onload = () => {
     try { const w = frameWin(); origGet = w.__novaRealPads || w.navigator.getGamepads.bind(w.navigator); if (!w.__novaBridge) w.navigator.getGamepads = padOverride(w, origGet);
       const hookSub = () => { for (const f of w.document.querySelectorAll('iframe')) { try { const cw = f.contentWindow; if (cw && !cw.__novaHooked && !cw.__novaBridge) { cw.__novaHooked = true; cw.navigator.getGamepads = padOverride(cw, cw.navigator.getGamepads.bind(cw.navigator)); } } catch (e) {} } }; hookSub(); clearInterval(window.__novaHk); window.__novaHk = setInterval(hookSub, 1000);

@@ -3342,7 +3342,9 @@ const CHEATS = {
 // ============================================================
 const G = { mode: 'loading', paused: false, time: 17 * 60 + 20, money: 0, story: 0, pv: null, frame: 0, introDone: false, start: null, px() { return PLAYER.state === 'car' && G.pv ? G.pv.x : PLAYER.x; }, pz() { return PLAYER.state === 'car' && G.pv ? G.pv.z : PLAYER.z; } };
 const OPTS = { q: 1, sens: 1, invY: false, retro: false, touch: 'auto', vol: { master: 0.9, music: 0.75, sfx: 0.85, amb: 0.6 } };
+const TC_LITE = !!window.NOVA_LITE;   // versión básica de NOVA (Windows XP): calidad mínima
 try { const o = JSON.parse(localStorage.getItem('tonycity_opts') || 'null'); if (o) Object.assign(OPTS, o); } catch (e) { }
+if (TC_LITE) { OPTS.q = 0; OPTS.retro = true; }   // XP: calidad baja y resolución retro
 function saveOpts() { try { localStorage.setItem('tonycity_opts', JSON.stringify(OPTS)); } catch (e) { } }
 let camShakeV = 0; function camShake(a) { camShakeV = Math.min(1.2, camShakeV + a); }
 // ---------------- entrada ----------------
@@ -3596,7 +3598,7 @@ let lastT = 0, fpsAcc = 0, fpsN = 0;
 function loop(t) {
   requestAnimationFrame(loop);
   let dt = Math.min(0.05, (t - lastT) / 1000 || 0.016); lastT = t; G.frame++;
-  fpsAcc += Math.min(1, (t - (G._lt || t)) / 1000); G._lt = t; fpsN++; if (fpsAcc > 1) { G.fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; if (G.mode === 'play' && !G.paused) { R.dyn = R.dyn || 1; if (G.fps < 48 && R.dyn > 0.55) R.dyn = Math.max(0.55, R.dyn - 0.1); else if (G.fps > 58 && R.dyn < 1) R.dyn = Math.min(1, R.dyn + 0.05); } }
+  fpsAcc += Math.min(1, (t - (G._lt || t)) / 1000); G._lt = t; fpsN++; if (fpsAcc > 1) { G.fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; if (G.mode === 'play' && !G.paused) { R.dyn = R.dyn || 1; const dmin = TC_LITE ? 0.3 : 0.55; if (G.fps < 48 && R.dyn > dmin) R.dyn = Math.max(dmin, R.dyn - 0.1); else if (G.fps > 58 && R.dyn < 1) R.dyn = Math.min(1, R.dyn + 0.05); } }
   try { step(dt); render(); } catch (e) { console.error(e); if (!G.errShown) { G.errShown = true; const el = $('err'); el.textContent = 'Error: ' + e.message; el.style.display = 'block'; } }
   INPUT.endFrame();
 }
