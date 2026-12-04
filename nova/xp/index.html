@@ -23,11 +23,18 @@ small{color:#8a8db0}
 <p>Convierte el portátil en una consola: lo enciendes y sale directamente NOVA, sin Windows. Se actualiza sola.</p>
 <div class="aviso"><b>Ojo:</b> se <b>borra Windows XP</b> y todo lo que haya en el portátil. Copia antes lo que quieras guardar.</div>
 
-<h3>1. Prepara un pendrive (en tu PC normal)</h3>
+<h3>1. Prepara un pendrive (se puede hacer en este mismo portátil con XP)</h3>
 <ol>
-<li>Pendrive de <b>1 GB o más</b> (se borrará).</li>
-<li>Descarga Debian 12 de 32 bits: <a href="https://www.debian.org/releases/oldstable/debian-installer/">debian.org/releases/oldstable/debian-installer</a> → apartado <b>netinst</b> → <b>i386</b> (archivo <code>debian-12.x.x-i386-netinst.iso</code>, unos 650 MB).</li>
-<li>Descarga <a href="https://rufus.ie">Rufus</a>, elige el pendrive y esa ISO y pulsa <b>Empezar</b> (si pregunta, modo ISO).</li>
+<li>Necesitas un pendrive de <b>1 GB o más</b> (se borrará todo lo que tenga).</li>
+<li>Abre el navegador <b>Supermium</b> (no el Chrome viejo) y entra en esta misma página.</li>
+<li>Descarga Debian 12 de 32 bits (unos 650 MB):<br>
+<a class="b b2" href="https://cdimage.debian.org/cdimage/archive/latest-oldstable/i386/iso-cd/">⬇ Carpeta de Debian 12 (32 bits)</a><br>
+Ahí pulsa el archivo que se llama <code>debian-12.<i>número</i>-i386-netinst.iso</code> (el normal, no el que pone <i>edu</i> ni <i>mac</i>).<br>
+<small>Si ese enlace no va: <a href="https://www.debian.org/releases/oldstable/debian-installer/">debian.org/releases/oldstable/debian-installer</a> → netinst → i386.</small></li>
+<li>Descarga Rufus 2.18 (la última versión que funciona en Windows XP):<br>
+<a class="b b2" href="https://github.com/pbatard/rufus/releases/download/v2.18/rufus-2.18.exe">⬇ Rufus 2.18</a></li>
+<li>Mete el pendrive y abre <b>rufus-2.18.exe</b>. En <b>Dispositivo</b> elige el pendrive. Pulsa el icono del disco (al lado de "Crear disco de arranque con") y elige la ISO de Debian. Pulsa <b>Empezar</b>. Si pregunta, elige <b>modo imagen ISO</b> y acepta descargar los archivos que pida.</li>
+<li>Cuando ponga <b>Preparado</b>, ciérralo. Ya tienes el pendrive.</li>
 </ol>
 <h3>2. Instala Debian en el portátil</h3>
 <ol>
