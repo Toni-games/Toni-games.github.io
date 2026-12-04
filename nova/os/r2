@@ -1,0 +1,22 @@
+#!/bin/bash
+# NOVA OS: busca el modo de pantalla que funciona en este portátil y lo deja puesto
+[ "$(id -u)" = 0 ] || { echo "Primero escribe:  su -"; exit 1; }
+echo; echo "=== NOVA OS: probando modos de pantalla (la pantalla puede parpadear) ==="
+apt-get install -y --no-install-recommends xserver-xorg-video-intel xserver-xorg-video-fbdev xserver-xorg-video-vesa >/dev/null 2>&1
+mkdir -p /etc/X11/xorg.conf.d; rm -f /etc/X11/xorg.conf.d/20-nova.conf
+probar() {   # $1 nombre, $2 driver, $3 opciones
+  printf "%b" "$(printf 'Section "Device"\n  Identifier "nova"\n  Driver "%s"\n%sEndSection\n' "$2" "$3")" > /tmp/nova-x.conf
+  rm -f /tmp/xt.log; cp /tmp/nova-x.conf /etc/X11/xorg.conf.d/20-nova.conf
+  timeout 10 Xorg :5 vt8 -nolisten tcp -logfile /tmp/xt.log >/dev/null 2>&1; r=$?
+  chvt 2 2>/dev/null; sleep 1
+  if [ $r = 124 ] && ! grep -q "ScreenInit failed\|no screens found" /tmp/xt.log; then echo "[OK] $1 funciona"; return 0; fi
+  echo "[--] $1 no funciona"; return 1
+}
+if probar "modo 1 (normal sin aceleracion)" modesetting '  Option "AccelMethod" "none"\n' ; then :
+elif probar "modo 2 (Intel antiguo)" intel '  Option "AccelMethod" "uxa"\n' ; then :
+elif probar "modo 3 (Intel basico)" intel '  Option "NoAccel" "true"\n' ; then :
+elif probar "modo 4 (VESA)" vesa '' ; then :
+elif probar "modo 5 (framebuffer)" fbdev '' ; then :
+else rm -f /etc/X11/xorg.conf.d/20-nova.conf; echo "NINGUN MODO HA FUNCIONADO"; grep -E "\(EE\)" /tmp/xt.log | tail -n 6; fi
+echo; echo "Haz una foto de esta pantalla y luego pulsa Intro para reiniciar."
+read _; systemctl reboot
