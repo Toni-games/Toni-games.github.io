@@ -13,7 +13,7 @@ li{margin:6px 0}a{color:#7fb2ff}</style></head><body>
 <h2>2. Instala Debian en el portátil</h2><ol>
 <li>Con el portátil apagado, mete el pendrive, enciéndelo y pulsa <b>F12</b> varias veces. Elige el pendrive (USB).</li>
 <li>Elige <b>Install</b> (no "Graphical install", va más rápido). Idioma <b>Español</b>, país <b>España</b>, teclado <b>Español</b>.</li>
-<li>Conecta el WiFi cuando lo pida (o un cable de red).</li>
+<li>Conecta el WiFi cuando lo pida. Si no detecta el WiFi o falla, usa un <b>cable de red</b> conectado al router: hace falta internet para el paso 3.</li>
 <li><b>Contraseña de root</b>: pon una fácil de recordar. Luego crea un usuario, por ejemplo <code>nova</code>, con otra contraseña.</li>
 <li>Particionado: <b>Guiado - utilizar todo el disco</b> → todo en una partición → <b>Sí</b> a escribir los cambios.</li>
 <li>En <b>Selección de programas</b>: <b>quita</b> la marca de "Entorno de escritorio Debian" y de "GNOME". Deja solo <b>utilidades estándar del sistema</b>.</li>
@@ -21,10 +21,12 @@ li{margin:6px 0}a{color:#7fb2ff}</style></head><body>
 <h2>3. Convierte Debian en NOVA OS</h2><ol>
 <li>Saldrá una pantalla negra con letras. Donde pone <code>login:</code> escribe <code>root</code> y su contraseña (no se ven las letras al escribirla, es normal).</li>
 <li>Escribe esto exactamente y pulsa Enter:<code class="cmd">wget -qO- https://toni-games.github.io/nova/os/instalar.sh | bash</code></li>
-<li>Espera (10-30 minutos). Al acabar se reinicia solo y ya arranca directamente en <b>NOVA</b>.</li></ol>
+<li>Espera (10-30 minutos, verás los pasos 1/6 a 6/6). Al acabar se reinicia solo y ya arranca directamente en <b>NOVA</b>.</li></ol>
 <h2>Cómo se usa</h2><ul>
 <li>Se enciende y entra directo a la consola. El botón <b>⏻</b> de NOVA apaga el portátil.</li>
-<li>Se actualiza sola al encender si hay internet.</li>
+<li>Se actualiza sola: con internet descarga lo nuevo mientras juegas y lo instala la próxima vez que la enciendas.</li>
+<li>Al encender sale la pantalla de <b>NOVA</b>; la primera vez la consola puede tardar un minuto en aparecer.</li>
+<li>Si el mando no mueve bien la cámara: Ajustes de NOVA → <b>Calibrar el joystick derecho</b>.</li>
 <li>Si algún día necesitas arreglar algo: <b>Ctrl + Alt + F2</b> abre una pantalla de texto para entrar como root. <b>Ctrl + Alt + F1</b> vuelve a NOVA.</li></ul>
 <script>fetch('version.txt').then(r=>r.text()).then(t=>document.getElementById('v').textContent=t.trim()).catch(()=>{})</script>
 </body></html>
