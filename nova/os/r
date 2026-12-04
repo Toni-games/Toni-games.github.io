@@ -1,0 +1,34 @@
+#!/bin/bash
+# NOVA OS: reparar el arranque de la consola (wget toni-games.github.io/nova/os/r ; bash r)
+URL=https://toni-games.github.io/nova/os
+[ "$(id -u)" = 0 ] || { echo "Primero escribe:  su -"; exit 1; }
+U=$(getent passwd 1000 | cut -d: -f1); H=$(getent passwd "$U" | cut -d: -f6)
+echo; echo "=== NOVA OS: reparando (usuario $U) ==="
+apt-get install -y --no-install-recommends xinit xserver-xorg-core xserver-xorg-input-libinput xserver-xorg-video-fbdev x11-xserver-utils unclutter feh >/dev/null 2>&1 && echo "[OK] pantalla" || echo "[FALLO] instalando la pantalla"
+for f in sesion.sh nova-servidor.py aplicar.sh actualizar.sh; do wget -q -O "/opt/nova/$f.n" "$URL/$f" && [ -s "/opt/nova/$f.n" ] && mv "/opt/nova/$f.n" "/opt/nova/$f"; rm -f "/opt/nova/$f.n"; done
+chmod +x /opt/nova/*.sh /opt/nova/*.py; echo "[OK] archivos de NOVA"
+sed -i '/NOVA OS/,+1d' "$H/.bash_profile" 2>/dev/null
+cat >> "$H/.bash_profile" <<'X'
+# NOVA OS: al encender se abre la consola directamente
+if [ -z "$DISPLAY" ] && [ "$(tty)" = /dev/tty1 ]; then startx /opt/nova/sesion.sh -- -nolisten tcp vt1 > ~/.nova-x.log 2>&1; sleep 3; exit; fi
+X
+chown "$U:$U" "$H/.bash_profile"; echo "[OK] arranque automatico"
+cat > /etc/systemd/system/getty@tty1.service.d/nova.conf <<X
+[Unit]
+StartLimitIntervalSec=0
+[Service]
+ExecStart=
+ExecStart=-/sbin/agetty --autologin $U --noclear --noissue --skip-login %I \$TERM
+Restart=always
+RestartSec=2
+X
+systemctl daemon-reload; systemctl reset-failed getty@tty1 2>/dev/null; systemctl enable nova-servidor nova-aplicar nova-actualizar >/dev/null 2>&1
+echo "[OK] inicio de sesion automatico"
+echo; echo "--- Informacion para Claude ---"
+echo "servidor: $(systemctl is-active nova-servidor)   memoria libre: $(free -m | awk '/Mem/{print $7}') MB"
+echo "chromium: $(command -v chromium || echo NO)   version NOVA: $(cat /opt/nova/version.txt 2>/dev/null)"
+grep -h -E '\(EE\)|Fatal' "$H/.local/share/xorg/Xorg.0.log" "$H/.local/share/xorg/Xorg.0.log.old" 2>/dev/null | tail -n 6
+tail -n 4 "$H/.nova-x.log" 2>/dev/null
+echo "-------------------------------"
+echo; echo "Haz una foto de esta pantalla y luego pulsa Intro para reiniciar."
+read _; systemctl reboot

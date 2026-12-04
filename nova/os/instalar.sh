@@ -60,7 +60,11 @@ WantedBy=multi-user.target
 X
 mkdir -p /etc/systemd/system/getty@tty1.service.d
 cat > /etc/systemd/system/getty@tty1.service.d/nova.conf <<X
+[Unit]
+StartLimitIntervalSec=0
 [Service]
+Restart=always
+RestartSec=2
 ExecStart=
 ExecStart=-/sbin/agetty --autologin $U --noclear --noissue --skip-login %I \$TERM
 X
@@ -68,7 +72,7 @@ usermod -aG audio,video,input,plugdev "$U" 2>/dev/null || true
 touch "$H/.hushlogin"
 grep -q "NOVA OS" "$H/.bash_profile" 2>/dev/null || cat >> "$H/.bash_profile" <<'X'
 # NOVA OS: al encender se abre la consola directamente
-if [ -z "$DISPLAY" ] && [ "$(tty)" = /dev/tty1 ]; then exec startx /opt/nova/sesion.sh -- -nolisten tcp vt1 >/dev/null 2>&1; fi
+if [ -z "$DISPLAY" ] && [ "$(tty)" = /dev/tty1 ]; then startx /opt/nova/sesion.sh -- -nolisten tcp vt1 > ~/.nova-x.log 2>&1; sleep 3; exit; fi
 X
 chown "$U:$U" "$H/.bash_profile" "$H/.hushlogin"
 # memoria comprimida (el portátil solo tiene 1 GB)
