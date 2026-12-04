@@ -350,6 +350,7 @@ html.lite *, html.lite *::before, html.lite *::after { backdrop-filter: none !im
 <script>
 // Modo básico (versión para Windows XP / ordenadores viejos): index.html?lite=1
 const NOVA_LITE = /[?&]lite=1/.test(location.search);
+const NOVA_OS = /[?&]os=1/.test(location.search);   // NOVA OS: el portátil arranca directamente en la consola
 if (NOVA_LITE) { document.documentElement.classList.add('lite'); try { localStorage.setItem('novaLite', '1'); } catch (e) {} }
 else { try { localStorage.removeItem('novaLite'); } catch (e) {} }
 
@@ -1050,7 +1051,7 @@ $('sCol').onclick = () => { cfg.col = (cfg.col + 1) % COLS.length; store(); updS
 $('sName').onclick = () => { const n = prompt('Nombre del jugador:', cfg.name); if (n && n.trim()) { cfg.name = n.trim().slice(0, 16); if (who !== 'Invitado') who = cfg.name; store(); updSettings(); meUpd(); } };
 $('tabHome').onclick = goHome; $('tabLib').onclick = () => { openPanel('lib', renderLib); }; $('tabStore').onclick = openStore; $('tabClassic').onclick = () => openClassics();
 $('icoSet').onclick = openSettings; $('icoTro').onclick = () => { const g = items()[rowSel].g || owned()[0]; openTrophies(g); };
-$('icoOff').onclick = () => { if (location.protocol === 'file:' || location.port === '47821') { sfx.back(); if (running) closeGame(true); setTimeout(() => { try { window.close(); } catch (e) {} }, 300); return; } sfx.back(); if (running) closeGame(true); show('boot'); $('boot').classList.remove('go'); setTimeout(() => $('boot').classList.add('go'), 400); };
+$('icoOff').onclick = () => { if (NOVA_OS) { sfx.back(); if (running) closeGame(true); setTimeout(() => { fetch('/__nova/apagar').catch(() => {}); }, 300); return; } if (location.protocol === 'file:' || location.port === '47821') { sfx.back(); if (running) closeGame(true); setTimeout(() => { try { window.close(); } catch (e) {} }, 300); return; } sfx.back(); if (running) closeGame(true); show('boot'); $('boot').classList.remove('go'); setTimeout(() => $('boot').classList.add('go'), 400); };
 $('bPlay').onclick = () => { const it = items()[rowSel]; if (it.type === 'game') launch(it.g); };
 $('bCtl').onclick = () => { const it = items()[rowSel]; if (it.type === 'game') openControls(it.g); };
 $('bDel').onclick = () => { const it = items()[rowSel]; if (it.type === 'game') askDel(it.g); };

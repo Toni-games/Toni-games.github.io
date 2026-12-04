@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOVA OS</title>
+<style>body{background:#0b1020;color:#e8ecff;font-family:Arial,sans-serif;max-width:820px;margin:0 auto;padding:28px;line-height:1.55}
+h1{font-size:40px;letter-spacing:8px;margin:0}h2{margin-top:30px;color:#9cc0ff}code{background:#1c2540;padding:3px 7px;border-radius:5px;font-size:15px}
+.cmd{display:block;padding:12px;margin:10px 0;font-size:17px;word-break:break-all}.aviso{background:#3a1c1c;border-left:4px solid #ff6b6b;padding:12px 16px}
+li{margin:6px 0}a{color:#7fb2ff}</style></head><body>
+<h1>NOVA OS</h1><p>El sistema de la consola NOVA para el portátil: lo enciendes y sale directamente la consola. Basado en Linux (Debian 12 de 32 bits). Versión: <b id="v">…</b></p>
+<div class="aviso"><b>Ojo:</b> al instalarlo se <b>borra Windows XP</b> y todo lo que haya en el portátil. Copia antes lo que quieras guardar.</div>
+<h2>1. Prepara el pendrive (en tu PC)</h2><ol>
+<li>Necesitas un pendrive de <b>1 GB o más</b> (se borrará).</li>
+<li>Descarga Debian 12 de 32 bits: en <a href="https://www.debian.org/releases/oldstable/debian-installer/">debian.org/releases/oldstable/debian-installer</a>, apartado <i>netinst</i>, elige <b>i386</b> (archivo <code>debian-12.x.x-i386-netinst.iso</code>, unos 650 MB).</li>
+<li>Descarga <a href="https://rufus.ie">Rufus</a>, elige el pendrive y la ISO, y pulsa <b>Empezar</b> (si pregunta, modo ISO).</li></ol>
+<h2>2. Instala Debian en el portátil</h2><ol>
+<li>Con el portátil apagado, mete el pendrive, enciéndelo y pulsa <b>F12</b> varias veces. Elige el pendrive (USB).</li>
+<li>Elige <b>Install</b> (no "Graphical install", va más rápido). Idioma <b>Español</b>, país <b>España</b>, teclado <b>Español</b>.</li>
+<li>Conecta el WiFi cuando lo pida (o un cable de red).</li>
+<li><b>Contraseña de root</b>: pon una fácil de recordar. Luego crea un usuario, por ejemplo <code>nova</code>, con otra contraseña.</li>
+<li>Particionado: <b>Guiado - utilizar todo el disco</b> → todo en una partición → <b>Sí</b> a escribir los cambios.</li>
+<li>En <b>Selección de programas</b>: <b>quita</b> la marca de "Entorno de escritorio Debian" y de "GNOME". Deja solo <b>utilidades estándar del sistema</b>.</li>
+<li>Instalar GRUB: <b>Sí</b>, en el disco duro (<code>/dev/sda</code>). Al terminar, quita el pendrive y reinicia.</li></ol>
+<h2>3. Convierte Debian en NOVA OS</h2><ol>
+<li>Saldrá una pantalla negra con letras. Donde pone <code>login:</code> escribe <code>root</code> y su contraseña (no se ven las letras al escribirla, es normal).</li>
+<li>Escribe esto exactamente y pulsa Enter:<code class="cmd">wget -qO- https://toni-games.github.io/nova/os/instalar.sh | bash</code></li>
+<li>Espera (10-30 minutos). Al acabar se reinicia solo y ya arranca directamente en <b>NOVA</b>.</li></ol>
+<h2>Cómo se usa</h2><ul>
+<li>Se enciende y entra directo a la consola. El botón <b>⏻</b> de NOVA apaga el portátil.</li>
+<li>Se actualiza sola al encender si hay internet.</li>
+<li>Si algún día necesitas arreglar algo: <b>Ctrl + Alt + F2</b> abre una pantalla de texto para entrar como root. <b>Ctrl + Alt + F1</b> vuelve a NOVA.</li></ul>
+<script>fetch('version.txt').then(r=>r.text()).then(t=>document.getElementById('v').textContent=t.trim()).catch(()=>{})</script>
+</body></html>
