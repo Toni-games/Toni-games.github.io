@@ -16,7 +16,7 @@ while true; do
     chromium --kiosk --start-fullscreen --noerrdialogs --disable-infobars --no-first-run --no-default-browser-check \
       --disable-session-crashed-bubble --disable-translate --password-store=basic --disable-features=Translate,MediaRouter \
       --autoplay-policy=no-user-gesture-required --disable-gpu \
-      --renderer-process-limit=2 --disk-cache-size=33554432 --check-for-update-interval=31536000 "$DIR"
+      --renderer-process-limit=2 --disk-cache-size=33554432 --check-for-update-interval=31536000 "$DIR" 2>&1 | tail -n 40 > ~/.nova-chromium.log
   else
     firefox-esr --kiosk "$DIR"
   fi

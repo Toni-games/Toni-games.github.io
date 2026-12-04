@@ -10,7 +10,7 @@ chmod +x /opt/nova/*.sh /opt/nova/*.py; echo "[OK] archivos de NOVA"
 sed -i '/NOVA OS/,+1d' "$H/.bash_profile" 2>/dev/null
 cat >> "$H/.bash_profile" <<'X'
 # NOVA OS: al encender se abre la consola directamente
-if [ -z "$DISPLAY" ] && [ "$(tty)" = /dev/tty1 ]; then startx /opt/nova/sesion.sh -- -nolisten tcp vt1 > ~/.nova-x.log 2>&1; sleep 3; exit; fi
+if [ -z "$DISPLAY" ] && [ "$(tty)" = /dev/tty1 ]; then startx /opt/nova/sesion.sh -- -nolisten tcp vt1 > ~/.nova-x.log 2>&1; clear; echo "NOVA: la pantalla se ha cerrado. Haz una foto de esto para Claude:"; echo; tail -n 18 ~/.nova-x.log; sleep 90; exit; fi
 X
 chown "$U:$U" "$H/.bash_profile"; echo "[OK] arranque automatico"
 cat > /etc/systemd/system/getty@tty1.service.d/nova.conf <<X

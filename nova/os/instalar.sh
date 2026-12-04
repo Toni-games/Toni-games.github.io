@@ -72,7 +72,7 @@ usermod -aG audio,video,input,plugdev "$U" 2>/dev/null || true
 touch "$H/.hushlogin"
 grep -q "NOVA OS" "$H/.bash_profile" 2>/dev/null || cat >> "$H/.bash_profile" <<'X'
 # NOVA OS: al encender se abre la consola directamente
-if [ -z "$DISPLAY" ] && [ "$(tty)" = /dev/tty1 ]; then startx /opt/nova/sesion.sh -- -nolisten tcp vt1 > ~/.nova-x.log 2>&1; sleep 3; exit; fi
+if [ -z "$DISPLAY" ] && [ "$(tty)" = /dev/tty1 ]; then startx /opt/nova/sesion.sh -- -nolisten tcp vt1 > ~/.nova-x.log 2>&1; clear; echo "NOVA: la pantalla se ha cerrado. Haz una foto de esto para Claude:"; echo; tail -n 18 ~/.nova-x.log; sleep 90; exit; fi
 X
 chown "$U:$U" "$H/.bash_profile" "$H/.hushlogin"
 # memoria comprimida (el portátil solo tiene 1 GB)
