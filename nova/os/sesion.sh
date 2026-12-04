@@ -8,14 +8,14 @@ pulseaudio --start --exit-idle-time=-1 2>/dev/null
 for c in Master PCM Speaker Headphone; do amixer -q sset "$c" 90% unmute 2>/dev/null; done
 DIR="http://127.0.0.1:8080/index.html?lite=1&os=1"
 for i in $(seq 1 40); do wget -q -T 1 -t 1 -O /dev/null http://127.0.0.1:8080/index.html && break; sleep 0.5; done
-( sleep 25; [ -n "$LOGO" ] && kill $LOGO 2>/dev/null ) &
+( sleep 120; [ -n "$LOGO" ] && kill $LOGO 2>/dev/null ) &
 while true; do
   if command -v chromium >/dev/null; then
     rm -f ~/.config/chromium/Singleton* 2>/dev/null
     sed -i 's/"exited_cleanly":false/"exited_cleanly":true/; s/"exit_type":"[^"]*"/"exit_type":"Normal"/' ~/.config/chromium/Default/Preferences 2>/dev/null
     chromium --kiosk --start-fullscreen --noerrdialogs --disable-infobars --no-first-run --no-default-browser-check \
       --disable-session-crashed-bubble --disable-translate --password-store=basic --disable-features=Translate,MediaRouter \
-      --autoplay-policy=no-user-gesture-required --ignore-gpu-blocklist --enable-gpu-rasterization \
+      --autoplay-policy=no-user-gesture-required --disable-gpu \
       --renderer-process-limit=2 --disk-cache-size=33554432 --check-for-update-interval=31536000 "$DIR"
   else
     firefox-esr --kiosk "$DIR"
