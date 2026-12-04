@@ -1,0 +1,540 @@
+<!doctype html><html><head>
+<script src="../nova-audio.js"></script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Cañón Solar</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik+Dirt&family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap">
+<style>
+/* Layout: el juego ocupa toda la pantalla; marcador fijo arriba y paneles centrados encima del lienzo. Un único look: atardecer en el desierto. */
+:root {
+  --cielo: #f0a35e;
+  --arena: #f6e2bf;
+  --roca: #5a2414;
+  --sombra: rgba(44, 16, 8, .82);
+  --sol: #ffd25c;
+  --turquesa: #1fb5a8;
+  --tinta: #fff6e8;
+  --display: "Rubik Dirt", "Impact", "Arial Black", sans-serif;
+  --marcador: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --texto: "Barlow", "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  background: var(--cielo);
+  color: var(--tinta);
+  font-family: var(--texto);
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+canvas#juego { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+.hud {
+  position: fixed; top: 0; left: 0; right: 0;
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 14px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  pointer-events: none;
+  font-family: var(--marcador);
+  text-shadow: 0 2px 0 rgba(60, 20, 8, .45);
+}
+.dato { display: flex; flex-direction: column; gap: 0; }
+.dato span { font-size: .78rem; letter-spacing: .14em; text-transform: uppercase; opacity: .85; font-weight: 500; }
+.dato b { font-size: clamp(1.6rem, 5vw, 2.4rem); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.dato.gemas b { color: var(--sol); }
+.dato.der { text-align: right; }
+
+.capa {
+  position: fixed; inset: 0;
+  display: grid; place-items: center;
+  padding-block: 24px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: radial-gradient(ellipse at center, rgba(44,16,8,.35), rgba(44,16,8,.7));
+}
+.panel {
+  width: min(460px, 100%);
+  background: var(--sombra);
+  border: 2px solid rgba(255, 210, 92, .35);
+  border-radius: 6px;
+  padding: 28px 24px 24px;
+  display: flex; flex-direction: column; gap: 16px;
+  text-align: left;
+}
+h1, h2 {
+  font-family: var(--display); font-weight: 400; margin: 0;
+  text-wrap: balance; line-height: .95; color: var(--sol);
+}
+h1 { font-size: clamp(2.6rem, 11vw, 4rem); }
+h2 { font-size: clamp(2rem, 8vw, 2.8rem); }
+.panel p { margin: 0; line-height: 1.5; font-size: 1rem; max-width: 60ch; }
+.controles {
+  display: grid; grid-template-columns: auto 1fr; gap: 6px 14px;
+  font-size: .95rem; margin: 0;
+}
+.controles dt { font-family: var(--marcador); font-weight: 700; letter-spacing: .06em; color: var(--sol); }
+.controles dd { margin: 0; }
+.resumen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.resumen div { display: flex; flex-direction: column; font-family: var(--marcador); }
+.resumen span { font-size: .75rem; letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
+.resumen b { font-size: 1.9rem; font-variant-numeric: tabular-nums; }
+.record { color: var(--turquesa); font-family: var(--marcador); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+button {
+  font-family: var(--marcador); font-weight: 700; font-size: 1.35rem;
+  letter-spacing: .12em; text-transform: uppercase;
+  background: var(--sol); color: var(--roca);
+  border: 0; border-radius: 4px; padding: 12px 20px; cursor: pointer;
+  box-shadow: 0 4px 0 #b9741d;
+  transition: transform .08s, box-shadow .08s;
+}
+button:hover { transform: translateY(-1px); }
+button:active { transform: translateY(3px); box-shadow: 0 1px 0 #b9741d; }
+button:focus-visible { outline: 3px solid var(--turquesa); outline-offset: 3px; }
+.pista { font-size: .85rem; opacity: .75; }
+.flash {
+  position: fixed; inset: 0; background: var(--tinta); opacity: 0; pointer-events: none;
+  transition: opacity .25s;
+}
+@media (prefers-reduced-motion: reduce) { button { transition: none; } }
+</style>
+
+<canvas id="juego"></canvas>
+
+<div class="hud" id="hud" hidden>
+  <div class="dato"><span>Distancia</span><b id="hudDist">0 m</b></div>
+  <div class="dato gemas"><span>Soles</span><b id="hudGemas">0</b></div>
+  <div class="dato der"><span>Velocidad</span><b id="hudVel">0</b></div>
+</div>
+
+<div class="capa" id="inicio">
+  <div class="panel">
+    <h1>Cañón Solar</h1>
+    <p>Recorres el Cañón Rojo en tu aerotabla mientras cae el sol. Esquiva rocas, pasa por debajo de los arcos de madera y recoge las piedras de sol. Cada vez irás más rápido.</p>
+    <dl class="controles">
+      <dt>← →  A D</dt><dd>Cambiar de carril</dd>
+      <dt>↑  W  ESPACIO</dt><dd>Saltar las rocas</dd>
+      <dt>↓  S</dt><dd>Agacharte bajo los arcos</dd>
+      <dt>MÓVIL</dt><dd>Desliza el dedo en cualquier dirección</dd>
+    </dl>
+    <button id="btnJugar" type="button">Correr</button>
+    <span class="pista" id="pistaRecord"></span>
+  </div>
+</div>
+
+<div class="capa" id="fin" hidden>
+  <div class="panel">
+    <h2>¡Te has estrellado!</h2>
+    <div class="resumen">
+      <div><span>Distancia</span><b id="finDist">0</b></div>
+      <div><span>Soles</span><b id="finGemas">0</b></div>
+      <div><span>Puntos</span><b id="finPuntos">0</b></div>
+    </div>
+    <span class="record" id="finRecord"></span>
+    <button id="btnOtra" type="button">Otra carrera</button>
+    <span class="pista">También puedes pulsar ESPACIO o tocar la pantalla.</span>
+  </div>
+</div>
+
+<div class="flash" id="flash"></div>
+
+<script src="../three.min.js"></script>
+<script>
+(() => {
+  const CARRILES = [-3, 0, 3];
+  const LARGO = 300;            // longitud visible del recorrido
+  const APARICION = -130;       // z donde aparecen los obstáculos
+  const GRAVEDAD = -34;
+
+  // ---------- escena
+  const lienzo = document.getElementById('juego');
+  const renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const scene = new THREE.Scene();
+  const colorCielo = new THREE.Color(0xf0a35e);
+  scene.background = colorCielo;
+  scene.fog = new THREE.Fog(0xf2a868, 35, 150);
+  const camera = new THREE.PerspectiveCamera(66, 1, .1, 400);
+
+  scene.add(new THREE.HemisphereLight(0xffe2b8, 0x8a3a18, .95));
+  const luzSol = new THREE.DirectionalLight(0xffd29a, .9);
+  luzSol.position.set(-6, 12, -8);
+  scene.add(luzSol);
+
+  // sol y montañas lejanas (sin niebla para que se vean al fondo)
+  const sol = new THREE.Mesh(new THREE.CircleGeometry(28, 48), new THREE.MeshBasicMaterial({ color: 0xffd25c, fog: false }));
+  sol.position.set(0, 14, -260);
+  scene.add(sol);
+  const halo = new THREE.Mesh(new THREE.CircleGeometry(48, 48), new THREE.MeshBasicMaterial({ color: 0xffc070, fog: false, transparent: true, opacity: .35 }));
+  halo.position.set(0, 14, -261);
+  scene.add(halo);
+  const matMesaLejos = new THREE.MeshBasicMaterial({ color: 0xb4532c, fog: false });
+  for (let i = 0; i < 14; i++) {
+    const w = 18 + Math.random() * 30, h = 8 + Math.random() * 22;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 4), matMesaLejos);
+    m.position.set(-150 + i * 23 + Math.random() * 10, h / 2 - 4, -240);
+    scene.add(m);
+  }
+
+  // suelo con textura que se desplaza
+  const tex = (() => {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = '#e9b884'; g.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 500; i++) {
+      g.fillStyle = Math.random() < .5 ? 'rgba(160,80,40,.18)' : 'rgba(255,235,200,.25)';
+      g.fillRect(Math.random() * 128, Math.random() * 128, 2, 2);
+    }
+    g.fillStyle = 'rgba(150,70,35,.35)';
+    g.fillRect(40, 0, 3, 128); g.fillRect(85, 0, 3, 128);   // separación de carriles
+    g.fillStyle = 'rgba(150,70,35,.18)';
+    g.fillRect(0, 60, 128, 6);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(1, 60);
+    return t;
+  })();
+  const suelo = new THREE.Mesh(new THREE.PlaneGeometry(10.5, LARGO), new THREE.MeshLambertMaterial({ map: tex }));
+  suelo.rotation.x = -Math.PI / 2;
+  suelo.position.z = -LARGO / 2 + 15;
+  scene.add(suelo);
+  const arenaLado = new THREE.Mesh(new THREE.PlaneGeometry(400, LARGO), new THREE.MeshLambertMaterial({ color: 0xd99560 }));
+  arenaLado.rotation.x = -Math.PI / 2;
+  arenaLado.position.set(0, -.02, -LARGO / 2 + 15);
+  scene.add(arenaLado);
+
+  // paredes del cañón por tramos (se reciclan)
+  const coloresRoca = [0x9c3b1e, 0xb5502a, 0x7e2c16, 0xc8683a];
+  const tramos = [];
+  const geoCaja = new THREE.BoxGeometry(1, 1, 1);
+  for (let i = 0; i < 32; i++) {
+    const grupo = new THREE.Group();
+    grupo.position.z = 15 - i * 10;
+    for (const lado of [-1, 1]) {
+      for (let k = 0; k < 3; k++) {
+        const m = new THREE.Mesh(geoCaja, new THREE.MeshLambertMaterial({ color: coloresRoca[k % 4] }));
+        m.userData = { lado, k };
+        grupo.add(m);
+      }
+    }
+    scene.add(grupo);
+    tramos.push(grupo);
+    moldearTramo(grupo);
+  }
+  function moldearTramo(grupo) {
+    grupo.children.forEach(m => {
+      const { lado, k } = m.userData;
+      const h = 4 + Math.random() * 9 - k * 2.2;
+      const w = 3 + Math.random() * 3;
+      m.scale.set(w, Math.max(1.5, h), 10.2);
+      m.position.set(lado * (7.5 + k * 2.6 + Math.random()), Math.max(1.5, h) / 2 + k * 2.4 - (k ? 1 : 0), 0);
+      m.material.color.setHex(coloresRoca[(k + Math.floor(Math.random() * 2)) % 4]);
+    });
+  }
+
+  // ---------- jugador
+  const jugador = new THREE.Group();
+  scene.add(jugador);
+  const cuerpo = new THREE.Group();
+  jugador.add(cuerpo);
+  const mat = c => new THREE.MeshLambertMaterial({ color: c });
+  const tabla = new THREE.Mesh(new THREE.BoxGeometry(1.1, .14, 2.3), mat(0x1fb5a8));
+  tabla.position.y = .35;
+  jugador.add(tabla);
+  const brillo = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.4), new THREE.MeshBasicMaterial({ color: 0x7ff5e6, transparent: true, opacity: .5 }));
+  brillo.rotation.x = -Math.PI / 2; brillo.position.y = .05;
+  jugador.add(brillo);
+  const piernas = new THREE.Mesh(new THREE.BoxGeometry(.6, .7, .35), mat(0x3c2a5c)); piernas.position.y = .8;
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(.75, .75, .45), mat(0xe8742c)); torso.position.y = 1.5;
+  const cabeza = new THREE.Mesh(new THREE.SphereGeometry(.3, 14, 10), mat(0xf2c39a)); cabeza.position.y = 2.15;
+  const sombrero = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, .06, 18), mat(0x7a4a22)); sombrero.position.y = 2.38;
+  const copa = new THREE.Mesh(new THREE.CylinderGeometry(.25, .3, .3, 14), mat(0x7a4a22)); copa.position.y = 2.55;
+  const panuelo = new THREE.Mesh(new THREE.BoxGeometry(.5, .14, .9), mat(0xd23a3a)); panuelo.position.set(0, 1.85, .35);
+  const brazoI = new THREE.Mesh(new THREE.BoxGeometry(.2, .7, .2), mat(0xe8742c)); brazoI.position.set(-.55, 1.5, 0); brazoI.rotation.z = .6;
+  const brazoD = brazoI.clone(); brazoD.position.x = .55; brazoD.rotation.z = -.6;
+  cuerpo.add(piernas, torso, cabeza, sombrero, copa, panuelo, brazoI, brazoD);
+
+  // sombra
+  const sombra = new THREE.Mesh(new THREE.CircleGeometry(.8, 20), new THREE.MeshBasicMaterial({ color: 0x5a2414, transparent: true, opacity: .35 }));
+  sombra.rotation.x = -Math.PI / 2; sombra.position.y = .02;
+  scene.add(sombra);
+
+  // ---------- obstáculos y soles
+  const geoRoca = new THREE.DodecahedronGeometry(1, 0);
+  const geoGema = new THREE.OctahedronGeometry(.45, 0);
+  const matGema = new THREE.MeshLambertMaterial({ color: 0xffd25c, emissive: 0xc77a10 });
+  let cosas = [];   // {mesh, tipo, carril, abajo, arriba}
+
+  function crearRoca(carril, z) {
+    const m = new THREE.Mesh(geoRoca, mat(0x8a3a1c));
+    m.scale.set(1.1, .85, 1.0);
+    m.position.set(CARRILES[carril], .75, z);
+    m.rotation.set(Math.random(), Math.random() * 6, 0);
+    scene.add(m);
+    cosas.push({ mesh: m, tipo: 'roca', x: CARRILES[carril], abajo: 0, arriba: 1.45, ancho: 1.0 });
+  }
+  function crearArco(carril, z) {
+    const g = new THREE.Group();
+    const madera = mat(0x6b3f1d);
+    const v = new THREE.Mesh(new THREE.BoxGeometry(2.9, .45, .45), madera); v.position.y = 1.85;
+    const p1 = new THREE.Mesh(new THREE.BoxGeometry(.3, 2.1, .3), madera); p1.position.set(-1.35, 1.05, 0);
+    const p2 = p1.clone(); p2.position.x = 1.35;
+    const cartel = new THREE.Mesh(new THREE.BoxGeometry(1.4, .5, .08), mat(0xd23a3a)); cartel.position.set(0, 2.35, .1);
+    g.add(v, p1, p2, cartel);
+    g.position.set(CARRILES[carril], 0, z);
+    scene.add(g);
+    cosas.push({ mesh: g, tipo: 'arco', x: CARRILES[carril], abajo: 1.4, arriba: 2.7, ancho: 1.2 });
+  }
+  function crearPilar(carril, z) {
+    const g = new THREE.Group();
+    const h = 5 + Math.random() * 3;
+    let y = 0, r = 1.15;
+    const capas = [0xa8461f, 0xc8683a, 0x8a3a1c, 0xb5502a];
+    for (let i = 0; i < 4; i++) {
+      const alto = h / 4;
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(r * .9, r, alto, 7), mat(capas[i]));
+      c.position.y = y + alto / 2;
+      g.add(c);
+      y += alto; r *= .92;
+    }
+    g.position.set(CARRILES[carril], 0, z);
+    g.rotation.y = Math.random() * 6;
+    scene.add(g);
+    cosas.push({ mesh: g, tipo: 'pilar', x: CARRILES[carril], abajo: 0, arriba: 99, ancho: 1.1 });
+  }
+  function crearGema(carril, z, y = 1.1) {
+    const m = new THREE.Mesh(geoGema, matGema);
+    m.position.set(CARRILES[carril], y, z);
+    scene.add(m);
+    cosas.push({ mesh: m, tipo: 'gema', x: CARRILES[carril], abajo: y - .6, arriba: y + .6, ancho: 1.0 });
+  }
+
+  function generarFila(z) {
+    const r = Math.random();
+    const libres = [0, 1, 2];
+    const bloquear = r < .45 ? 1 : 2;
+    const ocupados = [];
+    for (let i = 0; i < bloquear; i++) {
+      const idx = Math.floor(Math.random() * libres.length);
+      ocupados.push(libres.splice(idx, 1)[0]);
+    }
+    let hayPaso = false;
+    ocupados.forEach(c => {
+      const t = Math.random();
+      if (t < .4) { crearRoca(c, z); hayPaso = true; if (Math.random() < .5) crearGema(c, z, 2.6); }
+      else if (t < .7) { crearArco(c, z); hayPaso = true; }
+      else crearPilar(c, z);
+    });
+    // fila de soles en un carril libre
+    if (libres.length && Math.random() < .7) {
+      const c = libres[Math.floor(Math.random() * libres.length)];
+      for (let i = 0; i < 4; i++) crearGema(c, z + 4 + i * 2.6);
+    }
+  }
+
+  // ---------- estado
+  let estado = 'inicio';
+  let carril = 1, xJug = 0, yJug = 0, vy = 0, agachado = 0;
+  let velocidad = 18, distancia = 0, soles = 0, tiempo = 0, hastaFila = 0, temblor = 0;
+  let record = 0;
+  try { record = parseInt(localStorage.getItem('canonSolarRecord') || '0', 10) || 0; } catch (e) {}
+
+  const $ = id => document.getElementById(id);
+  const hud = $('hud'), inicio = $('inicio'), fin = $('fin');
+  if (record) $('pistaRecord').textContent = `Tu récord: ${record} puntos`;
+
+  function limpiar() {
+    cosas.forEach(o => scene.remove(o.mesh));
+    cosas = [];
+  }
+  function empezar() {
+    limpiar();
+    carril = 1; xJug = 0; yJug = 0; vy = 0; agachado = 0;
+    velocidad = 18; distancia = 0; soles = 0; tiempo = 0; hastaFila = 25; temblor = 0;
+    for (let z = -40; z > APARICION; z -= 22) generarFila(z);
+    estado = 'jugando';
+    inicio.hidden = true; fin.hidden = true; hud.hidden = false;
+    iniciarAudio();
+  }
+  function chocar() {
+    estado = 'fin';
+    temblor = .45;
+    sonido(110, .35, 'sawtooth', .25);
+    const f = $('flash'); f.style.opacity = '.7'; setTimeout(() => f.style.opacity = '0', 90);
+    const puntos = Math.floor(distancia) + soles * 25;
+    $('finDist').textContent = Math.floor(distancia) + ' m';
+    $('finGemas').textContent = soles;
+    $('finPuntos').textContent = puntos;
+    if (puntos > record) {
+      record = puntos;
+      try { localStorage.setItem('canonSolarRecord', String(record)); } catch (e) {}
+      $('finRecord').textContent = '¡Nuevo récord!';
+    } else {
+      $('finRecord').textContent = `Récord: ${record} puntos`;
+    }
+    setTimeout(() => { if (estado === 'fin') { fin.hidden = false; hud.hidden = true; } }, 650);
+  }
+
+  // ---------- controles
+  function mover(dir) { if (estado === 'jugando') carril = Math.max(0, Math.min(2, carril + dir)); }
+  function saltar() {
+    if (estado !== 'jugando') return;
+    if (yJug <= .01) { vy = 12; agachado = 0; sonido(520, .12, 'triangle', .12); }
+  }
+  function agachar() {
+    if (estado !== 'jugando') return;
+    agachado = .75;
+    if (yJug > .01) vy = -20;
+  }
+  window.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    if (estado !== 'jugando') {
+      if ((k === ' ' || k === 'enter') && (estado === 'inicio' || !fin.hidden)) { e.preventDefault(); empezar(); }
+      return;
+    }
+    if (k === 'arrowleft' || k === 'a') mover(-1);
+    else if (k === 'arrowright' || k === 'd') mover(1);
+    else if (k === 'arrowup' || k === 'w' || k === ' ') { e.preventDefault(); saltar(); }
+    else if (k === 'arrowdown' || k === 's') { e.preventDefault(); agachar(); }
+  });
+  let toque = null;
+  lienzo.addEventListener('pointerdown', e => { toque = { x: e.clientX, y: e.clientY }; });
+  window.addEventListener('pointerup', e => {
+    if (!toque) return;
+    const dx = e.clientX - toque.x, dy = e.clientY - toque.y;
+    toque = null;
+    if (estado !== 'jugando') { if (estado === 'fin' && !fin.hidden && e.target === lienzo) empezar(); return; }
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 25) { saltar(); return; }
+    if (Math.abs(dx) > Math.abs(dy)) mover(dx > 0 ? 1 : -1);
+    else if (dy < 0) saltar(); else agachar();
+  });
+  $('btnJugar').addEventListener('click', empezar);
+  $('btnOtra').addEventListener('click', empezar);
+
+  // ---------- sonido (se activa al pulsar Correr)
+  let audio = null;
+  function iniciarAudio() {
+    if (audio) return;
+    try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audio = null; }
+  }
+  function sonido(freq, dur, tipo = 'sine', vol = .15) {
+    if (!audio) return;
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = tipo; o.frequency.value = freq;
+    o.frequency.exponentialRampToValueAtTime(Math.max(40, freq * (tipo === 'sawtooth' ? .4 : 1.6)), audio.currentTime + dur);
+    g.gain.value = vol;
+    g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + dur);
+    o.connect(g).connect(audio.destination);
+    o.start(); o.stop(audio.currentTime + dur);
+  }
+
+  // ---------- bucle
+  function ajustar() {
+    const w = window.innerWidth, h = window.innerHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.fov = w / h < .8 ? 78 : 66;
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', ajustar);
+  ajustar();
+
+  let ultimo = performance.now();
+  function frame(ahora) {
+    const dt = Math.min(.05, (ahora - ultimo) / 1000);
+    ultimo = ahora;
+    tiempo += dt;
+    const corriendo = estado === 'jugando';
+    const vMundo = corriendo ? velocidad : (estado === 'inicio' ? 10 : 0);
+
+    // decorado en movimiento
+    tex.offset.y += vMundo * dt * 60 / LARGO;
+    tramos.forEach(t => {
+      t.position.z += vMundo * dt;
+      if (t.position.z > 20) { t.position.z -= 320; moldearTramo(t); }
+    });
+
+    if (corriendo) {
+      velocidad = Math.min(46, velocidad + .32 * dt);
+      distancia += velocidad * dt;
+
+      hastaFila -= velocidad * dt;
+      if (hastaFila <= 0) {
+        generarFila(APARICION);
+        hastaFila = Math.max(13, 26 - velocidad * .2) + Math.random() * 8;
+      }
+
+      // física del jugador
+      vy += GRAVEDAD * dt;
+      yJug = Math.max(0, yJug + vy * dt);
+      if (yJug === 0) vy = 0;
+      agachado = Math.max(0, agachado - dt);
+    }
+    xJug += (CARRILES[carril] - xJug) * Math.min(1, dt * 14);
+    const bote = Math.sin(tiempo * 6) * .06;
+    jugador.position.set(xJug, yJug + bote, 0);
+    jugador.rotation.z = (xJug - CARRILES[carril]) * .12;
+    cuerpo.scale.y += ((agachado > 0 ? .55 : 1) - cuerpo.scale.y) * Math.min(1, dt * 18);
+    brazoI.rotation.z = .6 + Math.sin(tiempo * 8) * .15;
+    brazoD.rotation.z = -.6 - Math.sin(tiempo * 8) * .15;
+    sombra.position.set(xJug, .02, 0);
+    sombra.scale.setScalar(1 / (1 + yJug * .3));
+    brillo.material.opacity = .35 + Math.sin(tiempo * 10) * .15;
+
+    // obstáculos y soles
+    const arribaJug = yJug + (agachado > 0 ? 1.15 : 2.4);
+    for (let i = cosas.length - 1; i >= 0; i--) {
+      const o = cosas[i];
+      o.mesh.position.z += vMundo * dt;
+      if (o.tipo === 'gema') o.mesh.rotation.y += dt * 3;
+      const z = o.mesh.position.z;
+      if (z > 12) { scene.remove(o.mesh); cosas.splice(i, 1); continue; }
+      if (!corriendo) continue;
+      if (Math.abs(z) < .9 && Math.abs(xJug - o.x) < o.ancho &&
+          yJug + .1 < o.arriba && arribaJug > o.abajo) {
+        if (o.tipo === 'gema') {
+          soles++;
+          sonido(880 + (soles % 5) * 90, .15, 'sine', .12);
+          scene.remove(o.mesh); cosas.splice(i, 1);
+        } else {
+          chocar();
+          break;
+        }
+      }
+    }
+
+    // cámara
+    if (estado === 'inicio') {
+      camera.position.set(Math.sin(tiempo * .3) * 3, 3.2, 6.5);
+      camera.lookAt(0, 1.4, -6);
+    } else {
+      const cx = xJug * .55, cy = 4.4 + yJug * .35;
+      camera.position.x += (cx - camera.position.x) * Math.min(1, dt * 6);
+      camera.position.y += (cy - camera.position.y) * Math.min(1, dt * 6);
+      camera.position.z = 8.5;
+      if (temblor > 0) {
+        temblor -= dt;
+        camera.position.x += (Math.random() - .5) * .5;
+        camera.position.y += (Math.random() - .5) * .5;
+      }
+      camera.lookAt(xJug * .3, 1.6, -10);
+    }
+
+    // marcador
+    if (corriendo) {
+      $('hudDist').textContent = Math.floor(distancia) + ' m';
+      $('hudGemas').textContent = soles;
+      $('hudVel').textContent = Math.round(velocidad * 3.6) + ' km/h';
+    }
+
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+
+</body></html>

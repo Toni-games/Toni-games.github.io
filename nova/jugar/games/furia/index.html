@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<script src="../nova-audio.js"></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FURIA NÓRDICA</title>
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10;font-family:'Cinzel','Georgia',serif;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.8)}
+#bars{position:absolute;left:28px;bottom:26px;width:320px;font:800 13px Inter,sans-serif}
+#bars .k3bar{height:14px;margin-top:4px}
+#boss{position:absolute;bottom:40px;left:50%;transform:translateX(-50%);width:520px;text-align:center;font-size:20px;display:none}
+#boss .k3bar{height:12px;margin-top:6px}
+#zona{position:absolute;top:18px;left:28px;font-size:22px;letter-spacing:2px}
+#combo{position:absolute;right:40px;top:40%;font-size:46px;color:#ffd84a;opacity:0;transition:opacity .2s}
+#axe{position:absolute;right:30px;bottom:26px;font:800 16px Inter,sans-serif;background:rgba(0,0,0,.5);padding:8px 14px;border-radius:10px}
+</style>
+</head>
+<body>
+<div id="hud"><div id="zona"></div><div id="combo"></div>
+<div id="bars">VIDA<div class="k3bar"><u id="hpB" style="background:#3ad05a;width:100%"></u></div><div style="margin-top:6px">FURIA</div><div class="k3bar"><u id="rgB" style="background:#ff4a2a;width:0"></u></div></div>
+<div id="boss"><span id="bossN"></span><div class="k3bar"><u id="bossB" style="background:#c82a2a;width:100%"></u></div></div><div id="axe"></div></div>
+<script src="../three.min.js"></script>
+<script src="../nova-kit.js"></script>
+<script src="../nova-kit3d.js"></script>
+<script>
+{
+const $ = K.$, TAU = Math.PI * 2, R = (a, b) => a + Math.random() * (b - a);
+const { renderer, scene, camera, fps } = K.three({ fov: 62, far: 500 });
+scene.background = new THREE.Color(0xa8bcd0); scene.fog = new THREE.Fog(0xa8bcd0, 40, 220);
+K.skyDome(scene, '#5a7090', '#d0dce8', 400);
+scene.add(new THREE.HemisphereLight(0xdde8ff, 0x4a4a5a, 0.85)); const sun = new THREE.DirectionalLight(0xffe8c8, 0.7); sun.position.set(-30, 60, 40); scene.add(sun);
+// Terreno nevado con camino de zonas
+const H = (x, z) => Math.sin(x * 0.04) * Math.cos(z * 0.03) * 2.5 + Math.max(0, Math.abs(x) - 30) * 0.5;
+const ground = K3.terrain(240, 90, H, (x, y, z, c) => { const s = 0.88 + Math.random() * 0.06; c.setRGB(s, s, s + 0.04); }); ground.position.z = -100; scene.add(ground);
+// El terreno de K3.terrain se centra en 0; lo desplazamos: altura = H(x, z+100)
+const gH = (x, z) => H(x, z + 100);
+const snow = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xffffff, size: 0.25, transparent: true, opacity: 0.85 }));
+{ const P = []; for (let i = 0; i < 3000; i++) P.push(R(-60, 60), R(0, 40), R(-60, 60)); snow.geometry.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); scene.add(snow); }
+// Rocas, pinos y runas
+const rockM = new THREE.MeshLambertMaterial({ color: 0x6a6a78, flatShading: true });
+for (let i = 0; i < 120; i++) { const x = (Math.random() < 0.5 ? -1 : 1) * R(24, 80), z = R(-210, 10), s = R(1.5, 5); const r = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), rockM); r.position.set(x, gH(x, z) + s * 0.4, z); r.rotation.set(R(0, 3), R(0, 3), 0); scene.add(r); }
+for (let i = 0; i < 160; i++) { const x = (Math.random() < 0.5 ? -1 : 1) * R(22, 90), z = R(-215, 15), y = gH(x, z), s = R(0.8, 1.6); const tr = new THREE.Mesh(new THREE.ConeGeometry(2.4 * s, 8 * s, 7), new THREE.MeshLambertMaterial({ color: 0x2a4a3a })); tr.position.set(x, y + 4 * s, z); scene.add(tr); const cap = new THREE.Mesh(new THREE.ConeGeometry(1.4 * s, 3 * s, 7), new THREE.MeshLambertMaterial({ color: 0xf0f4ff })); cap.position.set(x, y + 7.5 * s, z); scene.add(cap); }
+const ARENAS = [{ z: 0, n: 'I · BOSQUE HELADO' }, { z: -60, n: 'II · PUENTE DE LOS GIGANTES' }, { z: -120, n: 'III · TEMPLO DE LAS RUNAS' }, { z: -185, n: 'IV · TRONO DEL TROLL', boss: true }];
+for (const a of ARENAS) { for (let k = 0; k < 8; k++) { const ang = k / 8 * TAU, x = Math.cos(ang) * 17, z = a.z + Math.sin(ang) * 17; const p = new THREE.Mesh(new THREE.BoxGeometry(1.4, 6, 1.4), new THREE.MeshLambertMaterial({ color: 0x5a5a6a })); p.position.set(x, gH(x, z) + 3, z); scene.add(p); const rn = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.2), new THREE.MeshBasicMaterial({ color: 0x3ad8ff })); rn.position.set(x - Math.cos(ang) * 0.71, gH(x, z) + 3.5, z - Math.sin(ang) * 0.71); rn.lookAt(0, rn.position.y, a.z); scene.add(rn); } }
+// Héroe
+const hero = K3.humanoid({ skin: 0xe8c8b0, shirt: 0x8a2a1a, pants: 0x3a2a1a, hair: 0x8a6a4a, backpack: null }); scene.add(hero.g);
+hero.torso.scale.set(1.5, 1.05, 0.92);
+const beard = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), new THREE.MeshLambertMaterial({ color: 0x8a6a4a })); beard.scale.set(1, 1.2, 0.7); beard.position.set(0, 0.0, 0.08); hero.headG.add(beard);
+const cape = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.3), new THREE.MeshLambertMaterial({ color: 0x5a1a1a, side: THREE.DoubleSide })); cape.position.set(0, 0.05, -0.2); hero.hip.add(cape); cape.geometry.translate(0, -0.55, 0); cape.position.y = 0.62;
+K3.gun(hero, 'hacha');
+// Hacha voladora
+const axeFly = new THREE.Group(); { const h = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.9, 0.1), new THREE.MeshLambertMaterial({ color: 0x6a4a2a })); axeFly.add(h); const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.35, 0.06), new THREE.MeshLambertMaterial({ color: 0xc8e0ff, emissive: 0x3a6aaa })); b.position.set(0.22, 0.35, 0); axeFly.add(b); const gl = new THREE.PointLight(0x7ab8ff, 1.2, 8); axeFly.add(gl); } axeFly.visible = false; scene.add(axeFly);
+const FX = K.particles(scene, 1500, 0.6);
+// Estado
+const save = K.load('furiaSave', { best: 0, wins: 0, kills: 0 });
+let st = 'menu', P, foes = [], arena = 0, wave = 0, cam = K3.tpsCam(camera, { dist: 6.5, h: 2.2, side: 0.6 }), combo = 0, comboT = 0, axe = { state: 'hand', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, hit: new Set() }, hitStop = 0, gate = null;
+function reset() {
+  for (const f of foes) scene.remove(f.h.g); foes = [];
+  P = { x: 0, y: 0, z: 12, vx: 0, vz: 0, vy: 0, yaw: Math.PI, hp: 100, rage: 0, atk: 0, atkN: 0, atkT: 0, roll: 0, block: false, inv: 0, raging: 0 };
+  arena = 0; wave = 0; st = 'play'; axe.state = 'hand'; axeFly.visible = false; hero.item && (hero.item.visible = true);
+  K.music({ bpm: 84, chords: [[110, 131, 165], [98, 117, 147], [87, 110, 131], [104, 123, 156]], bass: 'sawtooth', leadType: 'triangle', drums: true });
+  startArena(); hud();
+}
+const WAVES = [[['draugr', 4]], [['draugr', 4], ['lobo', 3]], [['draugr', 3], ['escudo', 2], ['lobo', 2]], [['escudo', 3], ['hechicero', 2], ['draugr', 3]], [['troll', 1]]];
+function startArena() { const a = ARENAS[arena]; K.msg(a.n, a.boss ? '¡El Troll de Hielo te espera!' : 'Derrota a todos los enemigos', 2600); wave = 0; spawnWave(); $('zona').textContent = a.n; }
+function spawnWave() { const a = ARENAS[arena], list = a.boss ? WAVES[4] : WAVES[Math.min(arena + wave, 3)];
+  for (const [k, n] of list) for (let i = 0; i < n; i++) { const ang = R(0, TAU), x = Math.cos(ang) * R(8, 14), z = a.z + Math.sin(ang) * R(8, 14); mkFoe(k, x, z); } }
+const FT = { draugr: { hp: 60, sp: 3.4, dmg: 12, col: 0x5a7a8a, sc: 1, r: 0.5, reach: 1.7 }, lobo: { hp: 40, sp: 7, dmg: 8, col: 0x8a8a9a, sc: 0.8, r: 0.5, reach: 1.5, wolf: true }, escudo: { hp: 110, sp: 2.6, dmg: 18, col: 0x4a5a6a, sc: 1.15, r: 0.6, reach: 1.9, shield: true }, hechicero: { hp: 50, sp: 2.4, dmg: 14, col: 0x3a2a6a, sc: 1, r: 0.5, reach: 14, caster: true }, troll: { hp: 1400, sp: 3, dmg: 30, col: 0x6a9ab8, sc: 3.2, r: 2, reach: 4.6, boss: true } };
+function mkFoe(k, x, z) {
+  const T = FT[k], h = K3.humanoid({ skin: T.col, shirt: k === 'hechicero' ? 0x2a1a4a : 0x3a3a3a, pants: 0x2a2a2a, hair: 0x1a1a1a, helmet: k === 'escudo' || k === 'draugr' ? 0x5a5a5a : null });
+  h.g.scale.setScalar(T.sc); scene.add(h.g);
+  const eyes = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.035, 0.02), new THREE.MeshBasicMaterial({ color: T.boss ? 0xff3a1a : 0x3ad8ff })); eyes.position.set(0, 0.17, 0.152); h.headG.add(eyes);
+  if (T.shield) { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.08, 12), new THREE.MeshLambertMaterial({ color: 0x8a5a2a })); s.rotation.x = Math.PI / 2; s.position.set(0, -0.35, 0.2); h.armL.add(s); }
+  if (!T.wolf && !T.caster) K3.gun(h, T.boss ? 'hacha' : 'espada');
+  if (T.wolf) { h.g.rotation.order = 'YXZ'; h.body.rotation.x = 1.2; h.body.position.y = -0.4; }
+  foes.push({ k, T, h, x, z, y: gH(x, z), vx: 0, vz: 0, hp: T.hp, atk: R(0.5, 1.5), wind: 0, stun: 0, dead: 0, yaw: 0, cast: R(2, 4) });
+}
+const bolts = [];
+function hud() { $('hpB').style.width = Math.max(0, P.hp) + '%'; $('rgB').style.width = P.rage + '%'; $('axe').textContent = axe.state === 'hand' ? '🪓 L1 + R2: lanzar hacha' : '🪓 Pulsa 4 para que vuelva'; const b = foes.find(f => f.T.boss && !f.dead); $('boss').style.display = b ? 'block' : 'none'; if (b) { $('bossN').textContent = 'HRUNGNIR · TROLL DE HIELO'; $('bossB').style.width = b.hp / b.T.hp * 100 + '%'; } }
+function hitFoe(f, dmg, kb, heavy) {
+  if (f.dead) return false;
+  const ang = Math.atan2(P.x - f.x, P.z - f.z); if (f.T.shield && !heavy && Math.abs(K.wrapA(ang - f.yaw)) < 0.9 && f.stun <= 0) { K.sfx('clang'); FX.emit(f.x, f.y + 1.2, f.z, 0xffe080, 10, 5, 0.3); P.vx -= Math.sin(ang) * -4; return false; }
+  if (P.raging > 0) dmg *= 1.8; f.hp -= dmg; f.stun = f.T.boss ? 0.15 : heavy ? 0.9 : 0.45; f.wind = 0;
+  const kx = f.x - P.x, kz = f.z - P.z, kd = Math.hypot(kx, kz) || 1; f.vx += kx / kd * kb / (f.T.boss ? 6 : 1); f.vz += kz / kd * kb / (f.T.boss ? 6 : 1);
+  K.sfx('hit'); FX.emit(f.x, f.y + 1.2 * f.T.sc, f.z, 0xaee0ff, 14, 6, 0.4, 6); K3.dmgNum(camera, f.x, f.y + 2.4 * f.T.sc, f.z, Math.round(dmg), heavy ? '#ffd84a' : '#fff');
+  hitStop = heavy ? 0.08 : 0.04; K.rumble(heavy ? 160 : 70, heavy ? 0.8 : 0.4, 0.6);
+  combo++; comboT = 2; P.rage = Math.min(100, P.rage + (P.raging > 0 ? 0 : 4));
+  if (f.hp <= 0) { f.dead = 2.5; save.kills++; K.noise(0.4, 0.25, 500, 'lowpass'); FX.emit(f.x, f.y + 1, f.z, 0x3ad8ff, 40, 7, 0.9); if (Math.random() < 0.35) heal.push(mkOrb(f.x, f.y, f.z)); }
+  hud(); return true;
+}
+const heal = [];
+function mkOrb(x, y, z) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), new THREE.MeshBasicMaterial({ color: 0x5aff7a })); m.position.set(x, y + 0.8, z); scene.add(m); return { m, x, z }; }
+function hurtMe(d, fromX, fromZ) {
+  if (P.inv > 0 || P.roll > 0) return;
+  if (P.block && Math.abs(K.wrapA(Math.atan2(fromX - P.x, fromZ - P.z) - P.yaw)) < 1.2) { K.sfx('clang'); d *= 0.15; FX.emit(P.x + Math.sin(P.yaw), P.y + 1.3, P.z + Math.cos(P.yaw), 0xffe080, 12, 5, 0.3); }
+  else { K.sfx('hurt'); K3.hurtFlash(0.5); K.rumble(180, 0.8, 0.4); }
+  P.hp -= d; P.inv = 0.4; if (P.hp <= 0) { P.hp = 0; die(); } hud();
+}
+function die() { if (st !== 'play') return; st = 'over'; K.stopMusic(); K.sfx('lose'); save.best = Math.max(save.best, arena); K.save('furiaSave', save); setTimeout(() => K.menu({ title: 'HAS CAÍDO', color: '#c82a2a', sub: 'Las valquirias no vendrán hoy. ¿Lo intentas otra vez?', items: [{ t: 'Reintentar zona', fn: () => { const a = arena; reset(); for (const f of foes) scene.remove(f.h.g); foes = []; arena = a; P.z = ARENAS[a].z + 12; startArena(); } }, { t: 'Menú principal', fn: mainMenu }] }), 1400); }
+function win() { st = 'over'; K.stopMusic(); K.sfx('win'); save.wins++; save.best = 4; K.save('furiaSave', save); K.msg('¡HRUNGNIR HA CAÍDO!', 'Has vencido al Troll de Hielo', 3500); setTimeout(() => K.menu({ title: '⚔️ ¡VICTORIA!', color: '#ffd84a', sub: 'Los nueve reinos cantarán tu nombre.', items: [{ t: 'Jugar otra vez', fn: reset }, { t: 'Menú principal', fn: mainMenu }] }), 3500); }
+function attack(heavy) {
+  if (P.atk > 0 || P.roll > 0) return;
+  P.atkN = P.atkT > 0 ? (P.atkN + 1) % 3 : 0; P.atkT = 0.7; P.atk = heavy ? 0.65 : 0.32; P.heavy = heavy; P.swung = false; K.sfx('swing');
+  // girar hacia el enemigo más cercano
+  let best = null, bd = 5; for (const f of foes) if (!f.dead) { const d = Math.hypot(f.x - P.x, f.z - P.z); if (d < bd) { bd = d; best = f; } } if (best) P.yaw = Math.atan2(best.x - P.x, best.z - P.z);
+  P.vx += Math.sin(P.yaw) * (heavy ? 6 : 4); P.vz += Math.cos(P.yaw) * (heavy ? 6 : 4);
+}
+function doSwing() {
+  const heavy = P.heavy, reach = heavy ? 3.2 : 2.6, arc = heavy ? 1.6 : 1.1, dmg = heavy ? 34 : [14, 16, 24][P.atkN];
+  let any = false; for (const f of foes) { if (f.dead) continue; const dx = f.x - P.x, dz = f.z - P.z, d = Math.hypot(dx, dz) - f.T.r; if (d < reach && Math.abs(K.wrapA(Math.atan2(dx, dz) - P.yaw)) < arc) any = hitFoe(f, dmg, heavy ? 9 : 4, heavy || P.atkN === 2) || any; }
+  if (heavy) { FX.emit(P.x + Math.sin(P.yaw) * 2, P.y + 0.3, P.z + Math.cos(P.yaw) * 2, 0xffffff, 20, 6, 0.4, 2); K.noise(0.2, 0.2, 400, 'lowpass'); }
+}
+const CTRL = [['🕹izq', 'Moverse'], ['🕹der', 'Cámara'], ['R1', 'Ataque rápido (combo x3)'], ['R2', 'Ataque fuerte (rompe escudos)'], ['L1', 'Bloquear (mantener) · L1+R2 lanzar hacha'], ['4', 'Hacer volver el hacha'], ['3', 'Esquivar rodando'], ['L3+R3 / 1', 'Modo FURIA (cuando la barra roja está llena)'], ['▶', 'Pausa']];
+function mainMenu() { st = 'menu'; K.stopMusic(); K.menu({ title: 'FURIA NÓRDICA', color: '#c8e0ff', sub: 'Un guerrero, un hacha mágica y cuatro zonas heladas llenas de draugr, lobos y hechiceros. Al final, el Troll de Hielo.', html: `Victorias: <b>${save.wins}</b> · Enemigos derrotados: <b>${save.kills}</b>`, items: [{ t: '▶ COMENZAR', fn: reset }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL), items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
+function pause() { if (st !== 'play') return; st = 'pause'; K.paused = true; K.menu({ title: 'PAUSA', items: [{ t: 'Continuar', fn: () => { st = 'play'; K.paused = false; } }, { t: 'Abandonar', fn: () => { K.paused = false; mainMenu(); } }], back: () => { st = 'play'; K.paused = false; } }); }
+K.onBlur = () => pause();
+reset(); st = 'menu'; K.stopMusic(); for (const f of foes) scene.remove(f.h.g); foes = [];
+K.loop((dt, t) => {
+  fps(dt); const I = K.input;
+  if (hitStop > 0) { hitStop -= dt; dt *= 0.08; }
+  { const pa = snow.geometry.attributes.position; for (let i = 0; i < pa.count; i++) { let y = pa.getY(i) - dt * 3; if (y < 0) y = 40; pa.setY(i, y); } pa.needsUpdate = true; if (P) snow.position.set(P.x, 0, P.z); }
+  if (st === 'play') {
+    if (K.hit('start')) pause();
+    const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), mx = fx * -I.ly - fz * I.lx, mz = fz * -I.ly + fx * I.lx, mag = Math.min(1, Math.hypot(mx, mz));
+    P.block = K.held('l1') && axe.state === 'hand' ? !K.held('r2') : K.held('l1');
+    if (K.hit('a') && P.roll <= 0 && P.atk <= 0) { P.roll = 0.5; const a = mag > 0.2 ? Math.atan2(mx, mz) : P.yaw; P.yaw = a; P.vx = Math.sin(a) * 13; P.vz = Math.cos(a) * 13; K.noise(0.2, 0.15, 600, 'lowpass'); }
+    if (K.hit('r1')) attack(false);
+    if (K.hit('r2')) { if (K.held('l1') && axe.state === 'hand') { cam.aimDir(); const d = cam.dir; axe.state = 'fly'; axe.x = P.x; axe.y = P.y + 1.6; axe.z = P.z; axe.vx = d.x * 34; axe.vy = d.y * 34 + 2; axe.vz = d.z * 34; axe.t = 0; axe.hit.clear(); axeFly.visible = true; if (hero.item) hero.item.visible = false; K.sfx('swing'); P.yaw = cam.yaw; hud(); } else if (!K.held('l1')) attack(true); }
+    if (K.hit('y') && axe.state !== 'hand') { axe.state = 'back'; axe.hit.clear(); K.tone(600, 0.5, 'sine', 0.05, 0, 1200); }
+    if ((K.hit('x') || (K.held('l3') && K.held('r3'))) && P.rage >= 100 && P.raging <= 0) { P.raging = 10; K.msg('¡FURIA!', 'Daño x1.8', 1500); K.sfx('boom'); FX.emit(P.x, P.y + 1, P.z, 0xff4a2a, 80, 10, 0.8); K.rumble(400, 1, 1); }
+    if (P.raging > 0) { P.raging -= dt; P.rage = Math.max(0, P.raging * 10); if (Math.random() < 0.5) FX.emit(P.x + R(-0.5, 0.5), P.y + R(0.5, 2), P.z + R(-0.5, 0.5), 0xff5a2a, 1, 1, 0.4, -2); if (P.raging <= 0) P.rage = 0; hud(); }
+    // Movimiento
+    const sp = P.block ? 2.4 : 6.2;
+    if (P.roll > 0) P.roll -= dt;
+    else if (P.atk > 0) { P.atk -= dt; if (!P.swung && P.atk < (P.heavy ? 0.35 : 0.18)) { P.swung = true; doSwing(); } P.vx *= Math.pow(0.02, dt); P.vz *= Math.pow(0.02, dt); }
+    else { P.vx += (mx * sp - P.vx) * Math.min(1, dt * 10); P.vz += (mz * sp - P.vz) * Math.min(1, dt * 10); if (mag > 0.1 && !P.block) P.yaw += K.wrapA(Math.atan2(mx, mz) - P.yaw) * Math.min(1, dt * 12); if (P.block) P.yaw += K.wrapA(cam.yaw - P.yaw) * Math.min(1, dt * 10); }
+    P.atkT -= dt; P.inv -= dt;
+    P.x += P.vx * dt; P.z += P.vz * dt;
+    // Límites: el pasillo, y la arena se cierra mientras hay enemigos
+    P.x = Math.max(-22, Math.min(22, P.x)); P.z = Math.max(-205, Math.min(20, P.z));
+    const A = ARENAS[arena], live = foes.filter(f => !f.dead).length;
+    if (live > 0) { const dx = P.x, dz = P.z - A.z, d = Math.hypot(dx, dz); if (d > 16) { P.x = dx / d * 16; P.z = A.z + dz / d * 16; } }
+    P.y = gH(P.x, P.z);
+    // Oleadas y zonas
+    if (live === 0 && st === 'play') {
+      if (!A.boss && wave < 1) { wave++; spawnWave(); K.msg('¡MÁS ENEMIGOS!', '', 1200); }
+      else if (A.boss) win();
+      else if (!gate) { gate = 1; K.msg('ZONA DESPEJADA', 'Sigue el camino hacia el norte ↑', 2200); K.sfx('trophy'); P.hp = Math.min(100, P.hp + 30); hud(); }
+      else if (P.z < ARENAS[arena + 1].z + 14) { arena++; gate = null; startArena(); }
+    }
+    // Hacha
+    if (axe.state === 'fly') { axe.t += dt; axe.vy -= 6 * dt; axe.x += axe.vx * dt; axe.y += axe.vy * dt; axe.z += axe.vz * dt;
+      for (const f of foes) if (!f.dead && !axe.hit.has(f) && Math.hypot(f.x - axe.x, f.z - axe.z) < f.T.r + 0.8 && axe.y > f.y && axe.y < f.y + 2 * f.T.sc) { axe.hit.add(f); if (hitFoe(f, 30, 3, true)) { f.stun = 1.5; } axe.vx *= 0.2; axe.vz *= 0.2; }
+      if (axe.y < gH(axe.x, axe.z) + 0.3 || axe.t > 1.6) { axe.state = 'stuck'; axe.y = Math.max(axe.y, gH(axe.x, axe.z) + 0.3); K.sfx('clang'); }
+      axeFly.rotation.z -= dt * 25; }
+    else if (axe.state === 'back') { const dx = P.x - axe.x, dy = P.y + 1.4 - axe.y, dz = P.z - axe.z, d = Math.hypot(dx, dy, dz); const s = Math.min(d, 42 * dt); axe.x += dx / d * s; axe.y += dy / d * s; axe.z += dz / d * s; axeFly.rotation.z += dt * 25;
+      for (const f of foes) if (!f.dead && !axe.hit.has(f) && Math.hypot(f.x - axe.x, f.z - axe.z) < f.T.r + 0.8) { axe.hit.add(f); hitFoe(f, 26, -3, true); }
+      if (d < 1) { axe.state = 'hand'; axeFly.visible = false; if (hero.item) hero.item.visible = true; K.tone(880, 0.15, 'triangle', 0.1); K.noise(0.08, 0.2, 3000, 'highpass'); K.rumble(120, 0.6, 0.8); hud(); } }
+    axeFly.position.set(axe.x, axe.y, axe.z); axeFly.lookAt(P.x, axe.y, P.z);
+    // Enemigos
+    for (let i = foes.length - 1; i >= 0; i--) {
+      const f = foes[i], T = f.T;
+      if (f.dead) { f.dead -= dt; K3.animate(f.h, dt, { dead: true }); f.h.g.position.y = f.y - Math.max(0, 1.2 - f.dead) * 1.5; if (f.dead <= 0) { scene.remove(f.h.g); foes.splice(i, 1); hud(); } continue; }
+      const dx = P.x - f.x, dz = P.z - f.z, d = Math.hypot(dx, dz) || 1; f.yaw += K.wrapA(Math.atan2(dx, dz) - f.yaw) * Math.min(1, dt * (f.wind > 0 ? 1 : 6));
+      f.stun -= dt;
+      if (f.stun <= 0) {
+        if (T.caster) { const want = d < 8 ? -1 : d > 12 ? 1 : 0; f.vx += (dx / d * want * T.sp - f.vx) * dt * 4; f.vz += (dz / d * want * T.sp - f.vz) * dt * 4; f.cast -= dt; if (f.cast <= 0) { f.cast = R(2.5, 4); const m = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 8), new THREE.MeshBasicMaterial({ color: 0x8a5aff })); m.position.set(f.x, f.y + 1.6, f.z); scene.add(m); bolts.push({ m, x: f.x, y: f.y + 1.6, z: f.z, vx: dx / d * 14, vz: dz / d * 14, t: 3 }); K.sfx('laser'); } }
+        else if (f.wind > 0) { f.wind -= dt; if (f.wind <= 0) { f.atk = T.boss ? 1.6 : R(1.2, 2.2); f.swing = 1; if (d < T.reach + 0.6 && Math.abs(K.wrapA(Math.atan2(dx, dz) - f.yaw)) < 1) hurtMe(T.dmg, f.x, f.z); if (T.boss) { K.sfx('boom'); FX.emit(f.x + Math.sin(f.yaw) * 4, f.y + 0.2, f.z + Math.cos(f.yaw) * 4, 0xc8e8ff, 50, 10, 0.6, 3); K.rumble(300, 1, 0.5); } else K.sfx('swing'); } }
+        else { const want = d > T.reach * 0.9 ? 1 : 0; f.vx += (dx / d * want * T.sp - f.vx) * Math.min(1, dt * 6); f.vz += (dz / d * want * T.sp - f.vz) * Math.min(1, dt * 6); f.atk -= dt; if (d < T.reach && f.atk <= 0) { f.wind = T.boss ? 0.9 : T.wolf ? 0.25 : 0.55; if (T.wolf) { f.vx = dx / d * 10; f.vz = dz / d * 10; } } }
+      }
+      f.vx *= Math.pow(0.1, dt); f.vz *= Math.pow(0.1, dt);
+      for (const o of foes) if (o !== f && !o.dead) { const ox = f.x - o.x, oz = f.z - o.z, od = Math.hypot(ox, oz), m = f.T.r + o.T.r; if (od < m && od > 0.01) { f.x += ox / od * (m - od) * 0.5; f.z += oz / od * (m - od) * 0.5; } }
+      f.x += f.vx * dt; f.z += f.vz * dt; f.y = gH(f.x, f.z);
+      if (d < T.r + 0.5) { P.x -= dx / d * 0.05; P.z -= dz / d * 0.05; }
+      f.swing = Math.max(0, (f.swing || 0) - dt * 3);
+      f.h.g.position.set(f.x, f.y, f.z); f.h.g.rotation.y = f.yaw;
+      K3.animate(f.h, dt, { speed: Math.hypot(f.vx, f.vz) / T.sc, swing: f.swing });
+      if (f.wind > 0) { f.h.armR.rotation.x = -2.6; f.h.g.children.forEach(() => {}); }
+      if (T.wolf) { f.h.body.rotation.x = 1.2; }
+    }
+    for (let i = bolts.length - 1; i >= 0; i--) { const b = bolts[i]; b.t -= dt; b.x += b.vx * dt; b.z += b.vz * dt; b.m.position.set(b.x, b.y, b.z); FX.emit(b.x, b.y, b.z, 0x8a5aff, 1, 1, 0.3); if (Math.hypot(b.x - P.x, b.z - P.z) < 0.9) { hurtMe(14, b.x - b.vx, b.z - b.vz); b.t = 0; } if (b.t <= 0) { scene.remove(b.m); bolts.splice(i, 1); } }
+    for (let i = heal.length - 1; i >= 0; i--) { const o = heal[i]; o.m.position.y += Math.sin(t * 4) * 0.005; if (Math.hypot(o.x - P.x, o.z - P.z) < 1.4) { P.hp = Math.min(100, P.hp + 15); K.sfx('pickup'); scene.remove(o.m); heal.splice(i, 1); hud(); } }
+    comboT -= dt; if (comboT <= 0) combo = 0; $('combo').style.opacity = combo > 2 ? 1 : 0; $('combo').textContent = combo + ' HITS';
+    // Animación del héroe
+    hero.g.position.set(P.x, P.y, P.z); hero.g.rotation.y = P.yaw;
+    const swingK = P.atk > 0 ? 1 - P.atk / (P.heavy ? 0.65 : 0.32) : 0;
+    K3.animate(hero, dt, { speed: Math.hypot(P.vx, P.vz), swing: P.atk > 0 ? Math.sin(swingK * Math.PI) : 0 });
+    if (P.atk > 0) { hero.armR.rotation.x = P.heavy ? -2.8 + swingK * 3.6 : -1.6 + swingK * 2.4; hero.armR.rotation.z = P.atkN === 1 ? -0.8 + swingK * 1.6 : 0; }
+    if (P.block) { hero.armL.rotation.x = -1.4; hero.armR.rotation.x = -1.2; }
+    hero.body.rotation.x = P.roll > 0 ? (0.5 - P.roll) * TAU * 2 : 0; hero.body.position.y = P.roll > 0 ? -0.4 : 0;
+    cape.rotation.x = 0.2 + Math.min(0.9, Math.hypot(P.vx, P.vz) * 0.1) + Math.sin(t * 6) * 0.05;
+  }
+  if (P) {
+    let lock = null; if (st === 'play') { const b = foes.find(f => f.T.boss && !f.dead); if (b) lock = b; }
+    cam.update(P.x, P.y + (lock ? 0.6 : 0), P.z, dt, K.held('l1') && axe.state === 'hand' && st === 'play', st === 'play' ? I.rx : 0.15, st === 'play' ? I.ry : 0);
+  }
+  K3.update(dt); FX.update(dt);
+  renderer.render(scene, camera);
+});
+mainMenu();
+if (location.hash === '#debug') window.__g = { get st() { return st; }, get arena() { return arena; }, get foes() { return foes.filter(f => !f.dead).length; }, get hp() { return P.hp; }, get axe() { return axe.state; } };
+}
+</script>
+</body>
+</html>

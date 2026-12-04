@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<script src="../nova-audio.js"></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ACERO TOTAL</title>
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10;font-family:'Russo One','Arial Black',sans-serif;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.8)}
+#sc{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:10px;font-size:26px}
+#sc span{padding:4px 16px;border-radius:10px}#sc .a{background:#2a6aff}#sc .b{background:#e83a2a}
+#hp{position:absolute;left:28px;bottom:26px;width:300px;font:800 14px Inter,sans-serif}#hp .k3bar{height:16px;margin-top:4px}
+#rel{position:absolute;right:30px;bottom:26px;font-size:22px;text-align:right}
+#mini{position:absolute;right:18px;top:14px;width:180px;height:180px;border-radius:12px;background:rgba(0,0,0,.4);border:2px solid rgba(255,255,255,.4)}
+</style>
+</head>
+<body>
+<div id="hud"><div id="sc"><span class="a" id="sa">AZUL 5</span><span class="b" id="sb">ROJO 5</span></div><div id="hp">BLINDAJE<div class="k3bar"><u id="hpB" style="background:#5ae05a;width:100%"></u></div></div><div id="rel"></div><canvas id="mini" width="180" height="180"></canvas></div>
+<script src="../three.min.js"></script>
+<script src="../nova-kit.js"></script>
+<script src="../nova-kit3d.js"></script>
+<script>
+{
+const $ = K.$, TAU = Math.PI * 2, R = (a, b) => a + Math.random() * (b - a);
+const { renderer, scene, camera, fps } = K.three({ fov: 62, far: 700 });
+scene.background = new THREE.Color(0xc8b890); scene.fog = new THREE.Fog(0xc8b890, 80, 320);
+K.skyDome(scene, '#7aa0c8', '#e8d8b0', 600);
+scene.add(new THREE.HemisphereLight(0xfff0d8, 0x6a5a40, 0.9)); const sun = new THREE.DirectionalLight(0xffe8c0, 0.8); sun.position.set(60, 100, 30); scene.add(sun);
+const AR = 110;
+const H = (x, z) => Math.sin(x * 0.05) * Math.cos(z * 0.045) * 2.2 + Math.sin(x * 0.11 + z * 0.07) * 0.8;
+const ground = K3.terrain(AR * 2.4, 120, H, (x, y, z, c) => c.setRGB(0.62 + y * 0.03 + Math.random() * 0.03, 0.55 + y * 0.02, 0.36)); scene.add(ground);
+// Ruinas y cajas (las cajas se rompen)
+const walls = [], crates = [];
+const wallM = new THREE.MeshLambertMaterial({ color: 0x9a8a70 }), crateM = new THREE.MeshLambertMaterial({ color: 0x8a6a3a });
+for (let i = 0; i < 34; i++) { const x = R(-AR + 15, AR - 15), z = R(-AR + 25, AR - 25), w = R(4, 14), d = R(2, 4), h = R(3, 6), ry = Math.random() < 0.5 ? 0 : Math.PI / 2; const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallM); m.position.set(x, H(x, z) + h / 2 - 0.5, z); m.rotation.y = ry; scene.add(m); walls.push({ x, z, hw: ry ? d / 2 : w / 2, hd: ry ? w / 2 : d / 2, h: m.position.y + h / 2 }); }
+for (let i = 0; i < 40; i++) { const x = R(-AR + 10, AR - 10), z = R(-AR + 10, AR - 10), m = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), crateM); m.position.set(x, H(x, z) + 1, z); scene.add(m); crates.push({ x, z, m, hp: 1 }); }
+const FX = K.particles(scene, 2500, 1.2);
+// Tanques
+const tanks = [], shells = [];
+function mkTank(team, me) {
+  const col = team ? 0xb83a2a : 0x3a6ab8, dk = team ? 0x6a1a10 : 0x1a3a6a, g = new THREE.Group();
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.1, 4.6), new THREE.MeshLambertMaterial({ color: col })); hull.position.y = 0.95; g.add(hull);
+  for (const s of [-1, 1]) { const tr = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1, 5), new THREE.MeshLambertMaterial({ color: 0x2a2a2a })); tr.position.set(s * 1.85, 0.55, 0); g.add(tr); }
+  const tur = new THREE.Group(); tur.position.y = 1.6; g.add(tur);
+  const dome = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 0.8, 12), new THREE.MeshLambertMaterial({ color: dk })); tur.add(dome);
+  const gun = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 3.4, 8), new THREE.MeshLambertMaterial({ color: 0x333333 })); gun.rotation.x = Math.PI / 2; gun.position.set(0, 0.1, 2); tur.add(gun);
+  if (me) { const ar = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.9, 4), new THREE.MeshBasicMaterial({ color: 0xffe14a })); ar.rotation.x = Math.PI; ar.position.y = 3.6; g.add(ar); }
+  scene.add(g);
+  const t = { g, tur, team, me, x: 0, z: 0, y: 0, yaw: team ? Math.PI : 0, tyaw: 0, v: 0, hp: 100, cd: 0, dead: false, respawn: 0, ai: { t: 0, tg: null, wp: null, strafe: 1 }, kills: 0 };
+  tanks.push(t); return t;
+}
+let me, st = 'menu', score = [0, 0], goal = 15, hudT = 0;
+const save = K.load('tanquesSave', { wins: 0, kills: 0, games: 0 });
+function spawn(t) { const zz = (t.team ? 1 : -1) * (AR - 12); t.x = R(-40, 40); t.z = zz + R(-6, 6); t.yaw = t.team ? Math.PI : 0; t.tyaw = 0; t.hp = 100; t.dead = false; t.g.visible = true; t.v = 0; }
+function start() {
+  for (const t of tanks) scene.remove(t.g); tanks.length = 0; for (const s of shells) scene.remove(s.m); shells.length = 0;
+  me = mkTank(0, true); for (let i = 0; i < 4; i++) mkTank(0); for (let i = 0; i < 5; i++) mkTank(1); tanks.forEach(spawn);
+  score = [0, 0]; st = 'play'; K.msg('¡A LA BATALLA!', `El primer equipo en ${goal} destrucciones gana`, 2400);
+  K.music({ bpm: 110, chords: [[110, 131, 165], [98, 123, 147], [87, 110, 131], [98, 117, 147]], bass: 'sawtooth', leadType: 'square', drums: true }); hud();
+}
+function solidAt(x, z, r) { for (const w of walls) if (Math.abs(x - w.x) < w.hw + r && Math.abs(z - w.z) < w.hd + r) return w; for (const c of crates) if (c.hp > 0 && Math.abs(x - c.x) < 1 + r && Math.abs(z - c.z) < 1 + r) return c; return null; }
+function drive(t, thr, turn, dt) {
+  t.v += (thr * 13 - t.v) * Math.min(1, dt * 2.2); t.yaw -= turn * dt * 1.7 * (t.v < -0.5 ? -1 : 1);
+  const nx = t.x + Math.sin(t.yaw) * t.v * dt, nz = t.z + Math.cos(t.yaw) * t.v * dt;
+  if (!solidAt(nx, nz, 2.2)) { t.x = nx; t.z = nz; } else { t.v *= -0.3; }
+  for (const o of tanks) if (o !== t && !o.dead) { const dx = t.x - o.x, dz = t.z - o.z, d = Math.hypot(dx, dz); if (d < 4.2 && d > 0.01) { t.x += dx / d * (4.2 - d) * 0.5; t.z += dz / d * (4.2 - d) * 0.5; } }
+  t.x = Math.max(-AR + 3, Math.min(AR - 3, t.x)); t.z = Math.max(-AR + 3, Math.min(AR - 3, t.z)); t.y = H(t.x, t.z);
+  const fy = H(t.x + Math.sin(t.yaw) * 2, t.z + Math.cos(t.yaw) * 2) - H(t.x - Math.sin(t.yaw) * 2, t.z - Math.cos(t.yaw) * 2);
+  t.g.position.set(t.x, t.y - 0.4, t.z); t.g.rotation.set(0, t.yaw, 0); t.g.rotateX(-Math.atan2(fy, 4));
+}
+function fire(t) {
+  if (t.cd > 0 || t.dead) return; t.cd = t.me ? 1.1 : R(1.6, 2.6);
+  const a = t.yaw + t.tyaw, dx = Math.sin(a), dz = Math.cos(a), x = t.x + dx * 3.8, z = t.z + dz * 3.8, y = t.y + 1.3;
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe08a })); m.position.set(x, y, z); scene.add(m);
+  shells.push({ m, x, y, z, vx: dx * 70, vy: 3 + (t.pitch || 0) * 30, vz: dz * 70, t: 3, own: t });
+  FX.emit(x, y, z, 0xffb040, 14, 8, 0.25); FX.emit(x, y, z, 0x888888, 10, 3, 0.8, -1);
+  const d = Math.hypot(t.x - me.x, t.z - me.z); if (t.me) { K.sfx('boom'); K.rumble(200, 0.8, 0.6); t.v -= 3; } else if (d < 90) K.noise(0.25, 0.25 * (1 - d / 90), 500, 'lowpass');
+}
+function explode(x, y, z, own) {
+  FX.emit(x, y, z, 0xff8a2b, 40, 10, 0.6); FX.emit(x, y, z, 0x555555, 20, 4, 1.4, -1);
+  const d = Math.hypot(x - me.x, z - me.z); if (d < 70) { K.noise(0.35, 0.3 * (1 - d / 70), 700); if (d < 18) K.rumble(150, 0.5, 0.3); }
+  for (const c of crates) if (c.hp > 0 && Math.hypot(c.x - x, c.z - z) < 3) { c.hp = 0; c.m.visible = false; FX.emit(c.x, c.m.position.y, c.z, 0x8a6a3a, 20, 6, 0.7); if (Math.random() < 0.35) pickup(c.x, c.z); }
+  for (const t of tanks) { if (t.dead || t.team === own.team) continue; const dd = Math.hypot(t.x - x, t.z - z); if (dd < 4) hurt(t, 34 * (1 - dd / 6) + 8, own); }
+}
+const picks = [];
+function pickup(x, z) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.7), new THREE.MeshBasicMaterial({ color: 0x5aff7a })); m.position.set(x, H(x, z) + 1.2, z); scene.add(m); picks.push({ m, x, z }); }
+function hurt(t, d, by) {
+  t.hp -= d; if (by.me) { K3.dmgNum(camera, t.x, t.y + 3.5, t.z, Math.round(d), '#ffd84a'); K.sfx('hit'); }
+  if (t.me) { K3.hurtFlash(0.5); K.sfx('hurt'); K.rumble(250, 1, 0.5); }
+  if (t.hp <= 0 && !t.dead) { t.dead = true; t.respawn = 5; t.g.visible = false; score[by.team]++; by.kills++; if (by.me) save.kills++; FX.emit(t.x, t.y + 1, t.z, 0xff6a1a, 120, 14, 1.2, 3); FX.emit(t.x, t.y + 1, t.z, 0x333333, 60, 5, 2.5, -1); K.sfx('boom'); K3.feed(`<b style="color:${by.team ? '#ff8a7a' : '#8ab0ff'}">${by.me ? 'Tú' : by.team ? 'Rojo' : 'Azul'}</b> destruye a <b>${t.me ? 'ti' : t.team ? 'un tanque rojo' : 'un tanque azul'}</b>`); if (t.me) K.msg('¡DESTRUIDO!', 'Vuelves en 5 segundos', 2000); if (score[by.team] >= goal) end(by.team === 0); }
+  hud();
+}
+function end(win) { st = 'over'; K.stopMusic(); save.games++; if (win) save.wins++; K.save('tanquesSave', save); K.sfx(win ? 'win' : 'lose'); setTimeout(() => K.menu({ title: win ? '🏆 ¡VICTORIA!' : 'DERROTA', color: win ? '#ffd84a' : '#ff8a7a', sub: `Azul ${score[0]} - ${score[1]} Rojo · Tus destrucciones: <b>${me.kills}</b>`, items: [{ t: 'Otra batalla', fn: start }, { t: 'Menú principal', fn: mainMenu }] }), 1500); }
+function hud() { $('sa').textContent = 'AZUL ' + score[0]; $('sb').textContent = 'ROJO ' + score[1]; $('hpB').style.width = Math.max(0, me.hp) + '%'; $('rel').innerHTML = me.dead ? '' : me.cd > 0 ? 'RECARGANDO…' : '🎯 LISTO · R2'; }
+function ai(t, dt) {
+  const A = t.ai; A.t -= dt;
+  if (A.t <= 0) { A.t = R(0.5, 1); let best = null, bd = 85; for (const o of tanks) if (!o.dead && o.team !== t.team) { const d = Math.hypot(o.x - t.x, o.z - t.z); if (d < bd) { bd = d; best = o; } } A.tg = best; if (!A.tg && (!A.wp || Math.hypot(A.wp.x - t.x, A.wp.z - t.z) < 6)) A.wp = { x: R(-60, 60), z: R(-60, 60) }; if (Math.random() < 0.2) A.strafe *= -1; }
+  let tx, tz; if (A.tg) { const d = Math.hypot(A.tg.x - t.x, A.tg.z - t.z); tx = d > 35 ? A.tg.x : t.x + (t.z - A.tg.z) * 0.3 * A.strafe; tz = d > 35 ? A.tg.z : t.z - (t.x - A.tg.x) * 0.3 * A.strafe; } else { tx = A.wp.x; tz = A.wp.z; }
+  const want = Math.atan2(tx - t.x, tz - t.z), diff = K.wrapA(want - t.yaw);
+  drive(t, Math.abs(diff) > 1.6 ? -0.4 : 0.8, Math.max(-1, Math.min(1, -diff * 2)), dt);
+  if (A.tg) { const aim = Math.atan2(A.tg.x - t.x, A.tg.z - t.z) - t.yaw, ad = K.wrapA(aim - t.tyaw + R(-0.06, 0.06)); t.tyaw += Math.max(-dt * 1.6, Math.min(dt * 1.6, ad)); const d = Math.hypot(A.tg.x - t.x, A.tg.z - t.z); t.pitch = Math.max(-0.05, (d - 70) / 400 + (A.tg.y - t.y) / d * 0.6); if (Math.abs(ad) < 0.1 && d < 80) fire(t); }
+}
+const CTRL = [['R2 / L2', 'Acelerar / marcha atrás'], ['🕹izq', 'Girar el tanque (también avanzar)'], ['🕹der', 'Girar la torreta y apuntar'], ['R1 · 3 (✕)', 'Disparar'], ['▶', 'Pausa']];
+function mainMenu() { st = 'menu'; K.stopMusic(); K.menu({ title: 'ACERO TOTAL', color: '#ffb040', sub: 'Batalla de tanques 5 contra 5 en un desierto lleno de ruinas. Mueve el tanque, gira la torreta, rompe cajas para conseguir reparaciones y destruye a los rojos.', html: `Victorias: <b>${save.wins}</b> · Tanques destruidos: <b>${save.kills}</b>`, items: [{ t: '▶ BATALLA 5 vs 5', fn: start }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL), items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
+function pause() { if (st !== 'play') return; st = 'pause'; K.paused = true; K.menu({ title: 'PAUSA', items: [{ t: 'Continuar', fn: () => { st = 'play'; K.paused = false; } }, { t: 'Abandonar', fn: () => { K.paused = false; mainMenu(); } }], back: () => { st = 'play'; K.paused = false; } }); }
+K.onBlur = () => pause();
+const mc = $('mini').getContext('2d'); let camYaw = 0;
+K.loop((dt, t) => {
+  fps(dt); dt = Math.min(dt, 1 / 30); const I = K.input;
+  if (st === 'play') {
+    if (K.hit('start')) pause();
+    if (!me.dead) {
+      const thr = (K.held('r2') ? 1 : 0) - (K.held('l2') ? 1 : 0) || (Math.abs(I.ly) > 0.3 ? -I.ly : 0);
+      drive(me, thr, I.lx, dt);
+      me.tyaw = K.wrapA(me.tyaw - I.rx * dt * 1.8); me.pitch = Math.max(-0.08, Math.min(0.3, (me.pitch || 0.02) - I.ry * dt * 0.4));
+      if (K.hit('r1') || K.hit('a')) fire(me);
+    }
+    for (const tk of tanks) { tk.cd -= dt; if (tk.dead) { tk.respawn -= dt; if (tk.respawn <= 0) spawn(tk); continue; } if (!tk.me) ai(tk, dt); tk.tur.rotation.y = tk.tyaw; tk.tur.children[1].rotation.x = Math.PI / 2 - (tk.pitch || 0) * 1.5; }
+    for (let i = shells.length - 1; i >= 0; i--) { const s = shells[i]; s.t -= dt; s.vy -= 12 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; s.m.position.set(s.x, s.y, s.z); if (Math.random() < 0.5) FX.emit(s.x, s.y, s.z, 0xaaaaaa, 1, 0.5, 0.4);
+      let hit = s.y < H(s.x, s.z) || s.t <= 0; const w = solidAt(s.x, s.z, 0.2); if (w && s.y < (w.h || (w.m && w.m.position.y + 1) || 99)) hit = true;
+      for (const tk of tanks) if (!tk.dead && tk !== s.own && Math.hypot(tk.x - s.x, tk.z - s.z) < 2.4 && s.y < tk.y + 2.6) { hit = true; if (tk.team !== s.own.team) hurt(tk, 28, s.own); }
+      if (hit) { explode(s.x, s.y, s.z, s.own); scene.remove(s.m); shells.splice(i, 1); } }
+    for (let i = picks.length - 1; i >= 0; i--) { const p = picks[i]; p.m.rotation.y += dt * 2; for (const tk of tanks) if (!tk.dead && Math.hypot(tk.x - p.x, tk.z - p.z) < 3) { tk.hp = Math.min(100, tk.hp + 40); if (tk.me) { K.sfx('pickup'); K.msg('+40 BLINDAJE', '', 800); } scene.remove(p.m); picks.splice(i, 1); break; } }
+    hudT -= dt; if (hudT <= 0) { hudT = 0.15; hud(); mini(); }
+    // cámara detrás de la torreta
+    const a = me.yaw + me.tyaw; camYaw += K.wrapA(a - camYaw) * Math.min(1, dt * 6);
+    const cx = me.x - Math.sin(camYaw) * 12, cz = me.z - Math.cos(camYaw) * 12; camera.position.lerp(new THREE.Vector3(cx, Math.max(H(cx, cz) + 2, me.y + 6), cz), Math.min(1, dt * 8));
+    camera.lookAt(me.x + Math.sin(camYaw) * 14, me.y + 2 + (me.pitch || 0) * 20, me.z + Math.cos(camYaw) * 14);
+  } else if (st === 'menu') { camera.position.set(Math.cos(t * 0.1) * 90, 40, Math.sin(t * 0.1) * 90); camera.lookAt(0, 0, 0); }
+  FX.update(dt); K3.update(dt);
+  renderer.render(scene, camera);
+});
+function mini() { const g = mc, S = 180, k = S / (AR * 2); g.clearRect(0, 0, S, S); g.fillStyle = 'rgba(200,180,140,.5)'; for (const w of walls) g.fillRect((w.x - w.hw + AR) * k, (w.z - w.hd + AR) * k, w.hw * 2 * k, w.hd * 2 * k);
+  for (const tk of tanks) { if (tk.dead) continue; g.fillStyle = tk.me ? '#ffe14a' : tk.team ? '#ff5a4a' : '#5a9aff'; g.beginPath(); g.arc((tk.x + AR) * k, (tk.z + AR) * k, tk.me ? 5 : 3.5, 0, TAU); g.fill(); } }
+mainMenu();
+if (location.hash === '#debug') window.__g = { get st() { return st; }, get score() { return score.join('-'); }, get hp() { return me && me.hp; } };
+}
+</script>
+</body>
+</html>

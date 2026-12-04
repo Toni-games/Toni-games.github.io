@@ -1,0 +1,78 @@
+/* NOVA · control del volumen de los juegos (para poner tu propia música encima). */
+(function () {
+  if (window.__novaAudio) return; window.__novaAudio = true;
+  const vol = () => { try { const v = parseFloat(localStorage.getItem('novaGameVol')); return isNaN(v) ? 1 : v; } catch (e) { return 1; } };
+  const gains = [];
+  const Base = window.AudioContext || window.webkitAudioContext; if (!Base) return;
+  class NovaCtx extends Base {
+    get destination() {
+      if (!this.__ng) { const real = super.destination; this.__ng = this.createGain(); this.__ng.gain.value = vol(); this.__ng.connect(real); gains.push(this.__ng); }
+      return this.__ng;
+    }
+  }
+  window.AudioContext = NovaCtx; if (window.webkitAudioContext) window.webkitAudioContext = NovaCtx;
+  const media = () => document.querySelectorAll('audio,video');
+  window.__novaSetVol = v => { for (const g of gains) try { g.gain.setTargetAtTime(v, g.context.currentTime, 0.1); } catch (e) {} for (const m of media()) { if (m.__nb == null) m.__nb = m.volume; m.volume = Math.max(0, Math.min(1, m.__nb * v)); } };
+  setInterval(() => { const v = vol(); for (const m of media()) { if (m.__nb == null) { m.__nb = m.volume; } if (Math.abs(m.volume - m.__nb * v) > 0.02) m.volume = Math.max(0, Math.min(1, m.__nb * v)); } }, 1000);
+})();
+/* NOVA · modo «solo mando»: bloquea el teclado y el ratón de verdad (el mando sigue funcionando). */
+(function () {
+  if (window.__novaInputLock) return; window.__novaInputLock = true;
+  const mando = () => { try { return localStorage.getItem('novaInput') !== 'teclado'; } catch (e) { return false; } };
+  const css = document.createElement('style'); css.textContent = 'html.novaMando, html.novaMando * { cursor: none !important; }';
+  (document.head || document.documentElement).appendChild(css);
+  const cur = () => document.documentElement.classList.toggle('novaMando', mando()); cur(); setInterval(cur, 1000);
+  const EV = ['keydown', 'keyup', 'keypress', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'wheel', 'mousemove', 'pointerdown', 'pointerup', 'pointermove', 'touchstart'];
+  for (const t of EV) window.addEventListener(t, e => {
+    if (!e.isTrusted || !mando()) return;
+    const tg = e.target; if (tg && tg.closest && tg.closest('input:not([type=range]):not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable=true]')) return; // escribir con el teclado sí se puede
+    if (t === 'keydown' && (e.code === 'Tab' || e.code === 'Home')) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    e.stopImmediatePropagation(); if (t !== 'mousemove' && t !== 'pointermove' && e.cancelable) e.preventDefault();
+  }, { capture: true, passive: false });
+})();
+/* NOVA · los juegos no pueden ponerse en pantalla completa (la consola manda). */
+(function () {
+  const no = function () { return Promise.resolve(); };
+  for (const k of ['requestFullscreen', 'webkitRequestFullscreen', 'webkitRequestFullScreen', 'mozRequestFullScreen', 'msRequestFullscreen']) { try { if (Element.prototype[k]) Element.prototype[k] = no; } catch (e) {} }
+  try { Object.defineProperty(document, 'fullscreenEnabled', { get: () => false }); } catch (e) {}
+})();
+/* NOVA · puente con la consola por mensajes (funciona aunque el navegador trate la consola y el juego como sitios distintos,
+   como pasa al abrir NOVA desde archivos del disco en la app de Windows). */
+(function () {
+  if (window.__novaBridge || window === window.top) return; window.__novaBridge = true;
+  const real = navigator.getGamepads ? navigator.getGamepads.bind(navigator) : () => [];
+  window.__novaRealPads = real;   // el mando de verdad del juego (la consola lo usa sin pasar por la copia)
+  // El juego usa la copia del mando que le manda la consola (si es reciente); si no, su mando de verdad
+  navigator.getGamepads = function () {
+    if (window.__novaMuted) return [null, null, null, null];
+    const s = window.__novaPadSnap; if (s && Date.now() - s.__t < 400) return [s, null, null, null];
+    try { return real(); } catch (e) { return []; }
+  };
+  let base = '../'; try { const cs = document.currentScript; if (cs && cs.src) base = cs.src.replace(/nova-audio\.js[^/]*$/, ''); } catch (e) {}
+  const revive = o => { if (o && typeof o === 'object') { if (o.__fn) { try { return new Function('return (' + o.__fn + ')')(); } catch (e) { return undefined; } } for (const k in o) o[k] = revive(o[k]); } return o; };
+  function adapt(prof) {
+    const go = () => { try { if (window.NovaPad && !window.NovaPad.__adapted) { window.NovaPad.__adapted = true; if (prof) window.NovaPad.adapt(prof); } } catch (e) { console.warn(e); } };
+    if (window.NovaPad) return go();
+    if (window.__novaPadQ) { window.__novaPadQ.push(go); return; } window.__novaPadQ = [go];
+    const sc = document.createElement('script'); sc.src = base + 'nova-pad.js'; sc.onload = () => { for (const f of window.__novaPadQ) f(); };
+    (document.head || document.documentElement).appendChild(sc);
+  }
+  addEventListener('message', e => {
+    const d = e.data; if (!d || typeof d !== 'object' || !d.nova) return;
+    if (d.nova === 'pad') { const s = d.snap, old = window.__novaPadSnap; if (s) { s.__t = Date.now(); if (old && old.id === s.id && old.vibrationActuator) s.vibrationActuator = old.vibrationActuator; } window.__novaPadSnap = s; }
+    else if (d.nova === 'mute') window.__novaMuted = !!d.on;
+    else if (d.nova === 'adapt') adapt(revive(d.prof));
+  });
+  // El mando de verdad del juego también se le pasa a la consola (por si es el juego quien tiene el foco)
+  let lastK = '', lastSent = 0;
+  (function up() {
+    requestAnimationFrame(up);
+    let p = null; try { for (const q of real()) if (q && q.connected !== false) { p = q; break; } } catch (e) {}
+    if (!p) return;
+    let k = ''; for (const b of p.buttons) k += b.pressed ? '1' : '0'; for (const a of p.axes) k += ',' + Math.round(a * 50);
+    const now = Date.now(); if (k === lastK && now - lastSent < 250) return; lastK = k; lastSent = now;
+    try { parent.postMessage({ nova: 'padUp', snap: { id: p.id, mapping: p.mapping, connected: true, index: 0, timestamp: p.timestamp, axes: Array.from(p.axes), buttons: Array.from(p.buttons, b => ({ pressed: b.pressed, touched: b.touched, value: b.value })) } }, '*'); } catch (e) {}
+  })();
+  // Tab / Inicio abren el menú rápido de la consola
+  addEventListener('keydown', e => { if (e.code === 'Tab' || e.code === 'Home') { e.preventDefault(); try { parent.postMessage({ nova: 'key', code: e.code }, '*'); } catch (e2) {} } }, true);
+})();

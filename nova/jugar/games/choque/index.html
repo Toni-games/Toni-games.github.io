@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<script src="../nova-audio.js"></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CHOQUE ESTELAR</title>
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10;font-family:'Russo One','Arial Black',sans-serif;color:#fff;text-shadow:0 3px 14px rgba(0,0,0,.6)}
+#rnd{position:absolute;top:16px;left:50%;transform:translateX(-50%);font-size:26px;text-align:center}
+#board{position:absolute;top:16px;left:22px;font:700 16px Inter,sans-serif;display:flex;flex-direction:column;gap:6px}
+#board div{display:flex;align-items:center;gap:8px}#board i{display:inline-block;width:14px;height:14px;border-radius:50%}
+#dash{position:absolute;bottom:22px;left:50%;width:200px;margin-left:-100px;height:10px;border-radius:9px;background:rgba(255,255,255,.15);overflow:hidden}
+#dash u{display:block;height:100%;background:#22e5ff}
+#pwr{position:absolute;bottom:40px;left:0;right:0;text-align:center;font-size:18px;color:#ffd84a}
+</style>
+</head>
+<body>
+<div id="hud"><div id="rnd"></div><div id="board"></div><div id="pwr"></div><div id="dash"><u id="dashU"></u></div></div>
+<script src="../three.min.js"></script>
+<script src="../nova-kit.js"></script>
+<script>
+{
+const $ = K.$;
+const { renderer, scene, camera, fps } = K.three({ fov: 52, far: 900 });
+scene.background = new THREE.Color(0x05030f);
+scene.add(new THREE.HemisphereLight(0x9ab0ff, 0x221133, 0.9)); const sun = new THREE.DirectionalLight(0xffffff, 0.8); sun.position.set(20, 50, 30); scene.add(sun);
+// Espacio
+{ const n = 1500, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, b = Math.acos(Math.random() * 2 - 1), r = 300 + Math.random() * 300; p[i * 3] = Math.sin(b) * Math.cos(a) * r; p[i * 3 + 1] = Math.cos(b) * r; p[i * 3 + 2] = Math.sin(b) * Math.sin(a) * r; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); scene.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 2, color: 0xffffff, map: K.glow(), transparent: true, depthWrite: false }))); }
+for (const [x, y, z, c, s] of [[-200, -120, -300, 0x8a3aff, 380], [240, -60, -260, 0xff2bd6, 300], [0, -260, -100, 0x22e5ff, 420]]) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: K.glow(), color: c, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending })); sp.position.set(x, y, z); sp.scale.set(s, s, 1); scene.add(sp); }
+const planet = new THREE.Mesh(new THREE.SphereGeometry(70, 32, 20), new THREE.MeshLambertMaterial({ color: 0xff8a5a, emissive: 0x3a1408 })); planet.position.set(160, -120, -260); scene.add(planet);
+const pring = new THREE.Mesh(new THREE.RingGeometry(90, 120, 64), new THREE.MeshBasicMaterial({ color: 0xffc89a, side: THREE.DoubleSide, transparent: true, opacity: 0.4 })); pring.position.copy(planet.position); pring.rotation.x = 1.2; scene.add(pring);
+// Plataforma
+const platT = K.canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#141a30'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(34,229,255,.35)'; g.lineWidth = 2; for (let r = 40; r < 256; r += 40) { g.beginPath(); g.arc(256, 256, r, 0, 7); g.stroke(); } for (let a = 0; a < 12; a++) { g.beginPath(); g.moveTo(256, 256); g.lineTo(256 + Math.cos(a / 12 * 6.28) * 256, 256 + Math.sin(a / 12 * 6.28) * 256); g.stroke(); } g.fillStyle = 'rgba(255,43,214,.5)'; g.beginPath(); g.arc(256, 256, 18, 0, 7); g.fill(); });
+const plat = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.85, 1.4, 64), [new THREE.MeshLambertMaterial({ color: 0x2a3050 }), new THREE.MeshLambertMaterial({ map: platT }), new THREE.MeshLambertMaterial({ color: 0x1a1f35 })]); plat.position.y = -0.7; scene.add(plat);
+const rim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.012, 6, 96), new THREE.MeshBasicMaterial({ color: 0x22e5ff })); rim.rotation.x = Math.PI / 2; rim.position.y = 0.02; scene.add(rim);
+const FX = K.particles(scene, 1200, 0.9);
+// Coches burbuja
+const PODS = [{ n: 'Tú', c: 0x2a8aff }, { n: 'Zip', c: 0xff2bd6 }, { n: 'Bolt', c: 0x2fd06a }, { n: 'Rok', c: 0xff8a2b }];
+function mkPod(i) {
+  const g = new THREE.Group(), c = PODS[i].c;
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.4, 0.7, 24), new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.2 })); base.position.y = 0.45; g.add(base);
+  const bump = new THREE.Mesh(new THREE.TorusGeometry(1.38, 0.22, 8, 32), new THREE.MeshLambertMaterial({ color: 0x222222 })); bump.rotation.x = Math.PI / 2; bump.position.y = 0.4; g.add(bump);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.85, 18, 12, 0, 6.3, 0, 1.6), new THREE.MeshLambertMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.55 })); dome.position.y = 0.8; g.add(dome);
+  const pilot = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 10), new THREE.MeshLambertMaterial({ color: 0xffd2a8 })); pilot.position.y = 1.1; g.add(pilot);
+  const eye = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.1), new THREE.MeshBasicMaterial({ color: 0x111111 })); eye.position.set(0, 1.15, 0.34); g.add(eye);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: K.glow(), color: c, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })); glow.scale.set(5, 5, 1); glow.position.y = 0.3; g.add(glow);
+  const mark = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.6, 8), new THREE.MeshBasicMaterial({ color: c })); mark.rotation.x = Math.PI; mark.position.y = 2.6; g.add(mark);
+  scene.add(g); return { g, i, c, x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, face: 0, out: false, dashCd: 0, dashT: 0, mega: 0, turbo: 0, rebote: 0, wins: 0, r: 1.35, ai: { t: 0, tgt: null } };
+}
+const pods = PODS.map((_, i) => mkPod(i)), me = pods[0];
+const pups = [];
+// Estado
+const save = K.load('choqueSave', { wins: 0, rounds: 0, kos: 0, games: 0 });
+let st = 'menu', diff = 1, round = 0, R0 = 20, Rad = 20, roundT = 0, between = 0, pupT = 4, lastHit = new Map(), shake = 0;
+const DIFF = [{ n: 'Fácil', acc: 0.75, react: 0.5 }, { n: 'Normal', acc: 0.9, react: 0.8 }, { n: 'Difícil', acc: 1.05, react: 1 }];
+function startRound() {
+  round++; Rad = R0; roundT = 0; between = 0; pupT = 4; for (const p of pups) scene.remove(p.m); pups.length = 0; lastHit.clear();
+  pods.forEach((p, i) => { const a = i / 4 * Math.PI * 2 + Math.PI / 4; p.x = Math.cos(a) * 11; p.z = Math.sin(a) * 11; p.y = 0; p.vx = p.vz = p.vy = 0; p.out = false; p.dashCd = 0.5; p.mega = p.turbo = p.rebote = 0; p.face = Math.atan2(-p.x, -p.z); p.g.visible = true; p.g.scale.setScalar(1); });
+  K.msg('RONDA ' + round, '¡Echa a los demás de la plataforma!', 1500); K.tone(440, 0.3, 'square', 0.08); K.tone(880, 0.4, 'square', 0.08, 0.3); hud();
+}
+function start(d) { diff = d; round = 0; pods.forEach(p => p.wins = 0); st = 'play'; startRound(); K.music({ bpm: 138, chords: [[147, 175, 220], [165, 196, 247], [131, 165, 196], [147, 185, 220]], bass: 'sawtooth', leadType: 'square' }); }
+function hud() {
+  $('rnd').innerHTML = 'RONDA ' + round + '<br><small style="font:700 14px Inter">Gana quien llegue a 3</small>';
+  $('board').innerHTML = pods.map(p => `<div style="opacity:${p.out ? 0.4 : 1}"><i style="background:#${new THREE.Color(p.c).getHexString()}"></i>${PODS[p.i].n} ${'★'.repeat(p.wins)}${'☆'.repeat(3 - p.wins)}</div>`).join('');
+  $('pwr').textContent = [me.mega > 0 ? 'MEGA' : '', me.turbo > 0 ? 'TURBO' : '', me.rebote > 0 ? 'REBOTE x3' : ''].filter(Boolean).join(' · ');
+}
+function spawnPup() {
+  const kinds = [['mega', 0xffcc00], ['turbo', 0x22e5ff], ['rebote', 0xff2bd6]], [k, c] = kinds[Math.floor(Math.random() * 3)];
+  const a = Math.random() * 6.28, r = Math.random() * (Rad - 4); const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.8), new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.5 }));
+  const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: K.glow(), color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); gl.scale.set(3.5, 3.5, 1); m.add(gl);
+  m.position.set(Math.cos(a) * r, 1.2, Math.sin(a) * r); scene.add(m); pups.push({ m, k, x: m.position.x, z: m.position.z });
+}
+function dash(p, dx, dz) {
+  if (p.dashCd > 0 || p.out) return; const l = Math.hypot(dx, dz); if (l < 0.1) { dx = Math.sin(p.face); dz = Math.cos(p.face); } else { dx /= l; dz /= l; }
+  p.vx += dx * 26; p.vz += dz * 26; p.dashT = 0.35; p.dashCd = p.turbo > 0 ? 0.35 : 1.3; if (p === me) { K.tone(220, 0.3, 'sawtooth', 0.1, 0, 900); K.rumble(120, 0.3, 0.7); }
+  FX.emit(p.x - dx, 0.5, p.z - dz, p.c, 16, 6, 0.4);
+}
+function endRound() {
+  const alive = pods.filter(p => !p.out), w = alive[0]; between = 3;
+  if (w) { w.wins++; K.msg(w === me ? '¡RONDA PARA TI!' : PODS[w.i].n + ' gana la ronda', '', 1800); if (w === me) { K.sfx('win'); save.rounds++; } else K.sfx('lose'); } else K.msg('¡EMPATE!', 'Nadie gana la ronda', 1600);
+  hud();
+  const champ = pods.find(p => p.wins >= 3);
+  if (champ) setTimeout(() => endMatch(champ), 1800);
+}
+function endMatch(champ) {
+  st = 'over'; K.stopMusic(); save.games++; if (champ === me) save.wins++; K.save('choqueSave', save);
+  K.menu({ title: champ === me ? '¡CAMPEÓN ESTELAR!' : 'FIN DEL TORNEO', color: champ === me ? '#ffd84a' : '#ff8ad8', sub: champ === me ? '¡Has echado a todos de la plataforma!' : `Ha ganado ${PODS[champ.i].n}. ¡A por la revancha!`, html: `Torneos ganados: <b>${save.wins}</b> · Rivales eliminados: <b>${save.kos}</b>`, items: [{ t: 'Revancha', fn: () => start(diff) }, { t: 'Menú principal', fn: mainMenu }] });
+}
+const CTRL = [['🕹izq ✚', 'Conducir tu coche burbuja (el azul)'], ['3', 'Embestida: acelerón para empujar'], ['4', 'Anclarse: te haces pesado y frenas en seco'], ['▶', 'Pausa'], ['Teclado', 'WASD conducir · Espacio embestida · E anclarse']];
+function mainMenu() { st = 'menu'; K.stopMusic(); K.menu({ title: 'CHOQUE ESTELAR', color: '#ff2bd6', sub: 'Coches burbuja en una plataforma flotando en el espacio. Empuja a los demás fuera… ¡y que no te echen a ti! La plataforma se encoge.', html: `Torneos ganados: <b>${save.wins}</b>`, items: [{ t: '💥 Torneo · Fácil', fn: () => start(0) }, { t: '💥 Torneo · Normal', fn: () => start(1) }, { t: '💥 Torneo · Difícil', fn: () => start(2) }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL) + '<p>Objetos: <b style="color:#ffcc00">amarillo</b> te hace gigante · <b style="color:#22e5ff">azul</b> recarga la embestida al momento · <b style="color:#ff2bd6">rosa</b> triplica tu próximo golpe</p>', items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
+function pause() { if (st !== 'play') return; st = 'pause'; K.paused = true; K.menu({ title: 'PAUSA', items: [{ t: 'Continuar', fn: () => { st = 'play'; K.paused = false; } }, { t: 'Reiniciar torneo', fn: () => { K.paused = false; start(diff); } }, { t: 'Salir al menú', fn: () => { K.paused = false; mainMenu(); } }], back: () => { st = 'play'; K.paused = false; } }); }
+K.onBlur = () => pause();
+function aiInput(p, dt) {
+  const D = DIFF[diff], A = p.ai; A.t -= dt; const dC = Math.hypot(p.x, p.z);
+  if (A.t <= 0 || !A.tgt || A.tgt.out) { const others = pods.filter(o => o !== p && !o.out); A.tgt = others.sort((a, b) => (Math.hypot(a.x - p.x, a.z - p.z) - (a === me ? 4 : 0)) - Math.hypot(b.x - p.x, b.z - p.z))[0]; A.t = 1 + Math.random() * 1.5; }
+  let tx = 0, tz = 0;
+  const pu = pups.find(q => Math.hypot(q.x - p.x, q.z - p.z) < 8);
+  if (pu) { tx = pu.x; tz = pu.z; }
+  else if (A.tgt) { const t = A.tgt, tc = Math.hypot(t.x, t.z) || 1; tx = t.x - t.x / tc * 2.5; tz = t.z - t.z / tc * 2.5; // ponerse entre el centro y el rival
+    const dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz);
+    if (d < 7 && p.dashCd <= 0 && Math.random() < dt * 3 * D.react && (dx * t.x + dz * t.z) / (d * tc) > -0.2) dash(p, dx, dz); }
+  let mx = tx - p.x, mz = tz - p.z; const l = Math.hypot(mx, mz) || 1; mx /= l; mz /= l;
+  if (dC > Rad - 4.5) { const k = (dC - (Rad - 4.5)) / 3; mx -= p.x / dC * k * 2; mz -= p.z / dC * k * 2; const l2 = Math.hypot(mx, mz) || 1; mx /= l2; mz /= l2; }
+  return { mx: mx * D.acc, mz: mz * D.acc, anchor: dC > Rad - 2.5 && Math.random() < D.react };
+}
+K.loop((dt, t) => {
+  fps(dt);
+  const I = K.input;
+  if (st === 'play') {
+    if (K.hit('start')) pause();
+    if (between > 0) { between -= dt; if (between <= 0 && !pods.find(p => p.wins >= 3)) startRound(); }
+    roundT += dt;
+    const target = roundT < 15 ? R0 : roundT < 30 ? 15 : roundT < 45 ? 11 : 8; Rad += (target - Rad) * Math.min(1, dt * 0.6);
+    pupT -= dt; if (pupT <= 0 && pups.length < 2 && between <= 0) { spawnPup(); pupT = 5 + Math.random() * 3; }
+    for (const p of pods) {
+      p.dashCd -= dt; p.dashT -= dt; p.mega -= dt; p.turbo -= dt;
+      if (p.out) { p.vy -= 30 * dt; p.y += p.vy * dt; p.x += p.vx * dt; p.z += p.vz * dt; p.g.rotation.x += dt * 3; if (p.y < -60) p.g.visible = false; p.g.position.set(p.x, p.y, p.z); continue; }
+      let mx = 0, mz = 0, anchor = false;
+      if (between > 0) { }
+      else if (p === me) { mx = I.lx; mz = I.ly; anchor = K.held('x'); if (K.hit('a')) dash(p, mx, mz); }
+      else { const a = aiInput(p, dt); mx = a.mx; mz = a.mz; anchor = a.anchor; }
+      const mass = (p.mega > 0 ? 3 : 1) * (anchor ? 3 : 1), acc = (anchor ? 4 : 28) * (p.turbo > 0 ? 1.4 : 1);
+      p.vx += mx * acc * dt; p.vz += mz * acc * dt;
+      const drag = anchor ? 4 : 1.4; p.vx *= Math.exp(-drag * dt); p.vz *= Math.exp(-drag * dt);
+      const sp = Math.hypot(p.vx, p.vz), mxs = (p.dashT > 0 ? 40 : 17) * (p.turbo > 0 ? 1.3 : 1); if (sp > mxs) { p.vx *= mxs / sp; p.vz *= mxs / sp; }
+      p.x += p.vx * dt; p.z += p.vz * dt; p.mass = mass;
+      if (sp > 0.5) p.face += K.wrapA(Math.atan2(p.vx, p.vz) - p.face) * Math.min(1, dt * 6);
+      p.r = p.mega > 0 ? 2.1 : 1.35; p.g.scale.setScalar(K.lerp(p.g.scale.x, p.mega > 0 ? 1.6 : 1, Math.min(1, dt * 6)));
+      if (Math.hypot(p.x, p.z) > Rad + 0.2) { p.out = true; p.vy = 2; K.tone(600, 0.8, 'sine', 0.15, 0, 80); FX.emit(p.x, 0, p.z, p.c, 40, 10, 1); if (p === me) { K.msg('¡FUERA!', 'Espera a la siguiente ronda', 1400); K.rumble(500, 1, 0.5); } else { const by = lastHit.get(p); if (by === me) { save.kos++; K.msg('¡ELIMINADO!', PODS[p.i].n + ' fuera', 1000); } } hud(); }
+      for (const q of pups.slice()) if (Math.hypot(q.x - p.x, q.z - p.z) < p.r + 0.9) { scene.remove(q.m); pups.splice(pups.indexOf(q), 1); p[q.k] = q.k === 'rebote' ? 1 : 7; if (q.k === 'turbo') p.dashCd = 0; if (p === me) { K.sfx('coin'); K.msg({ mega: '¡MEGA!', turbo: '¡TURBO!', rebote: '¡REBOTE ×3!' }[q.k], '', 900); } hud(); }
+      p.g.position.set(p.x, Math.sin(t * 4 + p.i) * 0.08, p.z); p.g.rotation.y = p.face; p.g.rotation.x = 0;
+      p.g.rotation.z = K.clamp((p.vx * Math.cos(p.face) - p.vz * Math.sin(p.face)) * -0.01, -0.2, 0.2);
+      if (p.dashT > 0) FX.emit(p.x, 0.5, p.z, p.c, 2, 2, 0.3);
+    }
+    // Choques
+    for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) {
+      const a = pods[i], b = pods[j]; if (a.out || b.out) continue;
+      const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), md = a.r + b.r;
+      if (d < md && d > 0.01) {
+        const nx = dx / d, nz = dz / d, ov = md - d, ma = a.mass, mb = b.mass;
+        a.x -= nx * ov * mb / (ma + mb); a.z -= nz * ov * mb / (ma + mb); b.x += nx * ov * ma / (ma + mb); b.z += nz * ov * ma / (ma + mb);
+        const rv = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
+        if (rv > 0) {
+          let jI = (1 + 1.25) * rv / (1 / ma + 1 / mb);
+          const boostA = a.rebote > 0 ? 3 : 1, boostB = b.rebote > 0 ? 3 : 1;
+          b.vx += nx * jI / mb * boostA; b.vz += nz * jI / mb * boostA; a.vx -= nx * jI / ma * boostB; a.vz -= nz * jI / ma * boostB;
+          if (boostA > 1) a.rebote = 0; if (boostB > 1) b.rebote = 0;
+          lastHit.set(b, a); lastHit.set(a, b);
+          const pow = Math.min(1, rv / 25); FX.emit(a.x + nx * a.r, 0.6, a.z + nz * a.r, 0xffffff, 6 + pow * 20, 6 + pow * 10, 0.4); K.noise(0.12 + pow * 0.2, 0.15 + pow * 0.3, 500 + pow * 800); K.tone(120 + pow * 200, 0.15, 'square', 0.1);
+          if (a === me || b === me) { K.rumble(100 + pow * 300, pow, 0.5); shake = Math.max(shake, pow * 0.8); }
+        }
+      }
+    }
+    if (between <= 0 && pods.filter(p => !p.out).length <= 1) endRound();
+    $('dashU').style.width = (me.dashCd <= 0 ? 100 : (1 - me.dashCd / 1.3) * 100) + '%';
+  }
+  plat.scale.set(Rad, 1, Rad); rim.scale.set(Rad, Rad, 1); rim.material.color.setHSL(0.52 + (R0 - Rad) * 0.03, 1, 0.55);
+  for (const q of pups) { q.m.rotation.y += dt * 2; q.m.position.y = 1.2 + Math.sin(t * 3) * 0.2; }
+  planet.rotation.y += dt * 0.05;
+  FX.update(dt);
+  const zoom = 0.55 + Rad / R0 * 0.45;
+  camera.position.set((Math.random() - 0.5) * shake, 31 * zoom + (Math.random() - 0.5) * shake, 23 * zoom); camera.lookAt(0, 0, 1.5); shake = Math.max(0, shake - dt * 2);
+  renderer.render(scene, camera);
+});
+startRound(); round = 0; st = 'menu'; mainMenu();
+if (location.hash === '#debug') window.__g = { get st() { return st; }, get round() { return round; }, get wins() { return pods.map(p => p.wins).join(','); }, get out() { return pods.map(p => p.out ? 1 : 0).join(''); } };
+}
+</script>
+</body>
+</html>

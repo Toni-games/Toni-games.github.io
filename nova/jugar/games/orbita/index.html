@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<script src="../nova-audio.js"></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ÓRBITA</title>
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10;font-family:'Russo One','Arial Black',sans-serif}
+#score{position:absolute;top:18px;left:24px;font-size:38px;color:#fff;text-shadow:0 0 18px #22e5ff}
+#mult{position:absolute;top:62px;left:26px;font-size:20px;color:#ffcc00}
+#wave{position:absolute;top:18px;right:24px;font-size:24px;color:#ff5ad6;text-align:right}
+#lives{position:absolute;bottom:18px;left:24px;font-size:26px;color:#22e5ff;letter-spacing:4px}
+#bombs{position:absolute;bottom:18px;right:24px;font-size:22px;color:#ffcc00}
+#pw{position:absolute;bottom:56px;left:24px;font:700 15px Inter,sans-serif;color:#9ff}
+#boss{position:absolute;top:70px;left:50%;width:420px;margin-left:-210px;height:12px;border-radius:9px;background:rgba(255,255,255,.12);display:none;overflow:hidden}
+#boss u{display:block;height:100%;background:linear-gradient(90deg,#ff2bd6,#ff8a2b)}
+</style>
+</head>
+<body>
+<div id="hud"><div id="score">0</div><div id="mult">×1</div><div id="wave"></div><div id="lives"></div><div id="bombs"></div><div id="pw"></div><div id="boss"><u id="bossU"></u></div></div>
+<script src="../three.min.js"></script>
+<script src="../nova-kit.js"></script>
+<script>
+{
+const $ = K.$;
+const { renderer, scene, camera, fps } = K.three({ fov: 55, far: 600 });
+scene.background = new THREE.Color(0x05030f); scene.fog = new THREE.Fog(0x05030f, 70, 160);
+const R = 42; // radio de la arena
+scene.add(new THREE.HemisphereLight(0x8899ff, 0x220022, 0.9)); const sun = new THREE.DirectionalLight(0xffffff, 0.6); sun.position.set(20, 50, 10); scene.add(sun);
+// Suelo de rejilla neón
+const gridT = K.canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#070418'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(34,229,255,.55)'; g.lineWidth = 3; g.strokeRect(0, 0, w, h); g.strokeStyle = 'rgba(255,43,214,.25)'; g.lineWidth = 1; g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke(); });
+gridT.wrapS = gridT.wrapT = THREE.RepeatWrapping; gridT.repeat.set(22, 22);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(R, 64), new THREE.MeshBasicMaterial({ map: gridT })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+const rim = new THREE.Mesh(new THREE.TorusGeometry(R, 0.45, 8, 96), new THREE.MeshBasicMaterial({ color: 0x22e5ff })); rim.rotation.x = Math.PI / 2; rim.position.y = 0.3; scene.add(rim);
+const rim2 = new THREE.Mesh(new THREE.TorusGeometry(R + 1.6, 0.15, 6, 96), new THREE.MeshBasicMaterial({ color: 0xff2bd6 })); rim2.rotation.x = Math.PI / 2; rim2.position.y = 0.2; scene.add(rim2);
+// Estrellas
+{ const n = 900, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = 90 + Math.random() * 250; p[i * 3] = Math.cos(a) * r; p[i * 3 + 1] = -30 - Math.random() * 120; p[i * 3 + 2] = Math.sin(a) * r; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); scene.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 1.2, color: 0x9ab0ff, map: K.glow(), transparent: true, depthWrite: false }))); }
+const FX = K.particles(scene, 1400, 1.1);
+const glowSprite = (hex, s) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: K.glow(), color: hex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); sp.scale.set(s, s, s); return sp; };
+// Nave del jugador
+const ship = new THREE.Group(); scene.add(ship);
+{ const body = new THREE.Mesh(new THREE.ConeGeometry(1.1, 3, 3), new THREE.MeshLambertMaterial({ color: 0x22e5ff, emissive: 0x0a5a70 })); body.rotation.x = Math.PI / 2; body.scale.set(1, 1, 0.45); ship.add(body);
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.2, 0.9), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x335566 })); wing.position.z = -0.6; ship.add(wing);
+  const g = glowSprite(0x22e5ff, 5); ship.add(g); const eng = glowSprite(0xff8a2b, 2.2); eng.position.z = -1.7; ship.add(eng); ship.userData.eng = eng; }
+const shield = glowSprite(0x7df0ff, 7); shield.visible = false; scene.add(shield);
+// Disparos
+const bulGeo = new THREE.BoxGeometry(0.35, 0.35, 1.8), bulMat = new THREE.MeshBasicMaterial({ color: 0xbff8ff }), ebMat = new THREE.MeshBasicMaterial({ color: 0xff6a3a });
+const bullets = [], ebullets = [];
+// Enemigos
+const TYPES = {
+  caza: { geo: new THREE.BoxGeometry(1.8, 1.8, 1.8), col: 0xff2bd6, hp: 1, sp: 9, pts: 10, r: 1.3 },
+  rombo: { geo: new THREE.OctahedronGeometry(1.4), col: 0x7dff6a, hp: 1, sp: 13, pts: 15, r: 1.3 },
+  gordo: { geo: new THREE.DodecahedronGeometry(2.4), col: 0xffcc00, hp: 5, sp: 5, pts: 40, r: 2.4 },
+  peque: { geo: new THREE.TetrahedronGeometry(1.1), col: 0xffe066, hp: 1, sp: 14, pts: 8, r: 1 },
+  torreta: { geo: new THREE.CylinderGeometry(1.4, 1.8, 1.6, 6), col: 0xff6a3a, hp: 3, sp: 6, pts: 30, r: 1.6 },
+  jefe: { geo: new THREE.TorusKnotGeometry(3.2, 1, 64, 8), col: 0xff2bd6, hp: 120, sp: 4, pts: 1000, r: 4.6 }
+};
+const enemies = [], pickups = [], warns = [];
+// Estado
+let st = 'menu', score = 0, mult = 1, multT = 0, lives = 3, bombs = 3, wave = 0, waveT = 0, spawnQ = [], fireT = 0, dashT = 0, dashCd = 0, inv = 0, shake = 0;
+let pw = { triple: 0, rapid: 0, shield: 0 }, kills = 0, boss = null;
+const P = { x: 0, z: 0, vx: 0, vz: 0, ang: 0 };
+const save = K.load('orbitaSave', { best: 0, wave: 0, kills: 0, boss: 0, games: 0 });
+const aimV = new THREE.Vector3(), ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), mV = new THREE.Vector2();
+function reset() {
+  for (const a of [bullets, ebullets, enemies, pickups, warns]) { for (const o of a) scene.remove(o.m); a.length = 0; }
+  score = 0; mult = 1; lives = 3; bombs = 3; wave = 0; waveT = 1.5; spawnQ = []; P.x = P.z = P.vx = P.vz = 0; inv = 2; pw = { triple: 0, rapid: 0, shield: 0 }; kills = 0; boss = null; $('boss').style.display = 'none';
+  st = 'play'; K.music({ bpm: 132, chords: [[110, 131, 165], [98, 123, 147], [87, 110, 131], [98, 123, 147]], bass: 'sawtooth', leadType: 'square' }); hud();
+}
+function nextWave() {
+  wave++; const n = 5 + wave * 3;
+  K.msg('OLEADA ' + wave, wave % 5 === 0 ? '¡JEFE!' : '', 1500); K.tone(440, 0.3, 'sawtooth', 0.1, 0, 880);
+  if (wave % 5 === 0) spawnQ.push({ t: 1.5, type: 'jefe' });
+  for (let i = 0; i < n; i++) { const r = Math.random(), type = wave < 2 ? 'caza' : r < 0.35 ? 'caza' : r < 0.6 ? 'rombo' : r < 0.78 && wave > 2 ? 'gordo' : wave > 3 && r < 0.9 ? 'torreta' : 'caza'; spawnQ.push({ t: 1 + i * Math.max(0.18, 0.55 - wave * 0.03), type }); }
+}
+function spawn(type, x, z) {
+  const T = TYPES[type]; if (x == null) { const a = Math.random() * 6.28, r = R - 3; x = Math.cos(a) * r; z = Math.sin(a) * r; }
+  const m = new THREE.Mesh(T.geo, new THREE.MeshLambertMaterial({ color: T.col, emissive: T.col, emissiveIntensity: 0.45 })); m.position.set(x, 1.4, z); scene.add(m);
+  const g = glowSprite(T.col, T.r * 3.2); m.add(g);
+  const e = { m, type, T, hp: T.hp * (type === 'jefe' ? 1 + wave / 10 : 1), x, z, vx: (Math.random() - 0.5) * T.sp, vz: (Math.random() - 0.5) * T.sp, t: Math.random() * 5, fire: 1 + Math.random() * 2, born: 0.6 };
+  if (type === 'jefe') { boss = e; e.max = e.hp; $('boss').style.display = 'block'; }
+  enemies.push(e); return e;
+}
+function warn(x, z, type) { const m = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.7, 24), new THREE.MeshBasicMaterial({ color: TYPES[type].col, transparent: true, opacity: 0.8, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.15, z); scene.add(m); warns.push({ m, t: 0.8, type, x, z }); }
+function fire() {
+  const sp = 62, spread = pw.triple > 0 ? [-0.16, 0, 0.16] : [0];
+  for (const s of spread) { const a = P.ang + s, m = new THREE.Mesh(bulGeo, bulMat); m.position.set(P.x + Math.sin(a) * 1.8, 1.4, P.z + Math.cos(a) * 1.8); m.rotation.y = a; scene.add(m); bullets.push({ m, vx: Math.sin(a) * sp, vz: Math.cos(a) * sp, t: 1.1 }); }
+  K.tone(880 + Math.random() * 120, 0.06, 'square', 0.025, 0, 420);
+}
+function kill(e, i) {
+  scene.remove(e.m); enemies.splice(i, 1); kills++;
+  score += Math.round(e.T.pts * mult); mult = Math.min(10, mult + 0.1 * (e.type === 'jefe' ? 10 : 1)); multT = 3;
+  FX.emit(e.m.position.x, 1.4, e.m.position.z, e.T.col, e.type === 'jefe' ? 220 : 40, e.type === 'jefe' ? 30 : 16, 0.9); FX.emit(e.m.position.x, 1.4, e.m.position.z, 0xffffff, 12, 8, 0.4);
+  K.noise(0.25, 0.25, 600 + Math.random() * 400); K.tone(160, 0.2, 'sine', 0.2, 0, 60); shake = Math.max(shake, e.type === 'jefe' ? 1.2 : 0.18);
+  if (e.type === 'gordo') for (let k = 0; k < 3; k++) { const s = spawn('peque', e.x + (Math.random() - 0.5) * 3, e.z + (Math.random() - 0.5) * 3); s.born = 0; }
+  if (e.type === 'jefe') { boss = null; $('boss').style.display = 'none'; save.boss++; K.msg('¡JEFE DESTRUIDO!', '+1000', 1800); K.sfx('win'); K.rumble(600, 1, 1); bombs = Math.min(5, bombs + 1); }
+  if (Math.random() < (e.type === 'jefe' ? 1 : 0.07)) drop(e.x, e.z);
+}
+function drop(x, z) { const kinds = ['triple', 'rapid', 'shield', 'bomba']; const k = kinds[Math.floor(Math.random() * kinds.length)]; const col = { triple: 0x22e5ff, rapid: 0xffcc00, shield: 0x7df0ff, bomba: 0xff5a3a }[k];
+  const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.9), new THREE.MeshBasicMaterial({ color: col, wireframe: true })); m.position.set(x, 1.4, z); m.add(glowSprite(col, 3.5)); scene.add(m); pickups.push({ m, k, t: 12 }); }
+function hurt() {
+  if (inv > 0) return;
+  if (pw.shield > 0) { pw.shield = 0; inv = 1; K.tone(500, 0.3, 'sine', 0.15, 0, 1200); return; }
+  lives--; mult = 1; inv = 2.5; shake = 1; K.rumble(500, 1, 0.8); K.sfx('boom'); FX.emit(P.x, 1.4, P.z, 0x22e5ff, 90, 20, 1);
+  for (const e of enemies.slice()) if (Math.hypot(e.x - P.x, e.z - P.z) < 12 && e.type !== 'jefe') kill(e, enemies.indexOf(e));
+  if (lives <= 0) gameOver(); hud();
+}
+function bomb() {
+  if (bombs <= 0) return; bombs--; shake = 1.4; K.rumble(700, 1, 1); K.noise(1, 0.5, 200, 'lowpass'); K.tone(60, 1, 'sine', 0.4, 0, 30);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 2, 48), new THREE.MeshBasicMaterial({ color: 0xffcc00, transparent: true, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); ring.rotation.x = -Math.PI / 2; ring.position.set(P.x, 0.5, P.z); scene.add(ring); warns.push({ m: ring, t: 0.7, ring: true });
+  for (const e of enemies.slice()) { if (e.type === 'jefe') { e.hp -= 25; continue; } if (Math.hypot(e.x - P.x, e.z - P.z) < 30) kill(e, enemies.indexOf(e)); }
+  for (const b of ebullets) scene.remove(b.m); ebullets.length = 0; hud();
+}
+function gameOver() {
+  st = 'over'; K.stopMusic(); K.sfx('lose');
+  const rec = score > save.best; save.best = Math.max(save.best, score); save.wave = Math.max(save.wave, wave); save.kills += kills; save.games++; K.save('orbitaSave', save);
+  setTimeout(() => K.menu({ title: rec ? '¡RÉCORD!' : 'FIN DE LA PARTIDA', color: rec ? '#ffcc00' : '#ff5ad6', sub: `Puntos: <b>${score}</b> · Oleada ${wave} · Récord: ${save.best}`, items: [{ t: 'Jugar otra vez', fn: reset }, { t: 'Menú principal', fn: mainMenu }] }), 900);
+}
+function hud() { $('score').textContent = score; $('mult').textContent = '×' + mult.toFixed(1); $('wave').innerHTML = 'OLEADA ' + wave + '<br><small style="font-size:14px;color:#9ab">Récord ' + save.best + '</small>'; $('lives').textContent = '▲'.repeat(Math.max(0, lives)); $('bombs').textContent = '💣 ' + bombs;
+  $('pw').textContent = [pw.triple > 0 ? 'TRIPLE ' + Math.ceil(pw.triple) : '', pw.rapid > 0 ? 'RÁPIDO ' + Math.ceil(pw.rapid) : '', pw.shield > 0 ? 'ESCUDO' : ''].filter(Boolean).join(' · '); }
+const CTRL = [['🕹izq', 'Mover la nave'], ['🕹der', 'Apuntar y disparar'], ['L1', 'Impulso rápido (esquivar)'], ['R1 R2 3', 'Disparar hacia delante'], ['4 1', 'Bomba (limpia la zona)'], ['▶', 'Pausa'], ['Teclado', 'WASD mover · ratón apuntar · clic disparar · Mayús impulso · E bomba']];
+function mainMenu() { st = 'menu'; K.stopMusic(); K.menu({ title: 'ÓRBITA', color: '#22e5ff', sub: 'Shooter de doble joystick en una arena de neón. Sobrevive a las oleadas, sube el multiplicador y derrota a los jefes.', html: `Récord: <b>${save.best}</b> · Mejor oleada: <b>${save.wave}</b>`, items: [{ t: '▶ JUGAR', fn: reset }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL), items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
+function pause() { if (st !== 'play') return; st = 'pause'; K.paused = true; K.menu({ title: 'PAUSA', items: [{ t: 'Continuar', fn: () => { st = 'play'; K.paused = false; } }, { t: 'Reiniciar', fn: () => { K.paused = false; reset(); } }, { t: 'Salir al menú', fn: () => { K.paused = false; mainMenu(); } }], back: () => { st = 'play'; K.paused = false; } }); }
+K.onBlur = () => pause();
+let camX = 0, camZ = 0;
+K.loop((dt, t) => {
+  fps(dt);
+  if (st === 'play') {
+    const I = K.input;
+    if (K.hit('start')) pause();
+    // Movimiento
+    const sp = 22, acc = 9;
+    P.vx += (I.lx * sp - P.vx) * Math.min(1, dt * acc); P.vz += (I.ly * sp - P.vz) * Math.min(1, dt * acc);
+    dashCd -= dt; if (K.hit('l1') && dashCd <= 0) { dashT = 0.18; dashCd = 1.1; inv = Math.max(inv, 0.35); K.tone(300, 0.25, 'sawtooth', 0.1, 0, 1200); const dx = Math.abs(I.lx) + Math.abs(I.ly) > 0.2 ? I.lx : Math.sin(P.ang), dz2 = Math.abs(I.lx) + Math.abs(I.ly) > 0.2 ? I.ly : Math.cos(P.ang), l = Math.hypot(dx, dz2) || 1; P.vx = dx / l * 75; P.vz = dz2 / l * 75; }
+    if (dashT > 0) { dashT -= dt; FX.emit(P.x, 1.4, P.z, 0x22e5ff, 3, 3, 0.4); }
+    P.x += P.vx * dt; P.z += P.vz * dt;
+    const d = Math.hypot(P.x, P.z); if (d > R - 1.5) { P.x *= (R - 1.5) / d; P.z *= (R - 1.5) / d; }
+    // Apuntar
+    let aiming = false;
+    if (Math.hypot(I.rx, I.ry) > 0.35) { P.ang = Math.atan2(I.rx, I.ry); aiming = true; }
+    else if (!I.usingPad && K.mouse.active) { mV.set(K.mouse.x / innerWidth * 2 - 1, -(K.mouse.y / innerHeight) * 2 + 1); ray.setFromCamera(mV, camera); if (ray.ray.intersectPlane(plane, aimV)) P.ang = Math.atan2(aimV.x - P.x, aimV.z - P.z); aiming = K.mouse.down; }
+    else if (Math.hypot(I.lx, I.ly) > 0.3) P.ang += K.wrapA(Math.atan2(I.lx, I.ly) - P.ang) * Math.min(1, dt * 10);
+    if (K.held('r1') || K.held('r2') || K.held('a')) aiming = true;
+    fireT -= dt; if (aiming && fireT <= 0) { fire(); fireT = pw.rapid > 0 ? 0.055 : 0.11; }
+    if (K.hit('x') || K.hit('y')) bomb();
+    for (const k in pw) if (pw[k] > 0 && k !== 'shield') pw[k] -= dt;
+    inv -= dt; ship.visible = inv <= 0 || Math.floor(t * 16) % 2 === 0;
+    ship.position.set(P.x, 1.4, P.z); ship.rotation.y = P.ang; ship.rotation.z = -K.clamp(P.vx * Math.cos(P.ang) - P.vz * Math.sin(P.ang), -20, 20) * 0.02;
+    ship.userData.eng.scale.setScalar(1.6 + Math.random() * 1.2 + (dashT > 0 ? 3 : 0));
+    shield.visible = pw.shield > 0; shield.position.copy(ship.position);
+    // Oleadas
+    if (!enemies.length && !spawnQ.length && !warns.some(w => !w.ring)) { waveT -= dt; if (waveT <= 0) { nextWave(); waveT = 2.2; hud(); } }
+    for (const q of spawnQ.slice()) { q.t -= dt; if (q.t <= 0) { spawnQ.splice(spawnQ.indexOf(q), 1); if (q.type === 'jefe') spawn('jefe', 0, -R + 8); else { const a = Math.random() * 6.28, r = 12 + Math.random() * (R - 16); let x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.hypot(x - P.x, z - P.z) < 12) { x = -x; z = -z; } warn(x, z, q.type); } } }
+    for (const w of warns.slice()) { w.t -= dt; if (w.ring) { const s = (0.7 - w.t) * 45; w.m.scale.set(s, s, s); w.m.material.opacity = w.t / 0.7; } else { w.m.rotation.z += dt * 4; w.m.material.opacity = 0.4 + Math.sin(t * 20) * 0.4; } if (w.t <= 0) { scene.remove(w.m); warns.splice(warns.indexOf(w), 1); if (!w.ring) spawn(w.type, w.x, w.z); } }
+    // Enemigos
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i], T = e.T; e.t += dt; e.born = Math.max(0, e.born - dt);
+      const dx = P.x - e.x, dz = P.z - e.z, dd = Math.hypot(dx, dz) || 1, sp2 = T.sp * (1 + wave * 0.03);
+      if (e.type === 'caza' || e.type === 'peque' || e.type === 'gordo') { e.vx += (dx / dd * sp2 - e.vx) * dt * 2; e.vz += (dz / dd * sp2 - e.vz) * dt * 2; }
+      else if (e.type === 'rombo') { if (Math.hypot(e.vx, e.vz) < 1) { e.vx = sp2; e.vz = sp2 * 0.6; } }
+      else if (e.type === 'torreta' || e.type === 'jefe') { const want = e.type === 'jefe' ? 16 : 18, f = dd > want ? 1 : -0.6; e.vx += (dx / dd * sp2 * f + Math.sin(e.t) * 3 - e.vx) * dt; e.vz += (dz / dd * sp2 * f + Math.cos(e.t) * 3 - e.vz) * dt; e.fire -= dt;
+        if (e.fire <= 0) { const n = e.type === 'jefe' ? (Math.floor(e.t) % 2 ? 14 : 5) : 1; for (let k = 0; k < n; k++) { const a = e.type === 'jefe' && n > 5 ? k / n * 6.283 + e.t : Math.atan2(dx, dz) + (k - (n - 1) / 2) * 0.18, m = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), ebMat); m.position.set(e.x, 1.4, e.z); m.add(glowSprite(0xff6a3a, 2.4)); scene.add(m); ebullets.push({ m, vx: Math.sin(a) * 17, vz: Math.cos(a) * 17, t: 4 }); }
+          e.fire = e.type === 'jefe' ? 1.1 : 2.2 + Math.random(); K.tone(300, 0.12, 'square', 0.04, 0, 150); } }
+      e.x += e.vx * dt; e.z += e.vz * dt; const de = Math.hypot(e.x, e.z); if (de > R - T.r) { const nx = e.x / de, nz = e.z / de, dot = e.vx * nx + e.vz * nz; e.vx -= 2 * dot * nx; e.vz -= 2 * dot * nz; e.x = nx * (R - T.r); e.z = nz * (R - T.r); }
+      e.m.position.set(e.x, 1.4 + Math.sin(e.t * 3) * 0.2, e.z); e.m.rotation.x += dt * 1.5; e.m.rotation.y += dt * 2; e.m.scale.setScalar(1 - e.born);
+      if (e.born <= 0 && dd < T.r + 1) { if (e.type !== 'jefe') { kill(e, i); } hurt(); continue; }
+    }
+    // Disparos del jugador
+    for (let i = bullets.length - 1; i >= 0; i--) { const b = bullets[i]; b.t -= dt; b.m.position.x += b.vx * dt; b.m.position.z += b.vz * dt;
+      let dead = b.t <= 0 || Math.hypot(b.m.position.x, b.m.position.z) > R;
+      if (!dead) for (let j = enemies.length - 1; j >= 0; j--) { const e = enemies[j]; if (e.born > 0.3) continue; if (Math.hypot(e.x - b.m.position.x, e.z - b.m.position.z) < e.T.r + 0.5) { e.hp--; dead = true; FX.emit(b.m.position.x, 1.4, b.m.position.z, e.T.col, 5, 8, 0.25); e.m.material.emissiveIntensity = 2; setTimeout(() => e.m.material && (e.m.material.emissiveIntensity = 0.45), 60); if (e.hp <= 0) kill(e, j); break; } }
+      if (dead) { scene.remove(b.m); bullets.splice(i, 1); } }
+    for (let i = ebullets.length - 1; i >= 0; i--) { const b = ebullets[i]; b.t -= dt; b.m.position.x += b.vx * dt; b.m.position.z += b.vz * dt;
+      if (Math.hypot(b.m.position.x - P.x, b.m.position.z - P.z) < 1.2) { hurt(); b.t = 0; }
+      if (b.t <= 0 || Math.hypot(b.m.position.x, b.m.position.z) > R) { scene.remove(b.m); ebullets.splice(i, 1); } }
+    for (let i = pickups.length - 1; i >= 0; i--) { const p = pickups[i]; p.t -= dt; p.m.rotation.y += dt * 2; p.m.rotation.x += dt; p.m.visible = p.t > 3 || Math.floor(t * 8) % 2 === 0;
+      if (Math.hypot(p.m.position.x - P.x, p.m.position.z - P.z) < 2.4) { if (p.k === 'bomba') bombs = Math.min(5, bombs + 1); else pw[p.k] = p.k === 'shield' ? 1 : 10; K.sfx('coin'); K.msg({ triple: 'DISPARO TRIPLE', rapid: 'FUEGO RÁPIDO', shield: 'ESCUDO', bomba: '+1 BOMBA' }[p.k], '', 900); p.t = 0; }
+      if (p.t <= 0) { scene.remove(p.m); pickups.splice(i, 1); } }
+    multT -= dt; if (multT <= 0 && mult > 1) { mult = Math.max(1, mult - dt * 0.5); }
+    if (boss) $('bossU').style.width = Math.max(0, boss.hp / boss.max * 100) + '%';
+    if (Math.floor(t * 10) !== Math.floor((t - dt) * 10)) hud();
+  }
+  FX.update(dt);
+  rim.material.color.setHSL(0.52 + Math.sin(t * 0.5) * 0.05, 1, 0.55);
+  camX += (P.x * 0.35 - camX) * Math.min(1, dt * 3); camZ += (P.z * 0.35 - camZ) * Math.min(1, dt * 3);
+  camera.position.set(camX * 1.4 + (Math.random() - 0.5) * shake, 48 + (Math.random() - 0.5) * shake, camZ * 1.4 + 25); camera.lookAt(camX * 1.4, 0, camZ * 1.4 + 2); shake = Math.max(0, shake - dt * 2);
+  renderer.render(scene, camera);
+});
+mainMenu();
+if (location.hash === '#debug') window.__g = { get st() { return st; }, P, enemies, get score() { return score; }, reset };
+}
+</script>
+</body>
+</html>

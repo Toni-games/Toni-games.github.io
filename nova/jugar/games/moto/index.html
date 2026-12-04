@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<script src="../nova-audio.js"></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOTO SALVAJE</title>
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10;font-family:'Russo One','Arial Black',sans-serif;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.7)}
+#pos{position:absolute;left:28px;top:20px;font-size:58px;color:#ffd84a}#pos small{font-size:22px;color:#fff}
+#lap{position:absolute;left:30px;top:96px;font-size:22px}
+#spd{position:absolute;right:30px;bottom:24px;font-size:52px;text-align:right}#spd small{display:block;font:700 15px Inter,sans-serif}
+#nitro{position:absolute;right:30px;bottom:110px;width:220px}#nitro .k3bar{height:12px}
+#trick{position:absolute;left:50%;top:30%;transform:translateX(-50%);font-size:34px;color:#ffd84a;opacity:0;transition:opacity .2s}
+</style>
+</head>
+<body>
+<div id="hud"><div id="pos">1º<small> / 6</small></div><div id="lap">VUELTA 1/3</div><div id="nitro">NITRO<div class="k3bar"><u id="nB" style="background:#3ad8ff;width:50%"></u></div></div><div id="spd">0<small>km/h</small></div><div id="trick"></div></div>
+<script src="../three.min.js"></script>
+<script src="../nova-kit.js"></script>
+<script src="../nova-kit3d.js"></script>
+<script>
+{
+const $ = K.$, TAU = Math.PI * 2, R = (a, b) => a + Math.random() * (b - a), V3 = THREE.Vector3;
+const { renderer, scene, camera, fps } = K.three({ fov: 70, far: 900 });
+scene.background = new THREE.Color(0xf0c890); scene.fog = new THREE.Fog(0xf0c890, 120, 520);
+K.skyDome(scene, '#6aa8e8', '#ffe0b0', 800);
+scene.add(new THREE.HemisphereLight(0xfff0d8, 0x8a6a40, 0.9)); const sun = new THREE.DirectionalLight(0xffe0b0, 0.8); sun.position.set(-80, 120, 60); scene.add(sun);
+// Circuito cerrado por puntos
+const WP = []; for (let i = 0; i < 64; i++) { const a = i / 64 * TAU, r = 150 + Math.sin(a * 3) * 45 + Math.cos(a * 2 + 1) * 25; WP.push(new V3(Math.cos(a) * r, 0, Math.sin(a) * r * 0.75)); }
+const LEN = WP.length;
+// Rampas en algunos tramos
+const RAMPS = [5, 13, 21, 30, 38, 47, 56];
+function trackInfo(x, z) { let bd = 1e9, bi = 0, bt = 0; for (let i = 0; i < LEN; i++) { const a = WP[i], b = WP[(i + 1) % LEN], abx = b.x - a.x, abz = b.z - a.z, l2 = abx * abx + abz * abz; let t = ((x - a.x) * abx + (z - a.z) * abz) / l2; t = Math.max(0, Math.min(1, t)); const px = a.x + abx * t, pz = a.z + abz * t, d = Math.hypot(x - px, z - pz); if (d < bd) { bd = d; bi = i; bt = t; } } return { d: bd, i: bi, t: bt, s: bi + bt }; }
+const dune = (x, z) => Math.sin(x * 0.03) * Math.cos(z * 0.035) * 6 + Math.sin(x * 0.07 + z * 0.05) * 2.5 + 3;
+function H(x, z, ti) {
+  ti = ti || trackInfo(x, z); const base = dune(x, z), onT = Math.max(0, 1 - ti.d / 14);
+  let h = base * (1 - onT * 0.85) + onT * 1.5;
+  for (const r of RAMPS) { let ds = ti.s - r; if (ds < -LEN / 2) ds += LEN; if (ds > LEN / 2) ds -= LEN; if (ds > -0.9 && ds < 0.35) { const k = ds < 0 ? (ds + 0.9) / 0.9 : 1 - ds / 0.35; h += onT * (ds < 0 ? k * k * 7 : Math.max(0, k) * 7 * (ds < 0.06 ? 1 : 0.2)); } }
+  // baches
+  h += onT * Math.max(0, Math.sin(ti.s * 9)) * 0.9 * (ti.i % 8 === 3 ? 1 : 0);
+  return h;
+}
+const ground = K3.terrain(560, 200, (x, z) => H(x, z), (x, y, z, c) => { const ti = trackInfo(x, z); if (ti.d < 12) c.setRGB(0.55, 0.38, 0.22); else c.setRGB(0.88 + Math.random() * 0.04, 0.72, 0.48); }); scene.add(ground);
+// Banderas y neumáticos al borde
+for (let i = 0; i < LEN; i += 2) { const a = WP[i], b = WP[(i + 1) % LEN], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz), nx = -dz / l, nz = dx / l; for (const s of [-1, 1]) { const x = a.x + nx * 14 * s, z = a.z + nz * 14 * s; const t = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.3, 6, 10), new THREE.MeshLambertMaterial({ color: i % 4 ? 0x222222 : 0xff3a2a })); t.rotation.x = Math.PI / 2; t.position.set(x, H(x, z) + 0.3, z); scene.add(t); } }
+// Meta
+{ const a = WP[0], b = WP[1], ang = Math.atan2(b.x - a.x, b.z - a.z); const arch = new THREE.Group(); arch.position.set(a.x, H(a.x, a.z), a.z); arch.rotation.y = ang; for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(1, 9, 1), new THREE.MeshLambertMaterial({ color: 0xff3a2a })); p.position.set(s * 13, 4.5, 0); arch.add(p); } const top = new THREE.Mesh(new THREE.BoxGeometry(27, 2.2, 1), new THREE.MeshLambertMaterial({ map: K.canvasTex(512, 64, (g, w, h) => { for (let i = 0; i < 32; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#fff' : '#111'; g.fillRect(i * 16, j * 16, 16, 16); } }) })); top.position.y = 9; arch.add(top); scene.add(arch); }
+// Cactus y rocas
+for (let i = 0; i < 90; i++) { const x = R(-270, 270), z = R(-270, 270); if (trackInfo(x, z).d < 20) continue; const c = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, R(3, 6), 8), new THREE.MeshLambertMaterial({ color: 0x3a7a3a })); c.position.set(x, H(x, z) + 2, z); scene.add(c); }
+const FX = K.particles(scene, 2000, 0.9);
+// Motos
+const bikes = []; const COL = [0xff5a1a, 0x3ab0ff, 0x5ae05a, 0xffd84a, 0xb05aff, 0xffffff];
+function mkBike(i, me) {
+  const g = new THREE.Group(), c = COL[i], m = new THREE.MeshLambertMaterial({ color: c }), dk = new THREE.MeshLambertMaterial({ color: 0x1a1a1a });
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.45, 1.5), m); frame.position.set(0, 0.85, 0); g.add(frame);
+  const tank = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.3, 0.6), m); tank.position.set(0, 1.12, 0.25); g.add(tank);
+  const fender = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.06, 0.8), m); fender.position.set(0, 1.0, 1.0); fender.rotation.x = -0.3; g.add(fender);
+  const wheels = []; for (const z of [0.85, -0.8]) { const w = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.13, 8, 16), dk); w.rotation.y = Math.PI / 2; w.position.set(0, 0.48, z); g.add(w); wheels.push(w); }
+  const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.9), new THREE.MeshLambertMaterial({ color: 0xcccccc })); fork.position.set(0, 0.85, 0.75); fork.rotation.x = 0.3; g.add(fork);
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.75), dk); bar.rotation.z = Math.PI / 2; bar.position.set(0, 1.35, 0.6); g.add(bar);
+  const rider = K3.humanoid({ shirt: c, pants: 0x2a2a3a, helmet: c, visor: 0x222222 }); rider.g.position.set(0, 0.2, -0.15); rider.g.scale.setScalar(0.9); g.add(rider.g); rider.shadow.visible = false;
+  rider.legL.rotation.x = rider.legR.rotation.x = -1.1; rider.knL.rotation.x = rider.knR.rotation.x = 1.6; rider.legL.rotation.z = 0.25; rider.legR.rotation.z = -0.25; rider.armL.rotation.x = rider.armR.rotation.x = -1.1; rider.hip.rotation.x = 0.5;
+  scene.add(g);
+  const b = { g, wheels, rider, me, i, x: 0, y: 0, z: 0, yaw: 0, sp: 0, vy: 0, pitch: 0, onG: true, nitro: 50, lap: 0, prog: 0, lastI: 0, crash: 0, flips: 0, airT: 0, ai: { skill: R(0.86, 1.0), off: R(-5, 5) } };
+  bikes.push(b); return b;
+}
+let me, st = 'menu', laps = 3, raceT = 0, cd = 0, finished = [], hudT = 0;
+const save = K.load('motoSave', { wins: 0, best: 0, flips: 0, races: 0 });
+function start() {
+  for (const b of bikes) scene.remove(b.g); bikes.length = 0; finished = [];
+  me = mkBike(0, true); for (let i = 1; i < 6; i++) mkBike(i);
+  const a = WP[LEN - 2], b = WP[LEN - 1], ang = Math.atan2(b.x - a.x, b.z - a.z), nx = Math.cos(ang), nz = -Math.sin(ang);
+  bikes.forEach((bk, i) => { const row = Math.floor(i / 3), col = i % 3 - 1; bk.x = b.x - Math.sin(ang) * (4 + row * 5) + nx * col * 5; bk.z = b.z - Math.cos(ang) * (4 + row * 5) + nz * col * 5; bk.yaw = ang; bk.y = H(bk.x, bk.z); bk.lastI = LEN - 1; bk.lap = -1; bk.prog = -1; bk.done = false; });
+  st = 'count'; cd = 3.5; raceT = 0; hud();
+  K.music({ bpm: 150, chords: [[147, 185, 220], [165, 196, 247], [131, 165, 196], [147, 175, 220]], bass: 'sawtooth', leadType: 'square', drums: true });
+}
+function hud() {
+  const order = bikes.slice().sort((a, b) => (b.done ? 1e6 - b.doneT : b.prog) - (a.done ? 1e6 - a.doneT : a.prog)); const p = order.indexOf(me) + 1;
+  $('pos').innerHTML = p + 'º<small> / 6</small>'; $('lap').textContent = me.done ? 'META' : `VUELTA ${Math.min(laps, Math.max(0, me.lap) + 1)}/${laps}`; $('nB').style.width = me.nitro + '%'; $('spd').innerHTML = Math.round(Math.abs(me.sp) * 3.6) + '<small>km/h</small>';
+}
+let trickT = 0; function trick(t) { $('trick').textContent = t; $('trick').style.opacity = 1; trickT = 1.6; }
+function ride(b, inp, dt) {
+  if (b.crash > 0) { b.crash -= dt; b.g.rotation.z = Math.sin(b.crash * 20) * 0.5; if (b.crash <= 0) { const w = WP[b.lastI], n = WP[(b.lastI + 1) % LEN]; b.x = w.x; b.z = w.z; b.yaw = Math.atan2(n.x - w.x, n.z - w.z); b.y = H(b.x, b.z); b.sp = 8; b.vy = 0; b.pitch = 0; b.onG = true; b.g.rotation.z = 0; } return; }
+  const boosting = inp.nitro && b.nitro > 0; if (boosting) { b.nitro = Math.max(0, b.nitro - 30 * dt); FX.emit(b.x - Math.sin(b.yaw) * 1.2, b.y + 0.7, b.z - Math.cos(b.yaw) * 1.2, 0x3ad8ff, 2, 2, 0.3); } else b.nitro = Math.min(100, b.nitro + 3 * dt);
+  const ti = trackInfo(b.x, b.z), off = ti.d > 13, max = (boosting ? 42 : 32) * (off ? 0.55 : 1) * (b.me ? 1 : b.ai.skill);
+  if (b.onG) { b.sp += (inp.thr * (inp.thr > 0 ? 18 : 30) - (b.sp > max ? (b.sp - max) * 2 : 0)) * dt; if (inp.thr === 0) b.sp *= Math.pow(0.6, dt); b.sp = Math.max(-6, b.sp); b.yaw -= inp.steer * dt * (1.9 - Math.min(0.9, Math.abs(b.sp) / 40)) * Math.sign(b.sp || 1); }
+  else { b.pitch += inp.lean * dt * 4.2; b.yaw -= inp.steer * dt * 1.2; b.airT += dt; }
+  const nx = b.x + Math.sin(b.yaw) * b.sp * dt, nz = b.z + Math.cos(b.yaw) * b.sp * dt, gh = H(nx, nz);
+  if (b.onG) {
+    const nvy = (gh - b.y) / dt; if (nvy < b.vy - 22 * dt && b.sp > 12) { b.onG = false; b.airT = 0; b.vy = Math.max(b.vy, 0) * 0.9 + 1; b.flipStart = b.pitch; } else { b.vy = nvy; b.y = gh; }
+    const fh = H(nx + Math.sin(b.yaw) * 0.9, nz + Math.cos(b.yaw) * 0.9), bh = H(nx - Math.sin(b.yaw) * 0.9, nz - Math.cos(b.yaw) * 0.9); b.pitch = -Math.atan2(fh - bh, 1.8);
+  }
+  if (!b.onG) { b.vy -= 22 * dt; b.y += b.vy * dt; if (b.y <= gh) { // aterrizaje
+      const groundP = -Math.atan2(H(nx + Math.sin(b.yaw), nz + Math.cos(b.yaw)) - H(nx - Math.sin(b.yaw), nz - Math.cos(b.yaw)), 2);
+      let diff = ((b.pitch - groundP) % TAU + TAU) % TAU; if (diff > Math.PI) diff -= TAU;
+      const flips = Math.round(Math.abs(b.pitch - (b.flipStart || 0)) / TAU);
+      if (Math.abs(diff) > 0.75) { b.crash = 1.6; b.sp = 0; if (b.me) { K.sfx('boom'); K.rumble(400, 1, 1); K.msg('¡TE HAS CAÍDO!', 'Aterriza con la moto recta', 1200); } }
+      else { if (b.me) { K.noise(0.15, 0.25, 300, 'lowpass'); K.rumble(120, 0.6, 0.4); if (flips > 0) { save.flips += flips; b.nitro = Math.min(100, b.nitro + 35 * flips); trick(flips === 1 ? '¡VOLTERETA! +NITRO' : `¡${flips} VOLTERETAS! +NITRO`); K.sfx('trophy'); } else if (b.airT > 1.1) { b.nitro = Math.min(100, b.nitro + 15); trick('¡GRAN SALTO! +NITRO'); } } }
+      b.y = gh; b.vy = 0; b.onG = true; b.pitch = groundP; } }
+  b.x = nx; b.z = nz;
+  if (ti.d > 40 && b.crash <= 0) { b.crash = 1; b.sp = 0; if (b.me) K.msg('¡FUERA DE PISTA!', 'Vuelves al circuito', 1000); }
+  // Progreso por el circuito
+  const ni = ti.i; if (ni === (b.lastI + 1) % LEN || ni === (b.lastI + 2) % LEN) { if (ni < b.lastI) { b.lap++; if (b.me && b.lap > 0 && b.lap < laps) { K.msg(`VUELTA ${b.lap + 1}`, b.lap + 1 === laps ? '¡Última vuelta!' : '', 1200); K.sfx('ok'); } if (b.lap >= laps && !b.done) { b.done = true; b.doneT = raceT; finished.push(b); if (b.me) end(); } } b.lastI = ni; }
+  b.prog = b.lap * LEN + ti.s;
+  if (off && b.onG && Math.random() < 0.3) FX.emit(b.x, b.y + 0.2, b.z, 0xe8c890, 1, 2, 0.6);
+  if (b.onG && Math.abs(b.sp) > 8 && Math.random() < 0.4) FX.emit(b.x - Math.sin(b.yaw) * 0.9, b.y + 0.2, b.z - Math.cos(b.yaw) * 0.9, 0x8a6a4a, 1, 2, 0.5, 2);
+  b.g.position.set(b.x, b.y, b.z); b.g.rotation.set(0, b.yaw, 0); b.g.rotateX(b.pitch); b.g.rotateZ(b.onG ? inp.steer * Math.min(0.5, Math.abs(b.sp) / 40) : 0);
+  for (const w of b.wheels) w.rotation.x += b.sp * dt * 2.4;
+}
+function aiInp(b) { const t = WP[(b.lastI + 3) % LEN], dx = t.x + b.ai.off * 0.3 - b.x, dz = t.z - b.z, diff = K.wrapA(Math.atan2(dx, dz) - b.yaw); return { thr: 1, steer: Math.max(-1, Math.min(1, -diff * 2.5)), lean: (Math.random() < 0.3 ? 0 : -b.pitch * 0.5), nitro: Math.random() < 0.3 && b.nitro > 30 }; }
+function end() { st = 'over'; K.stopMusic(); const pos = finished.indexOf(me) + 1; save.races++; if (pos === 1) save.wins++; K.save('motoSave', save); K.sfx(pos === 1 ? 'win' : pos <= 3 ? 'trophy' : 'lose');
+  setTimeout(() => K.menu({ title: pos === 1 ? '🏆 ¡HAS GANADO!' : `PUESTO ${pos}º`, color: pos === 1 ? '#ffd84a' : '#fff', sub: `Tiempo ${raceT.toFixed(1)} s · Volteretas totales ${save.flips}`, items: [{ t: 'Otra carrera', fn: start }, { t: 'Menú principal', fn: mainMenu }] }), 1800); }
+const CTRL = [['R2', 'Acelerar'], ['L2', 'Frenar'], ['🕹izq ↔', 'Girar'], ['🕹izq ↕', 'En el aire: inclinar (volteretas)'], ['✕ / R1', 'Nitro'], ['▶', 'Pausa']];
+function mainMenu() { st = 'menu'; K.stopMusic(); K.menu({ title: 'MOTO SALVAJE', color: '#ff8a2b', sub: 'Motocross por el desierto contra 5 rivales: rampas enormes, volteretas en el aire para ganar nitro y 3 vueltas. ¡Aterriza recto o te caes!', html: `Victorias: <b>${save.wins}</b> · Volteretas: <b>${save.flips}</b>`, items: [{ t: '▶ CORRER', fn: start }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL), items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
+function pause() { if (st !== 'play') return; st = 'pause'; K.paused = true; K.menu({ title: 'PAUSA', items: [{ t: 'Continuar', fn: () => { st = 'play'; K.paused = false; } }, { t: 'Abandonar', fn: () => { K.paused = false; mainMenu(); } }], back: () => { st = 'play'; K.paused = false; } }); }
+K.onBlur = () => pause();
+let engT = 0;
+K.loop((dt, t) => {
+  fps(dt); dt = Math.min(dt, 1 / 30); const I = K.input;
+  if (st === 'count') { const p = Math.ceil(cd); cd -= dt; if (Math.ceil(cd) !== p) { if (cd > 0) { K.msg(String(Math.ceil(cd)), '', 600); K.tone(440, 0.15, 'square', 0.08); } else { K.msg('¡YA!', '', 600); K.tone(880, 0.3, 'square', 0.1); st = 'play'; } } }
+  if (st === 'play') {
+    if (K.hit('start')) pause(); raceT += dt;
+    const thr = Math.max(I.r2v, K.held('r2') ? 1 : 0) - Math.max(I.l2v, K.held('l2') ? 1 : 0);
+    ride(me, { thr, steer: I.lx, lean: -I.ly, nitro: K.held('a') || K.held('r1') }, dt);
+    for (const b of bikes) if (!b.me) ride(b, b.done ? { thr: 0.3, steer: 0, lean: 0 } : aiInp(b), dt);
+    engT -= dt; if (engT <= 0) { engT = 0.07; K.tone(60 + Math.abs(me.sp) * 4, 0.09, 'sawtooth', 0.025); }
+    trickT -= dt; if (trickT <= 0) $('trick').style.opacity = 0;
+    hudT -= dt; if (hudT <= 0) { hudT = 0.12; hud(); }
+  }
+  if (me && st !== 'menu') { const back = new V3(me.x - Math.sin(me.yaw) * 7, me.y + 3.2, me.z - Math.cos(me.yaw) * 7); back.y = Math.max(back.y, H(back.x, back.z) + 1.5); camera.position.lerp(back, Math.min(1, dt * 6)); camera.lookAt(me.x + Math.sin(me.yaw) * 4, me.y + 1.2, me.z + Math.cos(me.yaw) * 4); camera.fov = K.lerp(camera.fov, 70 + Math.abs(me.sp) * 0.35, dt * 3); camera.updateProjectionMatrix(); }
+  else { camera.position.set(Math.cos(t * 0.1) * 220, 70, Math.sin(t * 0.1) * 180); camera.lookAt(0, 0, 0); }
+  FX.update(dt); K3.update(dt);
+  renderer.render(scene, camera);
+});
+mainMenu();
+if (location.hash === '#debug') window.__g = { get st() { return st; }, get me() { return me && [me.x | 0, me.z | 0, Math.round(me.sp), me.lap, me.lastI].join(','); }, get pos() { return $('pos').textContent; } };
+}
+</script>
+</body>
+</html>

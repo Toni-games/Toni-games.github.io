@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<script src="../nova-audio.js"></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CAÍDA LOCA</title>
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10;font-family:'Russo One','Arial Black',sans-serif;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.35)}
+#top{position:absolute;top:16px;left:50%;transform:translateX(-50%);font-size:24px;background:rgba(90,40,200,.75);padding:8px 22px;border-radius:30px;border:3px solid #fff}
+#ronda{position:absolute;top:18px;left:24px;font-size:18px;background:rgba(255,90,180,.85);padding:6px 16px;border-radius:20px}
+#pos{position:absolute;right:30px;bottom:24px;font-size:54px;color:#ffe14a}
+</style>
+</head>
+<body>
+<div id="hud"><div id="ronda"></div><div id="top"></div><div id="pos"></div></div>
+<script src="../three.min.js"></script>
+<script src="../nova-kit.js"></script>
+<script src="../nova-kit3d.js"></script>
+<script>
+{
+const $ = K.$, TAU = Math.PI * 2, R = (a, b) => a + Math.random() * (b - a);
+const { renderer, scene, camera, fps } = K.three({ fov: 65, far: 700 });
+scene.background = new THREE.Color(0x8ad8ff); scene.fog = new THREE.Fog(0x8ad8ff, 120, 500);
+K.skyDome(scene, '#4aa8ff', '#ffd8f0', 600);
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb08ad8, 0.95)); const sun = new THREE.DirectionalLight(0xffffff, 0.6); sun.position.set(30, 80, 40); scene.add(sun);
+// Nubes de algodón
+for (let i = 0; i < 40; i++) { const c = new THREE.Mesh(new THREE.SphereGeometry(R(6, 14), 10, 8), new THREE.MeshLambertMaterial({ color: 0xffffff })); c.position.set(R(-200, 200), R(-60, -20), R(-400, 100)); c.scale.y = 0.5; scene.add(c); }
+const FX = K.particles(scene, 1500, 0.6);
+const COLS = [0xff5ab0, 0x5ad8ff, 0xffd84a, 0x7aff6a, 0xb08aff, 0xff8a4a, 0x4affd8, 0xff4a6a];
+let raceT = 150, level = null, solids = [], movers = [], beans = [], me = null, st = 'menu', round = 0, finished = [], qual = 0, timeT = 0, hudT = 0;
+const save = K.load('caidaSave', { crowns: 0, games: 0, best: 0 });
+function mat(c) { return new THREE.MeshLambertMaterial({ color: c }); }
+function box(x, y, z, w, h, d, c, kind) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c)); m.position.set(x, y, z); level.add(m); const s = { m, w, h, d, kind: kind || 'solid', vx: 0, vz: 0 }; solids.push(s); return s; }
+// Judías
+function mkBean(i, isMe) {
+  const g = new THREE.Group(), c = isMe ? 0xff5ab0 : COLS[(i + 1) % COLS.length];
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.9, 14), mat(c)); body.position.y = 0.95; g.add(body);
+  for (const y of [1.4, 0.5]) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 10), mat(c)); s.position.y = y; g.add(s); }
+  const visor = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10, 0, Math.PI, 0, Math.PI), new THREE.MeshLambertMaterial({ color: 0x1a1a2a })); visor.position.set(0, 1.35, 0.18); visor.scale.set(1, 0.55, 0.9); g.add(visor);
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })); e.position.set(s * 0.15, 1.38, 0.56); g.add(e); }
+  const legs = []; for (const s of [-1, 1]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.4, 8), mat(c)); l.position.set(s * 0.22, 0.12, 0); g.add(l); legs.push(l); }
+  if (isMe) { const cr = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.5, 4), new THREE.MeshBasicMaterial({ color: 0xffe14a })); cr.position.y = 2.4; cr.rotation.x = Math.PI; g.add(cr); g.userData.arrow = cr; }
+  scene.add(g);
+  return { g, legs, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: Math.PI, onG: false, dive: 0, stun: 0, me: isMe, out: false, done: false, ai: { t: 0, jumpT: 0, skill: R(0.55, 1), off: R(-3, 3), lane: R(-1, 1) }, ph: 0, name: isMe ? 'Tú' : 'Judía ' + (i + 1) };
+}
+// ---------- RONDA 1: carrera de obstáculos ----------
+function buildRace() {
+  level = new THREE.Group(); scene.add(level); solids = []; movers = [];
+  box(0, -0.5, 10, 24, 1, 24, 0xffd8f0);   // salida
+  let z = -2;
+  // Tramo 1: barras giratorias
+  box(0, -0.5, z - 20, 22, 1, 40, 0xb08aff); for (let k = 0; k < 3; k++) { const bar = new THREE.Mesh(new THREE.BoxGeometry(20, 0.8, 0.8), mat(0xff4a6a)); const pv = new THREE.Group(); pv.position.set(0, 0.9, z - 8 - k * 12); pv.add(bar); level.add(pv); const post = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 1.6, 12), mat(0xffd84a)); post.position.copy(pv.position); level.add(post); movers.push({ type: 'spin', g: pv, sp: (k % 2 ? -1 : 1) * R(1.2, 1.8), len: 10, x: 0, y: 0.9, z: pv.position.z }); solids.push({ m: post, w: 1.2, h: 1.6, d: 1.2, kind: 'solid' }); }
+  z -= 42;
+  // Tramo 2: plataformas que se mueven sobre el vacío
+  for (let k = 0; k < 5; k++) { const p = box(0, -0.5, z - 4 - k * 7, 6, 1, 5, COLS[k % 8]); movers.push({ type: 'slide', s: p, ax: 'x', amp: 7, sp: R(1, 1.6), ph: R(0, 6), base: 0 }); }
+  z -= 40;
+  box(0, -0.5, z - 6, 22, 1, 14, 0x7aff6a);   // descanso
+  z -= 14;
+  // Tramo 3: rampa con péndulos/martillos
+  const ramp = box(0, 2, z - 14, 18, 1, 30, 0x5ad8ff); ramp.m.rotation.x = 0.17; ramp.kind = 'ramp'; ramp.z0 = z; ramp.z1 = z - 29; ramp.y0 = -0.5 + 0.5; ramp.y1 = 5;
+  for (let k = 0; k < 4; k++) { const pv = new THREE.Group(); pv.position.set(0, 12, z - 5 - k * 7); const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 9, 6), mat(0x555555)); arm.position.y = -4.5; pv.add(arm); const ham = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 3, 14), mat(0xff8a4a)); ham.rotation.z = Math.PI / 2; ham.position.y = -9.2; pv.add(ham); level.add(pv); movers.push({ type: 'pend', g: pv, sp: R(1.6, 2.2), ph: k * 1.3, amp: 1.1, z: pv.position.z }); }
+  z -= 30;
+  // Tramo 4: puertas que pueden ser falsas
+  box(0, 4.5, z - 12, 22, 1, 26, 0xffd84a);
+  for (let row = 0; row < 3; row++) { const zz = z - 5 - row * 8, o1 = Math.floor(R(0, 5)), o2 = (o1 + 1 + Math.floor(R(0, 4))) % 5; for (let k = 0; k < 5; k++) { const d = box(-8 + k * 4, 6.75, zz, 3.6, 3.5, 0.6, [0xff5ab0, 0x5ad8ff, 0xffd84a][row]); d.door = true; d.real = k !== o1 && k !== o2; } }
+  z -= 26;
+  // Meta
+  box(0, 4.5, z - 8, 22, 1, 16, 0xffffff); const arch = new THREE.Mesh(new THREE.TorusGeometry(9, 0.8, 8, 24, Math.PI), mat(0xff5ab0)); arch.position.set(0, 5, z - 4); level.add(arch);
+  level.userData.finishZ = z - 4; level.userData.fallY = -12;
+}
+// ---------- RONDA 2: suelo que desaparece ----------
+function buildHex() {
+  level = new THREE.Group(); scene.add(level); solids = []; movers = [];
+  for (let f = 0; f < 3; f++) { const y = -f * 9; for (let q = -6; q <= 6; q++) for (let r = -6; r <= 6; r++) { if (Math.abs(q + r) > 6) continue; const x = (q + r / 2) * 2.6, z = r * 2.25; const t = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.45, 0.7, 6), mat(COLS[(f * 3 + 2) % 8])); t.position.set(x, y - 0.35, z); level.add(t); solids.push({ m: t, w: 2.4, h: 0.7, d: 2.4, kind: 'hex', hp: 0.45, touched: false }); } }
+  level.userData.fallY = -30;
+}
+function startRound(n) {
+  round = n; if (level) scene.remove(level); for (const b of beans) scene.remove(b.g);
+  const alive = n === 1 ? 20 : Math.max(2, qual); beans = []; finished = [];
+  me = mkBean(0, true); beans.push(me); for (let i = 1; i < alive; i++) beans.push(mkBean(i, false));
+  if (n === 1) { buildRace(); beans.forEach((b, i) => { b.x = -9 + (i % 7) * 3; b.z = 4 + Math.floor(i / 7) * 3; b.y = 0; }); qual = 12; raceT = 150; }
+  else { buildHex(); beans.forEach((b, i) => { const a = i / beans.length * TAU; b.x = Math.cos(a) * 9; b.z = Math.sin(a) * 9; b.y = 1; b.yaw = Math.atan2(-b.x, -b.z); }); }
+  st = 'count'; timeT = 3; K.msg(n === 1 ? 'RONDA 1 · CARRERA LOCA' : 'FINAL · HEXAGONÍA', n === 1 ? `¡Llega a la meta! Pasan los ${qual} primeros` : 'Los suelos desaparecen al pisarlos. ¡Sé el último en pie!', 2800);
+  K.music({ bpm: 132, chords: [[262, 330, 392], [220, 277, 330], [175, 220, 262], [196, 247, 294]], bass: 'square', leadType: 'triangle', drums: true });
+  hud();
+}
+function topAt(x, z, y, b) {
+  let g = -999;
+  for (const s of solids) {
+    if (s.gone) continue; const p = s.m.position;
+    if (s.kind === 'ramp') { if (Math.abs(x - p.x) < s.w / 2 && z < s.z0 && z > s.z1) { const t = (s.z0 - z) / (s.z0 - s.z1), hy = s.y0 + (s.y1 - s.y0) * t; if (y >= hy - 1.2) g = Math.max(g, hy); } continue; }
+    if (s.kind === 'hex') { if (Math.hypot(x - p.x, z - p.z) < 1.35) { const top = p.y + 0.35; if (y >= top - 0.6) { g = Math.max(g, top); if (b && y - top < 0.15) s.stood = true; } } continue; }
+    if (Math.abs(x - p.x) < s.w / 2 && Math.abs(z - p.z) < s.d / 2) { const top = p.y + s.h / 2; if (y >= top - 0.6) g = Math.max(g, top); }
+  }
+  return g;
+}
+function pushOut(b) {
+  for (const s of solids) { if (s.gone || s.kind === 'hex' || s.kind === 'ramp') continue; const p = s.m.position; if (b.y + 1.8 < p.y - s.h / 2 || b.y > p.y + s.h / 2 - 0.4) continue;
+    const dx = b.x - p.x, dz = b.z - p.z, ox = s.w / 2 + 0.55 - Math.abs(dx), oz = s.d / 2 + 0.55 - Math.abs(dz);
+    if (ox > 0 && oz > 0) { if (s.door && !s.real && Math.hypot(b.vx, b.vz) > 2.5 && b.vz < -1) { s.gone = true; s.m.visible = false; K.noise(0.3, 0.25, 600); FX.emit(p.x, p.y, p.z, 0xff5ab0, 30, 6, 0.6); continue; } if (ox < oz) { b.x += Math.sign(dx) * ox; b.vx *= -0.2; } else { b.z += Math.sign(dz) * oz; b.vz *= -0.2; } } }
+  for (const o of beans) { if (o === b || o.out) continue; const dx = b.x - o.x, dz = b.z - o.z, d = Math.hypot(dx, dz); if (d < 1.1 && d > 0.01 && Math.abs(b.y - o.y) < 1.5) { const k = (1.1 - d) / 2; b.x += dx / d * k; b.z += dz / d * k; } }
+}
+function hitMovers(b, dt) {
+  for (const m of movers) {
+    if (m.type === 'spin') { const a = m.g.rotation.y, ex = Math.sin(a + Math.PI / 2), ez = Math.cos(a + Math.PI / 2), rx = b.x - m.x, rz = b.z - m.z, along = rx * ex + rz * ez; if (Math.abs(along) > m.len || Math.abs(b.y + 0.5 - m.y) > 0.9) continue; const perp = rx * -ez + rz * ex; if (Math.abs(perp) < 0.9) { const s = Math.sign(perp) || 1, push = 7 + Math.abs(along) * m.sp * 0.6; b.vx += -ez * s * push * Math.sign(m.sp) * Math.sign(along) * -1; b.vz += ex * s * push * Math.sign(m.sp) * Math.sign(along) * -1; b.vx = -ez * push * Math.sign(m.sp * along); b.vz = ex * push * Math.sign(m.sp * along); b.vy = 5; b.stun = 0.8; b.onG = false; if (b.me) { K.sfx('hit'); K.rumble(150, 0.7, 0.5); } } }
+    if (m.type === 'pend') { const a = Math.sin(K.now * m.sp + m.ph) * m.amp, hx = Math.sin(a) * 9.2 * -1, hy = m.g.position.y - Math.cos(a) * 9.2; if (Math.hypot(b.x - hx, b.z - m.z) < 1.9 && Math.abs(b.y + 1 - hy) < 1.8) { const dir = Math.sign(Math.cos(K.now * m.sp + m.ph) * -1) || 1; b.vx = dir * 14; b.vy = 6; b.stun = 1; b.onG = false; if (b.me) { K.sfx('boom'); K.rumble(250, 1, 0.6); } } }
+  }
+}
+function beanUpdate(b, dt, inp) {
+  if (b.out || b.done) return;
+  b.stun -= dt; b.dive -= dt;
+  const ctrl = b.stun > 0 ? 0.15 : b.dive > 0 ? 0.1 : 1, sp = 7.5;
+  b.vx += (inp.mx * sp - b.vx) * Math.min(1, dt * (b.onG ? 10 : 3) * ctrl); b.vz += (inp.mz * sp - b.vz) * Math.min(1, dt * (b.onG ? 10 : 3) * ctrl);
+  if (inp.jump && b.onG && b.stun <= 0) { b.vy = 10.5; b.onG = false; if (b.me) K.tone(500, 0.12, 'triangle', 0.08, 0, 800); }
+  if (inp.dive && b.dive <= 0 && b.stun <= 0) { b.dive = 0.7; const fx = Math.sin(b.yaw), fz = Math.cos(b.yaw); b.vx = fx * 13; b.vz = fz * 13; b.vy = Math.max(b.vy, 4); if (b.me) K.sfx('swing'); }
+  if (Math.hypot(inp.mx, inp.mz) > 0.2 && b.dive <= 0) b.yaw += K.wrapA(Math.atan2(inp.mx, inp.mz) - b.yaw) * Math.min(1, dt * 12);
+  // plataformas móviles arrastran
+  b.vy -= 28 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+  pushOut(b); hitMovers(b, dt);
+  const g = topAt(b.x, b.z, b.y - b.vy * dt, b); b.onG = false;
+  if (b.y <= g && b.vy <= 0) { b.y = g; b.vy = 0; b.onG = true; for (const s of solids) if (s.vx && Math.abs(b.x - s.m.position.x) < s.w / 2 && Math.abs(b.z - s.m.position.z) < s.d / 2 && Math.abs(g - (s.m.position.y + s.h / 2)) < 0.05) { b.x += s.vx * dt; } }
+  if (b.y < level.userData.fallY) {
+    if (round === 1) { const cz = Math.min(4, Math.max(level.userData.finishZ + 10, b.z)); let cp = [10, -44, -84, -98, -128]; let best = 10; for (const c of cp) if (b.z < c + 6) best = c; b.x = R(-4, 4); b.z = best - 2; b.y = topAt(b.x, b.z, 50) + 0.5; if (b.y < -50) { b.z = 4; b.y = 1; } b.vx = b.vy = b.vz = 0; if (b.me) { K.msg('¡Uy!', 'Vuelves al último punto de control', 900); K.sfx('lose'); } }
+    else { b.out = true; b.g.visible = false; K3.feed(`<b>${b.name}</b> se ha caído`); if (b.me) { K.sfx('lose'); place(false); } }
+  }
+  if (round === 1 && !b.done && b.z < level.userData.finishZ && b.y > 3) { b.done = true; finished.push(b); b.g.visible = !b.me ? false : true; if (b.me) { K.sfx('win'); K.msg('¡CLASIFICADO!', `Puesto ${finished.length}`, 1800); } FX.emit(b.x, b.y + 1, b.z, COLS[finished.length % 8], 40, 8, 1); }
+  // animación
+  b.ph += dt * Math.hypot(b.vx, b.vz) * 1.8; b.legs[0].rotation.x = Math.sin(b.ph) * 0.8; b.legs[1].rotation.x = -Math.sin(b.ph) * 0.8;
+  b.g.position.set(b.x, b.y, b.z); b.g.rotation.set(b.dive > 0 ? 1.3 : b.stun > 0 ? Math.sin(K.now * 20) * 0.3 : 0, b.yaw, 0, 'YXZ');
+}
+function aiInput(b, dt) {
+  const A = b.ai; A.t -= dt; let tx = A.off, tz = b.z - 10;
+  if (round === 2) { // buscar la baldosa entera más cercana
+    if (A.t <= 0) { A.t = R(0.3, 0.7); let best = null, bd = 1e9; const lvl = Math.floor(-b.y / 9 + 0.5) * -9; for (const s of solids) { if (s.gone || s.touched) continue; const p = s.m.position; if (Math.abs(p.y + 0.35 - b.y) > 2) continue; const d = Math.hypot(p.x - b.x, p.z - b.z) + Math.random() * 3; if (d > 1.6 && d < bd) { bd = d; best = s; } } A.tg = best; }
+    if (A.tg) { tx = A.tg.m.position.x; tz = A.tg.m.position.z; }
+  } else {
+    // esquivar puertas eligiendo una al azar y saltar cuando hay vacío delante
+    if (b.z < -120 && b.z > -150) { if (A.t <= 0) { A.t = 0.8; A.door = Math.floor(R(0, 5)); } tx = -8 + A.door * 4; }
+    const slide = movers.filter(m => m.type === 'slide').sort((a, c) => Math.abs(a.s.m.position.z - b.z + 4) - Math.abs(c.s.m.position.z - b.z + 4))[0];
+    if (b.z < -44 && b.z > -85 && slide) { tx = slide.s.m.position.x; tz = slide.s.m.position.z - 1; }
+  }
+  const dx = tx - b.x, dz = tz - b.z, d = Math.hypot(dx, dz) || 1; const k = round === 2 && d < 0.6 ? 0 : A.skill;
+  let jump = false; A.jumpT -= dt;
+  if (b.onG && A.jumpT <= 0) { const ahead = topAt(b.x + dx / d * 2, b.z + dz / d * 2, b.y + 2); if (ahead < b.y - 2 || ahead > b.y + 0.4 || Math.random() < 0.004) { jump = true; A.jumpT = 0.6; } }
+  if (round === 2 && b.onG && Math.random() < dt * 0.6) { jump = true; }
+  // saltar las barras giratorias cuando se acercan
+  if (b.onG && round === 1) for (const m of movers) if (m.type === 'spin' && Math.abs(b.z - m.z) < 3) { const a = m.g.rotation.y, ex = Math.sin(a + Math.PI / 2), ez = Math.cos(a + Math.PI / 2), rx = b.x - m.x, rz = b.z - m.z, perp = rx * -ez + rz * ex; if (Math.abs(perp) < 2.2 && Math.random() < A.skill) jump = true; }
+  return { mx: dx / d * k, mz: dz / d * k, jump, dive: round === 1 && Math.random() < dt * 0.1 };
+}
+function place(win) {
+  if (st === 'over') return; st = 'over'; K.stopMusic(); save.games++;
+  const alive = beans.filter(b => !b.out).length;
+  if (win) { save.crowns++; K.sfx('win'); K.msg('👑 ¡CORONA!', '¡Eres la última judía en pie!', 3500); } else K.sfx('lose');
+  K.save('caidaSave', save);
+  setTimeout(() => K.menu({ title: win ? '👑 ¡HAS GANADO LA CORONA!' : round === 1 ? 'ELIMINADO EN LA CARRERA' : `ELIMINADO · quedaban ${alive}`, color: win ? '#ffe14a' : '#ff8ab0', sub: `Coronas: <b>${save.crowns}</b>`, items: [{ t: 'Jugar otra vez', fn: () => startRound(1) }, { t: 'Menú principal', fn: mainMenu }] }), win ? 3000 : 1500);
+}
+function hud() {
+  $('ronda').textContent = round === 1 ? 'RONDA 1 · CARRERA' : 'FINAL · HEXAGONÍA';
+  if (round === 1) { $('top').textContent = `🏁 Clasificados ${finished.length} / ${qual} · ⏱ ${Math.max(0, Math.ceil(raceT))}`; const order = beans.filter(b => !b.done).sort((a, b) => a.z - b.z); $('pos').textContent = me.done ? '✔' : '#' + (finished.length + order.indexOf(me) + 1); }
+  else { $('top').textContent = `👤 Quedan ${beans.filter(b => !b.out).length}`; $('pos').textContent = ''; }
+}
+const CTRL = [['🕹izq', 'Correr'], ['🕹der', 'Cámara'], ['3 (✕)', 'Saltar'], ['4 (□) / R1', 'Lanzarse en plancha'], ['▶', 'Pausa']];
+function mainMenu() { st = 'menu'; K.stopMusic(); K.menu({ title: 'CAÍDA LOCA', color: '#ff5ab0', sub: '20 judías, una corona. Supera la carrera de obstáculos con barras giratorias, plataformas y martillos, y sobrevive a la final en los suelos que desaparecen.', html: `Coronas: <b>${save.crowns}</b> · Partidas: ${save.games}`, items: [{ t: '▶ JUGAR', fn: () => startRound(1) }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL), items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
+function pause() { if (st !== 'play') return; st = 'pause'; K.paused = true; K.menu({ title: 'PAUSA', items: [{ t: 'Continuar', fn: () => { st = 'play'; K.paused = false; } }, { t: 'Abandonar', fn: () => { K.paused = false; mainMenu(); } }], back: () => { st = 'play'; K.paused = false; } }); }
+K.onBlur = () => pause();
+let camYaw = Math.PI, camPitch = 0.45;
+buildRace(); K.now = 0;
+K.loop((dt, t) => {
+  fps(dt); dt = Math.min(dt, 1 / 30); K.now = t; const I = K.input;
+  for (const m of movers) { if (m.type === 'spin') m.g.rotation.y += m.sp * dt; if (m.type === 'pend') m.g.rotation.z = Math.sin(t * m.sp + m.ph) * m.amp; if (m.type === 'slide') { const p = m.s.m.position, nx = Math.sin(t * m.sp + m.ph) * m.amp; m.s.vx = (nx - p.x) / dt; p.x = nx; } }
+  if (st === 'count') { timeT -= dt; if (Math.ceil(timeT) !== Math.ceil(timeT + dt)) { K.tone(timeT > 0.1 ? 440 : 880, 0.2, 'square', 0.08); if (timeT <= 0.1) { st = 'play'; K.msg('¡YA!', '', 700); } } }
+  if (st === 'play') {
+    if (K.hit('start')) pause();
+    camYaw -= I.rx * dt * 2.5; camPitch = Math.max(0.1, Math.min(1.1, camPitch + I.ry * dt * 1.8));
+    const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
+    beanUpdate(me, dt, { mx: fx * -I.ly - fz * I.lx, mz: fz * -I.ly + fx * I.lx, jump: K.hit('a'), dive: K.hit('x') || K.hit('r1') });
+    for (const b of beans) if (!b.me) beanUpdate(b, dt, aiInput(b, dt));
+    if (round === 2) for (const s of solids) { if (s.stood && !s.touched) { s.touched = true; s.m.material = mat(0xffffff); } s.stood = false; if (s.touched && !s.gone) { s.hp -= dt; s.m.position.y += Math.sin(t * 60) * 0.004; if (s.hp <= 0) { s.gone = true; s.m.visible = false; } } }
+    if (round === 1) raceT -= dt;
+    if (round === 1 && (finished.length >= qual || raceT <= 0 || (me.done && beans.filter(b => !b.done).length === 0))) { st = 'trans'; K.stopMusic(); if (me.done) { K.msg('¡A LA FINAL!', `Pasan ${qual} judías`, 2200); setTimeout(() => startRound(2), 2600); } else { K.msg('ELIMINADO', 'No has llegado a tiempo', 2000); setTimeout(() => place(false), 1500); } }
+    if (round === 2 && !me.out && beans.filter(b => !b.out).length === 1) place(true);
+    hudT -= dt; if (hudT <= 0) { hudT = 0.25; hud(); }
+  }
+  // cámara
+  if (me) { const fx = Math.sin(camYaw), fz = Math.cos(camYaw), d = 9, tx = me.x, ty = me.y + 1.5, tz = me.z; camera.position.lerp(new THREE.Vector3(tx - fx * d * Math.cos(camPitch), ty + d * Math.sin(camPitch), tz - fz * d * Math.cos(camPitch)), Math.min(1, dt * 8)); camera.lookAt(tx, ty, tz); if (me.g.userData.arrow) me.g.userData.arrow.position.y = 2.4 + Math.sin(t * 4) * 0.1; }
+  else { camera.position.set(Math.cos(t * 0.2) * 30, 18, Math.sin(t * 0.2) * 30 - 40); camera.lookAt(0, 0, -40); }
+  FX.update(dt); K3.update(dt);
+  renderer.render(scene, camera);
+});
+mainMenu();
+if (location.hash === '#debug') window.__g = { get st() { return st; }, get round() { return round; }, get me() { return me && [me.x | 0, me.y | 0, me.z | 0, me.done, me.out].join(','); }, get fin() { return finished.length; } };
+}
+</script>
+</body>
+</html>

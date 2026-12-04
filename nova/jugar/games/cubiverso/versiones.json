@@ -1,0 +1,418 @@
+{
+ "latest": "4.5",
+ "launcher": "1.2.0",
+ "launcherUrl": "https://github.com/Toni-games/chispa/releases/download/cubiverso-launcher-v1.0.3/Cubiverso-Launcher-Instalador.exe",
+ "versions": [
+  {
+   "id": "4.5",
+   "date": "2026-11-12",
+   "title": "Mundo Bloque: salto arreglado",
+   "notes": [
+    "Mundo Bloque: arreglado el salto con ESPACIO",
+    "Nuevo menú de Ajustes: salto automático de 1 bloque, sensibilidad de la cámara y distancia de vista"
+   ],
+   "size": 1063290,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-4.5.zip"
+  },
+  {
+   "id": "4.4",
+   "date": "2026-11-12",
+   "title": "Mundo Bloque más fluido",
+   "notes": [
+    "Mundo Bloque: andas, corres y saltas más rápido (doble W o joystick a tope para correr)",
+    "Sombras suaves en las esquinas de los bloques y agua con ondas que se mueven",
+    "Más fotogramas por segundo: la calidad se ajusta sola si el juego va a tirones"
+   ],
+   "size": 1062249,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-4.4.zip"
+  },
+  {
+   "id": "4.3",
+   "date": "2026-11-12",
+   "title": "Mundo Bloque",
+   "notes": [
+    "Mundo Bloque está en Cubiverso: un mundo infinito de bloques con biomas, aldeas, pirámides y torres",
+    "Inventario con mochila (tecla E), mesa de trabajo, recetas y herramientas: picos, hacha, pala y espada",
+    "Antorchas que alejan a los monstruos y cama para dormir y saltar la noche",
+    "Animales de día y monstruos de noche (diseños propios)"
+   ],
+   "size": 1061217,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-4.3.zip"
+  },
+  {
+   "id": "4.2",
+   "date": "2026-11-12",
+   "title": "Mundo Bloque pasa a ser aparte",
+   "notes": [
+    "Mundo Bloque ya no está dentro de Cubiverso: ahora es un juego independiente"
+   ],
+   "size": 1033814,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-4.2.zip"
+  },
+  {
+   "id": "4.1",
+   "date": "2026-11-12",
+   "title": "Mundo Bloque",
+   "notes": [
+    "Nuevo juego: Mundo Bloque, un mundo de bloques para explorar, picar y construir",
+    "Montañas, playas, desiertos, árboles, agua, minerales y ciclo de día y noche",
+    "Modo Creativo (vuelas y tienes 22 bloques) y modo Aventura (consigues los bloques picando)",
+    "Primera o tercera persona con tu avatar, controles de ratón y táctiles, y el mundo se guarda solo"
+   ],
+   "size": 1047307,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-4.1.zip"
+  },
+  {
+   "id": "4.0",
+   "date": "2026-11-12",
+   "title": "Ruleta, juego del día y récords",
+   "notes": [
+    "Ruleta de la suerte: gírala una vez al día y gana Cubos o un objeto sorpresa del catálogo",
+    "Juego del día: cada día uno distinto, y si lo juegas ganas 25 Cubos",
+    "Mis récords: tus mejores marcas en cada juego y cuántas veces has jugado",
+    "Pantalla de carga con la portada del juego y consejos mientras se abre",
+    "Ajustes → Tema: automático, claro u oscuro"
+   ],
+   "size": 1033425,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-4.0.zip"
+  },
+  {
+   "id": "3.9",
+   "date": "2026-11-12",
+   "title": "Flecha del ratón propia",
+   "notes": [
+    "Nueva flecha de Cubiverso para el ratón, en la plataforma y en todos los juegos",
+    "8 estilos para elegir en Ajustes → Flecha del ratón: Cubiverso, Bloque, Neón, Dorada, Rosa, Noche, Espada y Mira",
+    "También puedes volver a la flecha normal del ordenador"
+   ],
+   "size": 1030058,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-3.9.zip"
+  },
+  {
+   "id": "3.8",
+   "date": "2026-11-12",
+   "title": "7 juegos de acción nuevos",
+   "notes": [
+    "Corre Cubo Corre: corredor sin fin con 3 carriles, escudos e imanes",
+    "Empujones: echa a los demás de una plataforma que encoge",
+    "Puntería Total: dianas de feria en 60 segundos",
+    "Caída Libre: cae por un pozo pasando por los huecos",
+    "Láseres Locos: salta los láseres y pasa por los muros",
+    "Jetpack Loco: vuela esquivando láseres y misiles",
+    "Asalto de Slimes: oleadas de slimes con mejoras entre oleadas"
+   ],
+   "size": 1027151,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-3.8.zip"
+  },
+  {
+   "id": "3.7",
+   "date": "2026-11-12",
+   "title": "Favoritos, rachas y color de pelo",
+   "notes": [
+    "Marca tus juegos favoritos con ♡: salen en Inicio y en la pestaña Favoritos",
+    "Racha diaria: cada día seguido la recompensa sube, y el 7.º día hay premio extra",
+    "Elige el color del pelo para cualquier peinado (gratis)",
+    "Botón «Juego al azar» para cuando no sabes a qué jugar, y cuántas veces has jugado a cada juego",
+    "Las novedades de cada versión salen en Inicio",
+    "El botón AVATAR también sale en más juegos"
+   ],
+   "size": 996225,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-3.7.zip"
+  },
+  {
+   "id": "3.6",
+   "date": "2026-11-12",
+   "title": "Varios avatares",
+   "notes": [
+    "Nuevo en Avatar: «Mis avatares». Crea un avatar nuevo, ponle nombre y lo que te pongas se guarda en él",
+    "Cámbiate de avatar cuando quieras con un toque, hasta 20 avatares",
+    "En los juegos, el botón AVATAR (o la tecla Y) te cambia de avatar en mitad de la partida; tus amigos de la sala también lo ven"
+   ],
+   "size": 994390,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-3.6.zip"
+  },
+  {
+   "id": "3.5",
+   "date": "2026-11-12",
+   "title": "Ropa y peinados nuevos para el avatar",
+   "notes": [
+    "12 peinados nuevos: melena, coletas, coleta alta, moño, trenzas, rizos, con lazo, con flores y tiara de princesa",
+    "Vestidos (rosa, de flores, rojo y de princesa) y faldas (rosa, vaquera, de tul y escocesa) que se ven en 3D",
+    "Caras con pestañas, coloretes y labios, y pendientes, collar de perlas y gafas de corazón",
+    "Melena larga, coletas, vestido rosa, falda rosa y la cara con pestañas son gratis"
+   ],
+   "size": 991501,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-3.5.zip"
+  },
+  {
+   "id": "3.4",
+   "date": "2026-11-12",
+   "title": "Coge las partes del muñeco y CuboStudio más listo",
+   "notes": [
+    "Creador de animaciones: coge brazos, piernas, cabeza o cuerpo con el ratón o el dedo y muévelos; en los gestos también puedes separarlos",
+    "Tus gestos propios ya salen en el menú de gestos de los juegos",
+    "CuboStudio: la IA entiende más cosas (números con letras, «sin lava», «contrarreloj», música, nombre) y puedes pedirle cambios después",
+    "Tres tipos de juego nuevos en la IA: jefe final, tycoon y rescate",
+    "Seis plantillas completas nuevas: Obby de 12 fases, Color Loco, Taller sin carcasas, Reparar móviles, La isla del tesoro y Salto espacial"
+   ],
+   "size": 988762,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-3.4.zip"
+  },
+  {
+   "id": "3.3",
+   "date": "2026-11-12",
+   "title": "Creador de videojuegos 2D y gestos propios",
+   "notes": [
+    "Nuevo: Creador de videojuegos 2D. Dibuja niveles de plataformas, juégalos y compártelos con un código",
+    "Pon una intro de Intros Molonas al principio de tus juegos",
+    "Crea tus propios gestos moviendo y separando brazos, piernas y cabeza"
+   ],
+   "size": 975691,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-3.3.zip"
+  },
+  {
+   "id": "3.2",
+   "date": "2026-11-12",
+   "title": "Crea tus animaciones e Intros Molonas",
+   "notes": [
+    "Creador de animaciones: inventa cómo anda, salta y se queda quieto tu avatar, fotograma a fotograma",
+    "Tus animaciones se ven en todos los juegos y también las ven tus amigos",
+    "Nuevo juego Intros Molonas: anima el logo de una empresa con efectos, fondo, música y eslogan"
+   ],
+   "size": 959919,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-3.2.zip"
+  },
+  {
+   "id": "3.1",
+   "date": "2026-11-11",
+   "title": "Sin Carcasas en 3D",
+   "notes": [
+    "La mesa de montaje ahora es 3D: placa, chips, batería y monitor de pie",
+    "Los cables se curvan por encima de la mesa y las soldaduras tienen volumen",
+    "Al encender, el aparato se ve funcionando en el monitor 3D"
+   ],
+   "size": 940825,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-3.1.zip"
+  },
+  {
+   "id": "3.0",
+   "date": "2026-11-11",
+   "title": "Nuevo juego: Reparar Móviles",
+   "notes": [
+    "Tu propio taller en 3D: vienen clientes con móviles, tablets, consolas y portátiles estropeados",
+    "Te dice qué le pasa a cada aparato y lo reparas paso a paso: tornillos, tapa, batería y la pieza rota",
+    "Aparatos con aspecto real: módulo de cámara, mandos desmontables, portátil de aluminio"
+   ],
+   "size": 933908,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-3.0.zip"
+  },
+  {
+   "id": "2.9",
+   "date": "2026-11-11",
+   "title": "Nuevo juego 2D: Sin Carcasas",
+   "notes": [
+    "Monta móviles, tablets, consolas y ordenadores con piezas sueltas",
+    "Repara piezas rotas con el microscopio, conecta el monitor y enciende… o explota",
+    "Tu montaje se guarda aunque salgas del juego"
+   ],
+   "size": 918969,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-2.9.zip"
+  },
+  {
+   "id": "2.8",
+   "date": "2026-11-11",
+   "title": "Aviso de versión nueva",
+   "notes": [
+    "Al abrir la app te avisa si hay una versión nueva y te lleva a descargarla",
+    "Botón para buscar actualizaciones en Ajustes"
+   ],
+   "size": 889156,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-2.8.zip"
+  },
+  {
+   "id": "2.7",
+   "date": "2026-11-11",
+   "title": "Logros y anuncios en Windows",
+   "notes": [
+    "16 logros con premios en Cubos",
+    "Versión gratis con anuncios y Pro también en Windows"
+   ],
+   "size": 887857,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-2.7.zip"
+  },
+  {
+   "id": "2.6",
+   "date": "2026-11-11",
+   "title": "Pro dentro de la app",
+   "notes": [
+    "La versión Pro sin anuncios se activa y desactiva desde Ajustes"
+   ],
+   "size": 884282,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-2.6.zip"
+  },
+  {
+   "id": "2.5",
+   "date": "2026-11-11",
+   "title": "Versión gratis y Pro",
+   "notes": [
+    "Anuncios en la versión gratis de Android",
+    "Versión Pro sin anuncios"
+   ],
+   "size": 883628,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-2.5.zip"
+  },
+  {
+   "id": "2.4",
+   "date": "2026-11-11",
+   "title": "Mascotas, niveles y misiones",
+   "notes": [
+    "12 mascotas que vuelan a tu lado",
+    "Niveles con premios",
+    "3 misiones nuevas cada día y cofre del día"
+   ],
+   "size": 882676,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-2.4.zip"
+  },
+  {
+   "id": "2.3",
+   "date": "2026-11-11",
+   "title": "Icono nuevo",
+   "notes": [
+    "Nuevo icono: el cubo planeta"
+   ],
+   "size": 877498,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-2.3.zip"
+  },
+  {
+   "id": "2.2",
+   "date": "2026-11-09",
+   "title": "Gráficos, administrador e IA",
+   "notes": [
+    "Ajuste de gráficos bajo, medio y alto",
+    "Funciones de administrador",
+    "IA que crea juegos en CuboStudio y modo Crear fácil"
+   ],
+   "size": 379882,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-2.2.zip"
+  },
+  {
+   "id": "2.1",
+   "date": "2026-11-09",
+   "title": "Unirse a amigos en todos los juegos",
+   "notes": [
+    "Unirse a la partida de un amigo funciona en los 20 juegos y en los de CuboStudio"
+   ],
+   "size": 361036,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-2.1.zip"
+  },
+  {
+   "id": "2.0",
+   "date": "2026-11-09",
+   "title": "Amigos",
+   "notes": [
+    "Código de amigo, perfil y estado",
+    "Unirse a su partida sin código de sala"
+   ],
+   "size": 360393,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-2.0.zip"
+  },
+  {
+   "id": "1.9",
+   "date": "2026-11-09",
+   "title": "Taller de objetos",
+   "notes": [
+    "Crea tu propia ropa y accesorios",
+    "Véndelos en el catálogo o como objetos limitados"
+   ],
+   "size": 352544,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-1.9.zip"
+  },
+  {
+   "id": "1.8",
+   "date": "2026-11-09",
+   "title": "Multijugador en todos los juegos",
+   "notes": [
+    "Todos los juegos se pueden jugar con amigos",
+    "Tu avatar aparece en todos los juegos"
+   ],
+   "size": 339679,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-1.8.zip"
+  },
+  {
+   "id": "1.7",
+   "date": "2026-11-09",
+   "title": "10 juegos nuevos",
+   "notes": [
+    "5 juegos tranquilos y 5 de acción"
+   ],
+   "size": 324931,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-1.7.zip"
+  },
+  {
+   "id": "1.6",
+   "date": "2026-11-09",
+   "title": "Plantillas de CuboStudio",
+   "notes": [
+    "Plantillas de los juegos para cambiarlos a tu gusto",
+    "Bloques nuevos"
+   ],
+   "size": 276597,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-1.6.zip"
+  },
+  {
+   "id": "1.5",
+   "date": "2026-11-09",
+   "title": "CuboStudio",
+   "notes": [
+    "Crea tus propios juegos en 3D con bloques de programación"
+   ],
+   "size": 268472,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-1.5.zip"
+  },
+  {
+   "id": "1.4",
+   "date": "2026-11-08",
+   "title": "Cuentas",
+   "notes": [
+    "Cuenta con nombre y contraseña",
+    "Código de transferencia"
+   ],
+   "size": 228848,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-1.4.zip"
+  },
+  {
+   "id": "1.3",
+   "date": "2026-11-08",
+   "title": "Sonido y animaciones",
+   "notes": [
+    "Sonido y música",
+    "Pon tu propia música",
+    "Animaciones y gestos"
+   ],
+   "size": 220138,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-1.3.zip"
+  },
+  {
+   "id": "1.2",
+   "date": "2026-11-08",
+   "title": "Icono de mando y cubo",
+   "notes": [
+    "Nuevo icono"
+   ],
+   "size": 203638,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-1.2.zip"
+  },
+  {
+   "id": "1.0",
+   "date": "2026-11-08",
+   "title": "Primera versión",
+   "notes": [
+    "Plataforma Cubiverso con tus juegos, avatar y catálogo"
+   ],
+   "size": 212442,
+   "url": "https://toni-games.github.io/chispa/cubiverso-versiones/cubiverso-web-1.0.zip"
+  }
+ ],
+ "launcherAndroid": "1.0.0",
+ "launcherAndroidUrl": "https://github.com/Toni-games/chispa/releases/download/cubiverso-launcher-android-v1.0.1/Cubiverso-Launcher.apk"
+}

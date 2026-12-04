@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<script src="../nova-audio.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Laberinto de Tinta</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #fff; color: #000; }
+  body {
+    font-family: "Bookerly", Georgia, "Times New Roman", serif;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  #app { max-width: 660px; margin: 0 auto; padding: 8px; box-sizing: border-box; }
+  h1 { font-size: 24px; margin: 2px 0 6px; text-align: center; letter-spacing: 2px; }
+  #frame { border: 3px solid #000; background: #000; line-height: 0; }
+  #view { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+  #status { font-size: 17px; margin: 6px 2px 0; text-align: center; }
+  #msg { min-height: 26px; font-size: 19px; font-weight: bold; text-align: center; margin: 4px 0 6px; }
+  .pad { font-size: 0; text-align: center; }
+  .pad button {
+    display: inline-block; box-sizing: border-box;
+    width: 32%; margin: 0.6%; min-height: 62px;
+    font-family: inherit; font-size: 20px; font-weight: bold;
+    background: #fff; color: #000; border: 3px solid #000; border-radius: 10px;
+    padding: 6px 2px;
+  }
+  .pad button:active { background: #000; color: #fff; }
+  .pad button.wide { width: 65.2%; min-height: 48px; font-size: 18px; }
+  .pad button.small { min-height: 48px; font-size: 18px; }
+  #help { font-size: 15px; text-align: center; margin: 8px 4px 2px; }
+  #nocanvas { display: none; font-size: 20px; padding: 20px; text-align: center; }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>LABERINTO DE TINTA</h1>
+  <div id="frame"><canvas id="view" width="300" height="220"></canvas></div>
+  <div id="status">Pasos: <b id="sSteps">0</b> &nbsp;·&nbsp; Mirando al <b id="sDir">Norte</b> &nbsp;·&nbsp; Llave: <b id="sKey">no</b></div>
+  <div id="msg"></div>
+  <div class="pad">
+    <button id="bL">&#9668; Girar</button><button id="bF">&#9650; Avanzar</button><button id="bR">Girar &#9658;</button>
+    <button id="bM">Mapa</button><button id="bB">&#9660; Atr&aacute;s</button><button id="bC">Limpiar</button>
+    <button id="bN" class="wide">Nuevo laberinto</button>
+  </div>
+  <div id="help">Busca la <b>llave</b> y luego la puerta de <b>SALIDA</b>.<br>&laquo;Limpiar&raquo; borra las sombras que deja la pantalla de tinta.</div>
+  <div id="nocanvas">Este navegador no puede dibujar el juego (no tiene canvas).</div>
+</div>
+<noscript><p style="text-align:center;font-size:20px">Activa JavaScript en los ajustes del navegador para jugar.</p></noscript>
+
+<script>
+(function () {
+  var canvas = document.getElementById('view');
+  if (!canvas.getContext) {
+    document.getElementById('nocanvas').style.display = 'block';
+    return;
+  }
+  var ctx = canvas.getContext('2d');
+
+  // ---------- Estado ----------
+  var MW = 15, MH = 15;              // tamaño del laberinto (impar)
+  var DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
+  var NAMES = ['Norte', 'Este', 'Sur', 'Oeste'];
+  var COLW = 4;                      // ancho de cada columna en píxeles (píxeles grandes = mejor en tinta)
+  var WALLK = 0.85;                  // altura de las paredes (la de delante cabe entera)
+  var map, seen, px, py, dir, keyX, keyY, hasKey, steps, won, showMap;
+  var W = 300, H = 220, cols = 75;
+
+  function rnd(n) { return Math.floor(Math.random() * n); }
+
+  function grid(v) {
+    var g = [], y, x;
+    for (y = 0; y < MH; y++) { g[y] = []; for (x = 0; x < MW; x++) g[y][x] = v; }
+    return g;
+  }
+
+  // ---------- Generar laberinto ----------
+  function generate() {
+    map = grid(1); seen = grid(false);
+    var stack = [[1, 1]], c, cx, cy, opts, d, nx, ny, i, x, y;
+    map[1][1] = 0;
+    while (stack.length) {
+      c = stack[stack.length - 1]; cx = c[0]; cy = c[1]; opts = [];
+      for (d = 0; d < 4; d++) {
+        nx = cx + DX[d] * 2; ny = cy + DY[d] * 2;
+        if (nx > 0 && ny > 0 && nx < MW - 1 && ny < MH - 1 && map[ny][nx] === 1) opts.push(d);
+      }
+      if (opts.length) {
+        d = opts[rnd(opts.length)];
+        map[cy + DY[d]][cx + DX[d]] = 0;
+        map[cy + DY[d] * 2][cx + DX[d] * 2] = 0;
+        stack.push([cx + DX[d] * 2, cy + DY[d] * 2]);
+      } else {
+        stack.pop();
+      }
+    }
+    // Abrir algunos huecos para que haya varios caminos
+    for (i = 0; i < 10; i++) {
+      x = 1 + rnd(MW - 2); y = 1 + rnd(MH - 2);
+      if (map[y][x] !== 1) continue;
+      if (x % 2 === 1 && y % 2 === 0 && map[y - 1][x] === 0 && map[y + 1][x] === 0) map[y][x] = 0;
+      else if (x % 2 === 0 && y % 2 === 1 && map[y][x - 1] === 0 && map[y][x + 1] === 0) map[y][x] = 0;
+    }
+
+    // Distancias desde la salida del jugador
+    var dist = grid(-1), q = [[1, 1]], qi = 0, p, maxD = 0;
+    dist[1][1] = 0;
+    while (qi < q.length) {
+      p = q[qi++];
+      for (d = 0; d < 4; d++) {
+        nx = p[0] + DX[d]; ny = p[1] + DY[d];
+        if (map[ny][nx] === 0 && dist[ny][nx] < 0) {
+          dist[ny][nx] = dist[p[1]][p[0]] + 1;
+          if (dist[ny][nx] > maxD) maxD = dist[ny][nx];
+          q.push([nx, ny]);
+        }
+      }
+    }
+
+    // Puerta de salida: en el borde, junto a la casilla más lejana posible
+    var best = null, bestD = -1;
+    for (y = 1; y < MH - 1; y++) for (x = 1; x < MW - 1; x++) {
+      if (map[y][x] !== 0) continue;
+      if (x === 1 || y === 1 || x === MW - 2 || y === MH - 2) {
+        if (dist[y][x] > bestD) { bestD = dist[y][x]; best = [x, y]; }
+      }
+    }
+    var ex = best[0], ey = best[1];
+    if (ey === MH - 2) map[MH - 1][ex] = 2;
+    else if (ex === MW - 2) map[ey][MW - 1] = 2;
+    else if (ey === 1) map[0][ex] = 2;
+    else map[ey][0] = 2;
+
+    // Llave: lejos del inicio, preferiblemente en un callejón sin salida
+    var cands = [], dead = [], n;
+    for (y = 1; y < MH - 1; y++) for (x = 1; x < MW - 1; x++) {
+      if (map[y][x] !== 0 || dist[y][x] < maxD * 0.45) continue;
+      if (x === ex && y === ey) continue;
+      cands.push([x, y]);
+      n = 0;
+      for (d = 0; d < 4; d++) if (map[y + DY[d]][x + DX[d]] !== 0) n++;
+      if (n === 3) dead.push([x, y]);
+    }
+    var pick = dead.length ? dead[rnd(dead.length)] : cands[rnd(cands.length)];
+    keyX = pick[0]; keyY = pick[1];
+
+    px = 1; py = 1; dir = 2;
+    for (d = 0; d < 4; d++) if (map[py + DY[d]][px + DX[d]] === 0) { dir = d; break; }
+  }
+
+  // ---------- Dibujo ----------
+  function shade(d, side, t) {
+    var b = (t === 2) ? 1 : (side === 1 ? 0.78 : 1);
+    var f = (d - 1.5) / 7;
+    if (f < 0) f = 0;
+    if (f > 0.8) f = 0.8;
+    var g = Math.round(255 * b * (1 - f) / 17) * 17;   // 16 tonos, como la tinta
+    return 'rgb(' + g + ',' + g + ',' + g + ')';
+  }
+
+  function rect(x, y, w, h) { ctx.fillRect(Math.floor(x), Math.floor(y), Math.ceil(w), Math.ceil(h)); }
+
+  function drawKey(cx, cy, s) {
+    ctx.fillStyle = '#000';
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = Math.max(2, s * 0.13);
+    ctx.beginPath();
+    ctx.arc(cx - s * 0.32, cy, s * 0.22, 0, Math.PI * 2, false);
+    ctx.stroke();
+    rect(cx - s * 0.12, cy - s * 0.06, s * 0.68, s * 0.13);
+    rect(cx + s * 0.30, cy, s * 0.10, s * 0.22);
+    rect(cx + s * 0.46, cy, s * 0.10, s * 0.16);
+  }
+
+  function draw3D() {
+    var dirX = DX[dir], dirY = DY[dir];
+    var planeX = -dirY * 0.66, planeY = dirX * 0.66;
+    var posX = px + 0.5 - dirX * 0.4, posY = py + 0.5 - dirY * 0.4;
+    var i, n, y;
+
+    // Techo negro y suelo blanco con líneas de casilla
+    ctx.fillStyle = '#000'; rect(0, 0, W, H / 2 + 1);
+    ctx.fillStyle = '#fff'; rect(0, H / 2, W, H / 2 + 1);
+    ctx.fillStyle = '#777';
+    for (n = 1; n < 20; n++) {
+      y = H / 2 + H * WALLK / (2 * (0.9 + n));
+      if (y < H) rect(0, y, W, 1);
+    }
+
+    // Lanzar rayos
+    var hits = [];
+    seen[py][px] = true;
+    for (i = 0; i < cols; i++) {
+      var camX = 2 * (i + 0.5) / cols - 1;
+      var rdx = dirX + planeX * camX, rdy = dirY + planeY * camX;
+      var mx = Math.floor(posX), my = Math.floor(posY);
+      var ddx = rdx === 0 ? 1e30 : Math.abs(1 / rdx);
+      var ddy = rdy === 0 ? 1e30 : Math.abs(1 / rdy);
+      var stepX, stepY, sdx, sdy, side = 0, t = 1, guard = 0;
+      if (rdx < 0) { stepX = -1; sdx = (posX - mx) * ddx; } else { stepX = 1; sdx = (mx + 1 - posX) * ddx; }
+      if (rdy < 0) { stepY = -1; sdy = (posY - my) * ddy; } else { stepY = 1; sdy = (my + 1 - posY) * ddy; }
+      while (guard++ < 64) {
+        if (sdx < sdy) { sdx += ddx; mx += stepX; side = 0; } else { sdy += ddy; my += stepY; side = 1; }
+        if (mx < 0 || my < 0 || mx >= MW || my >= MH) { t = 1; break; }
+        seen[my][mx] = true;
+        t = map[my][mx];
+        if (t > 0) break;
+      }
+      var pd = side === 0 ? sdx - ddx : sdy - ddy;
+      if (pd < 0.05) pd = 0.05;
+      var wx = side === 0 ? posY + pd * rdy : posX + pd * rdx;
+      wx -= Math.floor(wx);
+      hits.push({ d: pd, side: side, t: t, wx: wx });
+    }
+
+    // Pintar paredes
+    var doorCols = [];
+    for (i = 0; i < cols; i++) {
+      var h = hits[i], prev = i > 0 ? hits[i - 1] : null;
+      var x = i * COLW, lh = H * WALLK / h.d, top = H / 2 - lh / 2, bot = H / 2 + lh / 2;
+      var th = lh > H * 0.6 ? 3 : (lh > H * 0.25 ? 2 : 1);
+      var sameFace = prev && prev.side === h.side && prev.t === h.t && Math.abs(prev.d - h.d) <= 0.2;
+
+      ctx.fillStyle = shade(h.d, h.side, h.t);
+      rect(x, top, COLW, lh);
+      ctx.fillStyle = '#000';
+      rect(x, top, COLW, th);
+      rect(x, bot - th, COLW, th);
+
+      if (h.t === 1) {
+        // ladrillos
+        for (var r = 0; r < 4; r++) {
+          var ry = top + lh * r / 4;
+          if (r > 0) rect(x, ry, COLW, th > 1 ? th - 1 : 1);
+          if (sameFace) {
+            var off = (r % 2) * 0.25;
+            var k1 = Math.floor(((h.wx + off) % 1) * 2), k0 = Math.floor(((prev.wx + off) % 1) * 2);
+            if (k1 !== k0) rect(x, ry, th > 1 ? th - 1 : 1, lh / 4);
+          }
+        }
+      } else if (h.t === 2) {
+        // puerta de salida
+        doorCols.push(i);
+        if (h.wx > 0.2 && h.wx < 0.8) {
+          rect(x, top + lh * 0.16, COLW, lh * 0.84);
+          if (h.wx > 0.64 && h.wx < 0.71) { ctx.fillStyle = '#fff'; rect(x, top + lh * 0.56, COLW, lh * 0.06); ctx.fillStyle = '#000'; }
+        }
+      }
+
+      // esquinas y bordes
+      if (prev && !sameFace) {
+        var nl = H * WALLK / Math.min(prev.d, h.d);
+        rect(x - Math.floor(th / 2), H / 2 - nl / 2, th, nl);
+      }
+    }
+
+    // Cartel de SALIDA
+    if (doorCols.length > 6) {
+      var mid = doorCols[Math.floor(doorCols.length / 2)], dh = hits[mid], dl = H * WALLK / dh.d;
+      var fs = Math.max(8, Math.floor(dl * 0.09));
+      ctx.fillStyle = '#000';
+      ctx.font = 'bold ' + fs + 'px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('SALIDA', (mid + 0.5) * COLW, H / 2 - dl / 2 + dl * 0.085);
+    }
+
+    // La llave (objeto en el suelo)
+    if (!hasKey) {
+      var sx = keyX + 0.5 - posX, sy = keyY + 0.5 - posY;
+      var inv = 1 / (planeX * dirY - dirX * planeY);
+      var tx = inv * (dirY * sx - dirX * sy), ty = inv * (-planeY * sx + planeX * sy);
+      if (ty > 0.2) {
+        var scol = (cols / 2) * (1 + tx / ty), ci = Math.floor(scol);
+        if (ci >= 0 && ci < cols && hits[ci].d > ty) {
+          var size = H * WALLK / ty;
+          drawKey(scol * COLW, H / 2 + size * 0.36, size * 0.3);
+        }
+      }
+    }
+  }
+
+  function drawMap() {
+    ctx.fillStyle = '#fff'; rect(0, 0, W, H);
+    var s = Math.floor(Math.min(W / MW, (H - 4) / MH));
+    var ox = Math.floor((W - s * MW) / 2), oy = Math.floor((H - s * MH) / 2);
+    var x, y, X, Y, c;
+    for (y = 0; y < MH; y++) for (x = 0; x < MW; x++) {
+      X = ox + x * s; Y = oy + y * s; c = map[y][x];
+      if (!seen[y][x]) { ctx.fillStyle = '#aaa'; rect(X, Y, s, s); continue; }
+      if (c === 1) { ctx.fillStyle = '#000'; rect(X, Y, s, s); }
+      else if (c === 2) { ctx.fillStyle = '#000'; rect(X, Y, s, s); ctx.fillStyle = '#fff'; rect(X + s * 0.2, Y + s * 0.2, s * 0.6, s * 0.6); ctx.fillStyle = '#000'; rect(X + s * 0.4, Y + s * 0.4, s * 0.2, s * 0.2); }
+      else { ctx.fillStyle = '#fff'; rect(X, Y, s, s); }
+    }
+    if (!hasKey && seen[keyY][keyX]) drawKey(ox + (keyX + 0.55) * s, oy + (keyY + 0.5) * s, s * 0.9);
+    // jugador
+    var cx = ox + (px + 0.5) * s, cy = oy + (py + 0.5) * s, dX = DX[dir], dY = DY[dir];
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.moveTo(cx + dX * s * 0.42, cy + dY * s * 0.42);
+    ctx.lineTo(cx - dX * s * 0.3 - dY * s * 0.32, cy - dY * s * 0.3 + dX * s * 0.32);
+    ctx.lineTo(cx - dX * s * 0.3 + dY * s * 0.32, cy - dY * s * 0.3 - dX * s * 0.32);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawWin() {
+    ctx.fillStyle = '#fff'; rect(0, 0, W, H);
+    ctx.fillStyle = '#000';
+    rect(6, 6, W - 12, 4); rect(6, H - 10, W - 12, 4);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = 'bold ' + Math.floor(H * 0.12) + 'px Georgia, serif';
+    ctx.fillText('¡HAS ESCAPADO!', W / 2, H * 0.32);
+    ctx.font = Math.floor(H * 0.08) + 'px Georgia, serif';
+    ctx.fillText('Pasos: ' + steps, W / 2, H * 0.52);
+    var rec = getRecord();
+    if (rec) ctx.fillText('Récord: ' + rec + ' pasos', W / 2, H * 0.66);
+    ctx.font = Math.floor(H * 0.06) + 'px Georgia, serif';
+    ctx.fillText('Toca «Nuevo laberinto» para jugar otra vez', W / 2, H * 0.84);
+  }
+
+  function render() {
+    if (won) drawWin();
+    else if (showMap) drawMap();
+    else draw3D();
+  }
+
+  // ---------- Récord (opcional) ----------
+  function getRecord() {
+    try { var v = window.localStorage.getItem('laberinto-tinta-record'); return v ? parseInt(v, 10) : 0; } catch (e) { return 0; }
+  }
+  function saveRecord(n) {
+    try { var r = getRecord(); if (!r || n < r) window.localStorage.setItem('laberinto-tinta-record', String(n)); } catch (e) {}
+  }
+
+  // ---------- Juego ----------
+  function $(id) { return document.getElementById(id); }
+  function say(t) { $('msg').innerHTML = t; }
+  function updateStatus() {
+    $('sSteps').innerHTML = steps;
+    $('sDir').innerHTML = NAMES[dir];
+    $('sKey').innerHTML = hasKey ? 'S&Iacute;' : 'no';
+    $('bM').innerHTML = showMap ? 'Vista 3D' : 'Mapa';
+  }
+  function frontHint() {
+    var c = map[py + DY[dir]][px + DX[dir]];
+    if (c === 2) return hasKey ? '¡La SALIDA! Pulsa Avanzar para abrirla.' : 'Una puerta cerrada&hellip; te falta la llave.';
+    return '';
+  }
+
+  function move(d) {
+    if (won) return;
+    var nx = px + DX[d], ny = py + DY[d], c = map[ny][nx];
+    if (c === 2) {
+      if (hasKey) { won = true; saveRecord(steps); say('¡Lo has conseguido!'); render(); updateStatus(); }
+      else say('La puerta está cerrada. Busca la llave.');
+      return;
+    }
+    if (c === 1) { say('Ahí hay una pared.'); return; }
+    px = nx; py = ny; steps++;
+    if (!hasKey && px === keyX && py === keyY) {
+      hasKey = true;
+      say('¡Has cogido la llave! Ahora busca la SALIDA.');
+    } else {
+      say(frontHint());
+    }
+    render(); updateStatus();
+  }
+  function turn(delta) {
+    if (won) return;
+    dir = (dir + delta + 4) % 4;
+    say(frontHint());
+    render(); updateStatus();
+  }
+  function cleanScreen() {
+    // Pinta todo de negro un momento para que la tinta electrónica se refresque del todo
+    ctx.fillStyle = '#000'; rect(0, 0, W, H);
+    setTimeout(render, 350);
+  }
+  function newGame() {
+    generate();
+    hasKey = false; steps = 0; won = false; showMap = false;
+    say('Busca la llave y luego la puerta de SALIDA.');
+    resize();
+    updateStatus();
+  }
+
+  function resize() {
+    var fw = $('frame').clientWidth || 300;
+    var w = Math.max(200, Math.min(654, fw));
+    var h = Math.round(w * 0.72);
+    var avail = (window.innerHeight || 700) - 330;
+    if (avail > 180 && h > avail) h = avail;
+    W = w; H = h;
+    canvas.width = W; canvas.height = H;
+    canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+    cols = Math.ceil(W / COLW);
+    render();
+  }
+
+  // ---------- Controles ----------
+  function bind(id, fn) { $(id).onclick = function (e) { fn(); if (e && e.preventDefault) e.preventDefault(); return false; }; }
+  bind('bF', function () { move(dir); });
+  bind('bB', function () { move((dir + 2) % 4); });
+  bind('bL', function () { turn(-1); });
+  bind('bR', function () { turn(1); });
+  bind('bM', function () { if (won) return; showMap = !showMap; render(); updateStatus(); });
+  bind('bC', cleanScreen);
+  bind('bN', newGame);
+
+  document.onkeydown = function (e) {
+    e = e || window.event;
+    var k = e.keyCode;
+    if (k === 38 || k === 87) move(dir);
+    else if (k === 40 || k === 83) move((dir + 2) % 4);
+    else if (k === 37 || k === 65) turn(-1);
+    else if (k === 39 || k === 68) turn(1);
+    else if (k === 77) { showMap = !showMap; render(); updateStatus(); }
+    else return true;
+    if (e.preventDefault) e.preventDefault();
+    return false;
+  };
+  window.onresize = function () { resize(); };
+
+  newGame();
+})();
+</script>
+</body>
+</html>

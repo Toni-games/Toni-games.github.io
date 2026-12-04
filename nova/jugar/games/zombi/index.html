@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<script src="../nova-audio.js"></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NOCHE ZOMBI</title>
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10;font-family:'Russo One','Arial Black',sans-serif;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.8)}
+#ronda{position:absolute;left:28px;bottom:22px;font-size:64px;color:#c8201a;text-shadow:0 0 18px rgba(255,0,0,.5)}
+#pts{position:absolute;left:30px;bottom:100px;font-size:26px;color:#ffd84a}
+#vida{position:absolute;left:30px;bottom:140px;width:240px}
+#arma{position:absolute;right:28px;bottom:22px;text-align:right;font-size:34px}#arma small{display:block;font:700 15px Inter,sans-serif}
+#hint{position:absolute;bottom:140px;left:50%;transform:translateX(-50%);font:800 16px Inter,sans-serif;background:rgba(0,0,0,.6);padding:6px 14px;border-radius:10px;display:none}
+#left{position:absolute;top:18px;left:50%;transform:translateX(-50%);font:800 16px Inter,sans-serif;background:rgba(0,0,0,.45);padding:6px 14px;border-radius:10px}
+</style>
+</head>
+<body>
+<div id="hud"><div id="left"></div><div id="ronda">1</div><div id="pts">0</div><div id="vida"><div class="k3bar" style="height:14px"><u id="hpB" style="background:#e83a3a;width:100%"></u></div></div><div id="arma"></div><div id="hint"></div></div>
+<script src="../three.min.js"></script>
+<script src="../nova-kit.js"></script>
+<script src="../nova-kit3d.js"></script>
+<script>
+{
+const $ = K.$, TAU = Math.PI * 2, R = (a, b) => a + Math.random() * (b - a);
+const { renderer, scene, camera, fps } = K.three({ fov: 68, far: 300 });
+scene.background = new THREE.Color(0x05060c); scene.fog = new THREE.FogExp2(0x0a0c18, 0.022);
+scene.add(new THREE.HemisphereLight(0x7a8ac0, 0x2a2a3a, 1.0), new THREE.AmbientLight(0x404060, 0.5)); const moon = new THREE.DirectionalLight(0xa0b4ff, 0.7); moon.position.set(-40, 60, -20); scene.add(moon);
+// Linterna del jugador
+const flash = new THREE.SpotLight(0xfff2d0, 2.2, 38, 0.5, 0.45, 1.2); scene.add(flash, flash.target);
+// Pueblo
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshLambertMaterial({ map: K.canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#2a2e26'; g.fillRect(0, 0, w, h); for (let k = 0; k < 3000; k++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '0,0,0' : '90,100,70'},${Math.random() * 0.3})`; g.fillRect(Math.random() * w, Math.random() * h, 3, 3); } }) }));
+ground.material.map.wrapS = ground.material.map.wrapT = THREE.RepeatWrapping; ground.material.map.repeat.set(20, 20); ground.rotation.x = -Math.PI / 2; scene.add(ground);
+const road = new THREE.Mesh(new THREE.PlaneGeometry(10, 200), new THREE.MeshLambertMaterial({ color: 0x1a1a1e })); road.rotation.x = -Math.PI / 2; road.position.y = 0.02; scene.add(road);
+const road2 = road.clone(); road2.rotation.z = Math.PI / 2; scene.add(road2);
+const boxes = [], AR = 58;
+function house(x, z, w, d, h, c) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: c })); m.position.set(x, h / 2, z); scene.add(m); const r = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.75, 3, 4), new THREE.MeshLambertMaterial({ color: 0x3a1a1a })); r.rotation.y = Math.PI / 4; r.position.set(x, h + 1.5, z); r.scale.z = d / w; scene.add(r);
+  for (let k = 0; k < 3; k++) { const wl = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), new THREE.MeshBasicMaterial({ color: Math.random() < 0.4 ? 0xffb050 : 0x111522 })); wl.position.set(x - w / 3 + k * w / 3, h * 0.6, z + d / 2 + 0.02); scene.add(wl); }
+  boxes.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 }); }
+const HC = [0x5a4a3a, 0x4a4a5a, 0x5a3a3a, 0x3a4a3a];
+for (const [x, z] of [[-22, -22], [22, -22], [-22, 22], [22, 22], [-40, -10], [40, 10], [-10, 40], [10, -40], [-42, 36], [42, -36]]) house(x, z, R(9, 13), R(8, 11), R(5, 7), HC[Math.floor(R(0, 4))]);
+for (const [x, z] of [[8, 8], [-8, -8], [14, -6], [-14, 6]]) { const c = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.4, 4.4), new THREE.MeshLambertMaterial({ color: [0x8a2a2a, 0x2a4a8a][Math.floor(R(0, 2))] })); c.position.set(x, 0.7, z); c.rotation.y = R(0, 3); scene.add(c); boxes.push({ x0: x - 1.6, x1: x + 1.6, z0: z - 1.6, z1: z + 1.6 }); }
+// Farolas
+for (const [x, z] of [[6, 20], [-6, -20], [20, -6], [-20, 6], [6, -34], [-34, -6]]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 6), new THREE.MeshLambertMaterial({ color: 0x333333 })); p.position.set(x, 3, z); scene.add(p); const l = new THREE.PointLight(0xffb060, 1.1, 16); l.position.set(x, 5.8, z); scene.add(l); const b = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd090 })); b.position.copy(l.position); scene.add(b); }
+// Valla del límite
+for (let k = 0; k < 64; k++) { const a = k / 64 * TAU, f = new THREE.Mesh(new THREE.BoxGeometry(6, 2, 0.2), new THREE.MeshLambertMaterial({ color: 0x3a2a1a })); f.position.set(Math.cos(a) * AR, 1, Math.sin(a) * AR); f.rotation.y = -a + Math.PI / 2; scene.add(f); }
+const FX = K.particles(scene, 900, 0.6);
+// Armas (se compran en la pared)
+const WP = {
+  pistola: { n: 'Pistola', dmg: 34, rate: 0.22, mag: 10, res: 60, rel: 1.1, spr: 0.015, snd: 'shot' },
+  escopeta: { n: 'Escopeta', dmg: 26, pel: 7, rate: 0.75, mag: 6, res: 36, rel: 1.8, spr: 0.08, snd: 'shotgun', cost: 900 },
+  subfusil: { n: 'Subfusil', dmg: 28, rate: 0.075, mag: 32, res: 192, rel: 1.6, spr: 0.04, snd: 'rifle', auto: true, cost: 1200 },
+  fusil: { n: 'Fusil', dmg: 52, rate: 0.12, mag: 30, res: 150, rel: 2, spr: 0.02, snd: 'rifle', auto: true, cost: 1800 },
+  rayo: { n: 'Rayo Zeta', dmg: 160, rate: 0.35, mag: 20, res: 120, rel: 2, spr: 0.01, snd: 'laser', cost: 4000, pierce: true },
+  revolver: { n: 'Revólver', dmg: 120, rate: 0.45, mag: 6, res: 48, rel: 2.2, spr: 0.006, snd: 'sniper', cost: 1000, pierce: true },
+  ametralladora: { n: 'Ametralladora', dmg: 40, rate: 0.055, mag: 100, res: 400, rel: 4, spr: 0.05, snd: 'rifle', auto: true, cost: 3000 },
+  ballesta: { n: 'Ballesta explosiva', dmg: 60, rate: 0.9, mag: 3, res: 30, rel: 2.2, spr: 0.005, snd: 'swing', cost: 2500, boom: true }
+};
+const buys = [];
+function buyStation(x, z, kind, label, cost, ry) { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry || 0; const b = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.6, 0.3), new THREE.MeshLambertMaterial({ color: 0x2a2a30, emissive: 0x111111 })); b.position.y = 1.6; g.add(b);
+  const t = K.canvasTex(256, 160, (c, w, h) => { c.fillStyle = '#111'; c.fillRect(0, 0, w, h); c.strokeStyle = '#ffd84a'; c.lineWidth = 6; c.strokeRect(4, 4, w - 8, h - 8); c.fillStyle = '#ffd84a'; c.font = '700 34px Arial'; c.textAlign = 'center'; c.fillText(label, w / 2, 70); c.fillStyle = '#fff'; c.font = '700 30px Arial'; c.fillText(cost + ' pts', w / 2, 120); });
+  const s = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.4), new THREE.MeshBasicMaterial({ map: t })); s.position.set(0, 1.6, 0.17); g.add(s); const l = new THREE.PointLight(0xffd84a, 0.8, 6); l.position.set(0, 2, 1); g.add(l); scene.add(g); buys.push({ x, z, kind, cost, label }); }
+buyStation(-16.5, -15.5, 'escopeta', 'ESCOPETA', 900); buyStation(16.5, -15.5, 'subfusil', 'SUBFUSIL', 1200); buyStation(-16.5, 15.5, 'fusil', 'FUSIL', 1800, Math.PI); buyStation(16.5, 15.5, 'vida', 'SALUD +', 2500, Math.PI);
+buyStation(0, -36, 'rayo', 'RAYO ZETA', 4000); buyStation(-33, 3, 'municion', 'MUNICIÓN', 600, Math.PI / 2);
+buyStation(33, -3, 'revolver', 'REVÓLVER', 1000, -Math.PI / 2); buyStation(0, 36, 'ametralladora', 'AMETRALLAD.', 3000, Math.PI); buyStation(-30, -33, 'ballesta', 'BALLESTA', 2500, Math.PI / 4);
+buyStation(30, 33, 'perkVida', 'MÁS VIDA', 2500, -Math.PI * 0.75); buyStation(-30, 33, 'perkRapido', 'RECARGA', 2000, Math.PI * 0.75);
+function solid(o, r) { for (const b of boxes) { if (o.x < b.x0 - r || o.x > b.x1 + r || o.z < b.z0 - r || o.z > b.z1 + r) continue; const dl = o.x - (b.x0 - r), dr = (b.x1 + r) - o.x, dn = o.z - (b.z0 - r), df = (b.z1 + r) - o.z, m = Math.min(dl, dr, dn, df); if (m === dl) o.x = b.x0 - r; else if (m === dr) o.x = b.x1 + r; else if (m === dn) o.z = b.z0 - r; else o.z = b.z1 + r; } const d = Math.hypot(o.x, o.z); if (d > AR - 1) { o.x *= (AR - 1) / d; o.z *= (AR - 1) / d; } }
+// Estado
+const save = K.load('zombiSave', { best: 0, kills: 0, games: 0, rayo: 0 });
+let st = 'menu', P, zs = [], round = 0, toSpawn = 0, spawnT = 0, pts = 0, kills = 0, between = 0, cam = K3.tpsCam(camera, { dist: 4.4, h: 1.75, side: 0.85 }), cross = K3.crosshair(), hudT = 0;
+const hero = K3.humanoid({ shirt: 0x4a5a3a, pants: 0x2a2a2a, hair: 0x2a1a0a, backpack: 0x3a3020 }); scene.add(hero.g);
+function reset() {
+  for (const z of zs) scene.remove(z.h.g); zs = [];
+  P = { x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, yaw: 0, hp: 100, maxHp: 100, fastRel: false, guns: [{ k: 'pistola', ammo: 10, res: 60 }], sel: 0, cd: 0, relT: 0, regenT: 0 };
+  round = 0; pts = 500; kills = 0; between = 2; st = 'play'; K3.gun(hero, 'pistola');
+  K.music({ bpm: 96, chords: [[110, 131, 165], [104, 131, 156], [98, 117, 147], [104, 123, 156]], bass: 'sawtooth', leadType: 'triangle', drums: true }); hud();
+}
+function nextRound() { round++; toSpawn = 6 + round * 4; spawnT = 1; K.msg('RONDA ' + round, round % 5 === 0 ? '¡Vienen los gigantes!' : '', 2200); K.tone(110, 2, 'sawtooth', 0.15, 0, 55); K.noise(2, 0.2, 300, 'lowpass'); hud(); }
+function spawnZ() {
+  const a = R(0, TAU), r = AR - 3, x = Math.cos(a) * r, z = Math.sin(a) * r, big = round % 5 === 0 && Math.random() < 0.25, fast = round > 2 && Math.random() < 0.2 + round * 0.02, boom = round > 3 && Math.random() < 0.08;
+  const col = boom ? 0xc8d83a : big ? 0x5a7a4a : 0x6a9a5a;
+  const h = K3.humanoid({ skin: col, shirt: [0x4a3a3a, 0x3a3a5a, 0x5a5a4a][Math.floor(R(0, 3))], pants: 0x2a2a2a, hair: 0x1a1a1a }); if (big) h.g.scale.setScalar(1.6); scene.add(h.g);
+  h.head.material = new THREE.MeshLambertMaterial({ color: col }); const eyes = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.035, 0.02), new THREE.MeshBasicMaterial({ color: 0xff2a2a })); eyes.position.set(0, 0.17, 0.152); h.headG.add(eyes);
+  zs.push({ h, x, z, vx: 0, vz: 0, hp: (110 + round * 35) * (big ? 4 : 1) * (fast ? 0.7 : 1), max: 1, sp: (fast ? 6.2 : 2.6 + Math.min(2, round * 0.15)) * (big ? 0.8 : 1), big, boom, atk: 0, groan: R(1, 5), dead: 0, r: big ? 0.8 : 0.45 });
+}
+function hud() {
+  $('ronda').textContent = round; $('pts').textContent = pts + ' pts'; $('hpB').style.width = P.hp / P.maxHp * 100 + '%'; const g = P.guns[P.sel];
+  $('arma').innerHTML = (P.relT > 0 ? 'RECARGANDO' : g.ammo + ' / ' + g.res) + `<small>${WP[g.k].n}${P.guns.length > 1 ? ' · L1/R1 cambiar' : ''}</small>`;
+  $('left').textContent = between > 0 ? 'Prepárate…' : `🧟 Quedan ${zs.filter(z => !z.dead).length + toSpawn}`;
+}
+function hurtZ(z, d, head) {
+  if (z.dead) return; if (head) d *= 2; z.hp -= d; cross.hit(); K.sfx('hit'); K3.dmgNum(camera, z.x, (z.big ? 3.6 : 2.3), z.z, Math.round(d), head ? '#ff5a3a' : '#fff'); pts += 10;
+  FX.emit(z.x, z.big ? 2.5 : 1.5, z.z, 0x5a0a0a, 6, 3, 0.4, 8);
+  if (z.hp <= 0) { z.dead = 3; pts += head ? 100 : 60; kills++; save.kills++; K.noise(0.3, 0.3, 300, 'lowpass'); K.tone(90, 0.4, 'sawtooth', 0.12, 0, 40);
+    if (z.boom) { K.sfx('boom'); FX.emit(z.x, 1, z.z, 0xb0ff3a, 60, 10, 0.8, 3); if (Math.hypot(P.x - z.x, P.z - z.z) < 4) hurtMe(35); for (const o of zs) if (o !== z && !o.dead && Math.hypot(o.x - z.x, o.z - z.z) < 5) hurtZ(o, 300); }
+    if (Math.random() < 0.04) drop(z.x, z.z); }
+  hud();
+}
+const drops = [];
+function drop(x, z) { const k = ['bomba', 'municion', 'puntos'][Math.floor(R(0, 3))], col = { bomba: 0xff5a3a, municion: 0x3ab0ff, puntos: 0xffd84a }[k]; const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.5), new THREE.MeshBasicMaterial({ color: col, wireframe: true })); m.position.set(x, 1, z); const l = new THREE.PointLight(col, 1, 6); m.add(l); scene.add(m); drops.push({ m, k, x, z, t: 20 }); }
+function hurtMe(d) { P.hp -= d; P.regenT = 3; K.sfx('hurt'); K3.hurtFlash(0.6); K.rumble(200, 0.8, 0.4); if (P.hp <= 0) gameOver(); hud(); }
+function shoot() {
+  const g = P.guns[P.sel], W = WP[g.k]; if (P.cd > 0 || P.relT > 0) return; if (g.ammo <= 0) { reload(); return; }
+  g.ammo--; P.cd = W.rate; K.sfx(W.snd); K.rumble(50, 0.2, 0.5); cam.aimDir(); const d = cam.dir;
+  const ox = P.x + Math.sin(P.yaw) * 0.6, oy = P.y + 1.55, oz = P.z + Math.cos(P.yaw) * 0.6;
+  flashL.position.set(ox + d.x, oy, oz + d.z); flashL.intensity = 3;
+  for (let k = 0; k < (W.pel || 1); k++) {
+    const ex = d.x + R(-W.spr, W.spr), ey = d.y + R(-W.spr, W.spr), ez = d.z + R(-W.spr, W.spr), l = Math.hypot(ex, ey, ez);
+    const tg = zs.filter(z => !z.dead).map(z => ({ x: z.x, y: 0, z: z.z, r: z.r + 0.1, h: z.big ? 3.2 : 2, zz: z }));
+    let hits = [], start = 0;
+    for (let n = 0; n < (W.pierce ? 4 : 1); n++) { const hh = K3.ray(ox, oy, oz, ex / l, ey / l, ez / l, tg.filter(t => !hits.includes(t)), 80); if (!hh) break; hits.push(hh.o); start = hh.t; const hy = oy + ey / l * hh.t; hurtZ(hh.o.zz, W.dmg, hy > (hh.o.zz.big ? 2.7 : 1.65)); if (W.boom) { const z0 = hh.o.zz; K.sfx('boom'); FX.emit(z0.x, 1.2, z0.z, 0xff8a2b, 50, 9, 0.7); for (const o of zs) if (!o.dead && Math.hypot(o.x - z0.x, o.z - z0.z) < 4.5) hurtZ(o, 140); } }
+    const end = hits.length ? start : 60; K3.tracer(scene, new THREE.Vector3(ox, oy, oz), new THREE.Vector3(ox + ex / l * end, oy + ey / l * end, oz + ez / l * end), W.pierce ? 0x7dff6a : 0xffe08a);
+  }
+  hud();
+}
+const flashL = new THREE.PointLight(0xffc070, 0, 8); scene.add(flashL);
+function reload() { const g = P.guns[P.sel], W = WP[g.k]; if (P.relT > 0 || g.ammo >= W.mag || g.res <= 0) return; P.relT = W.rel * (P.fastRel ? 0.5 : 1); K.sfx('reload'); hud(); }
+function gameOver() {
+  if (st !== 'play') return; st = 'over'; K.stopMusic(); K.sfx('lose'); save.games++; const rec = round > save.best; save.best = Math.max(save.best, round); K.save('zombiSave', save);
+  setTimeout(() => K.menu({ title: rec ? '¡NUEVO RÉCORD!' : 'TE HAN COMIDO', color: '#c8201a', sub: `Has sobrevivido <b>${round}</b> rondas · ${kills} zombis eliminados`, items: [{ t: 'Volver a jugar', fn: reset }, { t: 'Menú principal', fn: mainMenu }] }), 1500);
+}
+const CTRL = [['🕹izq', 'Moverse (L3 correr)'], ['🕹der', 'Cámara'], ['L2', 'Apuntar'], ['R2', 'Disparar'], ['R1 L1', 'Cambiar de arma'], ['1', 'Recargar'], ['2', 'Comprar en las paredes'], ['3', 'Saltar'], ['4', 'Golpe cuerpo a cuerpo'], ['▶', 'Pausa']];
+function mainMenu() { st = 'menu'; K.stopMusic(); K.menu({ title: 'NOCHE ZOMBI', color: '#c8201a', sub: 'Sobrevive a las oleadas de zombis en un pueblo de noche. Gana puntos, compra armas en las paredes y aguanta todas las rondas que puedas.', html: `Mejor ronda: <b>${save.best}</b> · Zombis eliminados: <b>${save.kills}</b>`, items: [{ t: '▶ JUGAR', fn: reset }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL), items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
+function pause() { if (st !== 'play') return; st = 'pause'; K.paused = true; K.menu({ title: 'PAUSA', items: [{ t: 'Continuar', fn: () => { st = 'play'; K.paused = false; } }, { t: 'Abandonar', fn: () => { K.paused = false; mainMenu(); } }], back: () => { st = 'play'; K.paused = false; } }); }
+K.onBlur = () => pause();
+reset(); st = 'menu'; K.stopMusic();
+let swing = 0;
+K.loop((dt, t) => {
+  fps(dt); const I = K.input;
+  if (st === 'play') {
+    if (K.hit('start')) pause();
+    const aim = K.held('l2'), fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw);
+    const mx = fx * -I.ly - fz * I.lx, mz = fz * -I.ly + fx * I.lx, sp = (K.held('l3') && !aim ? 7.8 : 5.2) * (aim ? 0.6 : 1);
+    P.vx += (mx * sp - P.vx) * Math.min(1, dt * 12); P.vz += (mz * sp - P.vz) * Math.min(1, dt * 12);
+    P.x += P.vx * dt; P.z += P.vz * dt; P.vy -= 26 * dt; P.y = Math.max(0, P.y + P.vy * dt); if (P.y === 0) P.vy = 0;
+    if (K.hit('a') && P.y === 0) P.vy = 8;
+    solid(P, 0.45);
+    if (aim || Math.hypot(mx, mz) > 0.1) P.yaw += K.wrapA((aim || K.held('r2') ? cam.yaw : Math.atan2(mx, mz)) - P.yaw) * Math.min(1, dt * 14);
+    const g = P.guns[P.sel], W = WP[g.k];
+    if (W.auto ? K.held('r2') : K.hit('r2')) { P.yaw = cam.yaw; shoot(); }
+    if (K.hit('y')) reload();
+    if (K.hit('x') && swing <= 0) { swing = 1; K.sfx('swing'); for (const z of zs) if (!z.dead && Math.hypot(z.x - (P.x + Math.sin(P.yaw)), z.z - (P.z + Math.cos(P.yaw))) < 1.8) { hurtZ(z, 150); z.vx += Math.sin(P.yaw) * 8; z.vz += Math.cos(P.yaw) * 8; } }
+    swing = Math.max(0, swing - dt * 3);
+    if ((K.hit('r1') || K.hit('l1')) && P.guns.length > 1) { P.sel = (P.sel + (K.hit('r1') ? 1 : P.guns.length - 1)) % P.guns.length; P.relT = 0; K3.gun(hero, { rayo: 'lanza', revolver: 'pistola', ametralladora: 'fusil', ballesta: 'franco', escopeta: 'escopeta', pistola: 'pistola' }[P.guns[P.sel].k] || 'fusil'); K.sfx('move'); hud(); }
+    P.cd -= dt; if (P.relT > 0) { P.relT -= dt; if (P.relT <= 0) { const n = Math.min(W.mag - g.ammo, g.res); g.ammo += n; g.res -= n; hud(); } }
+    P.regenT -= dt; if (P.regenT <= 0 && P.hp < P.maxHp) { P.hp = Math.min(P.maxHp, P.hp + dt * 12); if (Math.random() < 0.1) hud(); }
+    // Comprar
+    const near = buys.find(b => Math.hypot(b.x - P.x, b.z - P.z) < 2.8);
+    $('hint').style.display = near ? 'block' : 'none';
+    if (near) { const owns = WP[near.kind] ? P.guns.find(x => x.k === near.kind) : null; $('hint').textContent = `2 (○) · ${owns ? 'Munición de ' + near.label.toLowerCase() + ' · ' + Math.round(near.cost / 2) : near.label + ' · ' + near.cost} pts`;
+      if (K.hit('b')) { const price = owns ? Math.round(near.cost / 2) : near.cost;
+        if (pts < price) { K.msg('Faltan puntos', '', 800); K.sfx('back'); }
+        else { pts -= price; K.sfx('pickup');
+          if (near.kind === 'perkVida') { if (P.maxHp > 100) { pts += price; K.msg('Ya la tienes', '', 800); } else { P.maxHp = 200; P.hp = 200; K.msg('🧃 ¡MÁS VIDA!', 'Ahora aguantas el doble', 1500); } }
+          else if (near.kind === 'perkRapido') { if (P.fastRel) { pts += price; K.msg('Ya la tienes', '', 800); } else { P.fastRel = true; K.msg('⚡ ¡RECARGA RÁPIDA!', 'Recargas al doble de velocidad', 1500); } }
+          else if (near.kind === 'vida') { P.hp = P.maxHp; K.msg('¡Salud al máximo!', '', 900); }
+          else if (near.kind === 'municion') { for (const x of P.guns) x.res = WP[x.k].res; K.msg('¡Munición llena!', '', 900); }
+          else if (owns) owns.res = WP[owns.k].res; else { P.guns.push({ k: near.kind, ammo: WP[near.kind].mag, res: WP[near.kind].res }); if (P.guns.length > 3) P.guns.splice(P.sel === 0 ? 1 : 0, 1); P.sel = P.guns.length - 1; K3.gun(hero, { rayo: 'lanza', revolver: 'pistola', ametralladora: 'fusil', ballesta: 'franco' }[near.kind] || near.kind); if (near.kind === 'rayo') save.rayo = 1; }
+          hud(); } } }
+    // Rondas
+    if (between > 0) { between -= dt; if (between <= 0) nextRound(); }
+    else { spawnT -= dt; if (toSpawn > 0 && spawnT <= 0 && zs.filter(z => !z.dead).length < 24) { spawnZ(); toSpawn--; spawnT = Math.max(0.4, 2 - round * 0.12); }
+      if (toSpawn <= 0 && !zs.some(z => !z.dead)) { between = 8; pts += 200; K.sfx('win'); K.msg('¡RONDA SUPERADA!', '+200 puntos', 2000); hud(); } }
+    // Zombis
+    for (let i = zs.length - 1; i >= 0; i--) {
+      const z = zs[i];
+      if (z.dead) { z.dead -= dt; z.h.g.position.y = -(3 - z.dead) * 0.6; K3.animate(z.h, dt, { speed: 0, dead: true }); if (z.dead <= 0) { scene.remove(z.h.g); zs.splice(i, 1); } continue; }
+      const dx = P.x - z.x, dz = P.z - z.z, d = Math.hypot(dx, dz) || 1;
+      z.vx += (dx / d * z.sp - z.vx) * Math.min(1, dt * 3); z.vz += (dz / d * z.sp - z.vz) * Math.min(1, dt * 3);
+      for (const o of zs) if (o !== z && !o.dead) { const ox = z.x - o.x, oz = z.z - o.z, od = Math.hypot(ox, oz); if (od < 1 && od > 0.01) { z.vx += ox / od * 3; z.vz += oz / od * 3; } }
+      z.x += z.vx * dt; z.z += z.vz * dt; solid(z, z.r);
+      z.atk -= dt; if (d < (z.big ? 1.9 : 1.3) && z.atk <= 0) { z.atk = 1; hurtMe(z.big ? 40 : 22); z.swing = 1; }
+      z.swing = Math.max(0, (z.swing || 0) - dt * 3);
+      z.groan -= dt; if (z.groan <= 0 && d < 25) { z.groan = R(3, 7); K.tone(R(70, 110), 0.8, 'sawtooth', 0.04 * (1 - d / 25), 0, R(50, 80)); }
+      z.h.g.position.set(z.x, 0, z.z); z.h.g.rotation.y = Math.atan2(dx, dz);
+      K3.animate(z.h, dt, { speed: Math.hypot(z.vx, z.vz) * 0.8, swing: z.swing }); z.h.armL.rotation.x = z.h.armR.rotation.x = -1.4 + Math.sin(t * 3 + i) * 0.15 - (z.swing || 0);
+    }
+    for (let i = drops.length - 1; i >= 0; i--) { const dr = drops[i]; dr.t -= dt; dr.m.rotation.y += dt * 2; if (Math.hypot(dr.x - P.x, dr.z - P.z) < 1.6) { K.sfx('pickup');
+        if (dr.k === 'bomba') { K.sfx('boom'); K.msg('¡BOMBA NUCLEAR!', '+400 puntos', 1400); pts += 400; for (const z of zs) if (!z.dead) hurtZ(z, 99999); }
+        else if (dr.k === 'municion') { for (const x of P.guns) { x.res = WP[x.k].res; x.ammo = WP[x.k].mag; } K.msg('¡MUNICIÓN MÁXIMA!', '', 1200); } else { pts += 500; K.msg('+500 PUNTOS', '', 1000); } dr.t = 0; hud(); }
+      if (dr.t <= 0) { scene.remove(dr.m); drops.splice(i, 1); } }
+    hero.g.position.set(P.x, P.y, P.z); hero.g.rotation.y = P.yaw;
+    K3.animate(hero, dt, { speed: Math.hypot(P.vx, P.vz), air: P.y > 0, aim: aim || K.held('r2'), pitch: cam.pitch * -0.6, swing });
+    flashL.intensity = Math.max(0, flashL.intensity - dt * 30);
+    hudT -= dt; if (hudT <= 0) { hudT = 0.5; hud(); }
+  }
+  if (P) {
+    cam.update(P.x, P.y, P.z, dt, K.held('l2') && st === 'play', st === 'play' ? I.rx : 0.1, st === 'play' ? I.ry : 0);
+    flash.position.set(P.x + Math.sin(P.yaw) * 0.4, P.y + 1.6, P.z + Math.cos(P.yaw) * 0.4); cam.aimDir(); flash.target.position.set(P.x + cam.dir.x * 20, P.y + 1.2 + cam.dir.y * 20, P.z + cam.dir.z * 20);
+  }
+  K3.update(dt); FX.update(dt);
+  renderer.render(scene, camera);
+});
+mainMenu();
+if (location.hash === '#debug') window.__g = { get st() { return st; }, get round() { return round; }, get pts() { return pts; }, get zs() { return zs.length; }, get hp() { return P.hp; } };
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<script src="../nova-audio.js"></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TORRE CELESTE</title>
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10;font-family:'Russo One','Arial Black',sans-serif;color:#fff;text-shadow:0 3px 12px rgba(0,0,0,.6)}
+#alt{position:absolute;top:16px;left:24px;font-size:44px}
+#alt small{font-size:18px;opacity:.8}
+#rec{position:absolute;top:70px;left:26px;font:700 15px Inter,sans-serif;opacity:.85}
+#hearts{position:absolute;top:18px;right:24px;font-size:30px;letter-spacing:4px}
+#coins{position:absolute;top:60px;right:24px;font-size:24px;color:#ffd84a}
+#fogw{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);font:800 15px Inter,sans-serif;padding:6px 14px;border-radius:99px;background:rgba(120,40,200,.55);display:none}
+</style>
+</head>
+<body>
+<div id="hud"><div id="alt">0 <small>m</small></div><div id="rec"></div><div id="hearts"></div><div id="coins"></div><div id="fogw">⚠ ¡La niebla está cerca!</div></div>
+<script src="../three.min.js"></script>
+<script src="../nova-kit.js"></script>
+<script>
+{
+const $ = K.$, TAU = Math.PI * 2;
+const { renderer, scene, camera, fps } = K.three({ fov: 58, far: 700 });
+const TR = 7, PR = TR + 1.6, PO = TR + 3.1; // radio de torre, del jugador y del borde de las plataformas
+scene.fog = new THREE.Fog(0x9fd8ff, 40, 140); scene.background = new THREE.Color(0x9fd8ff);
+const hemi = new THREE.HemisphereLight(0xffffff, 0x6a7a9a, 0.85), sun = new THREE.DirectionalLight(0xfff2d8, 0.8); sun.position.set(30, 60, 20); scene.add(hemi, sun);
+// Torre
+const brick = K.canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#c9b48f'; g.fillRect(0, 0, w, h); for (let r = 0; r < 16; r++) for (let c = 0; c < 8; c++) { const o = r % 2 ? 16 : 0; g.fillStyle = `hsl(${35 + Math.random() * 8},${30 + Math.random() * 10}%,${62 + Math.random() * 10}%)`; g.fillRect(c * 32 + o + 1, r * 16 + 1, 30, 14); } });
+brick.wrapS = brick.wrapT = THREE.RepeatWrapping; brick.repeat.set(6, 1);
+const towerSegs = [];
+const towerMat = new THREE.MeshLambertMaterial({ map: brick }), trimMat = new THREE.MeshLambertMaterial({ color: 0x8a6a4a }), winMat = new THREE.MeshBasicMaterial({ color: 0x2a3050 });
+function towerSeg(y0) {
+  const g = new THREE.Group(); g.position.y = y0;
+  const c = new THREE.Mesh(new THREE.CylinderGeometry(TR, TR, 20, 28, 1, true), towerMat); c.position.y = 10; g.add(c);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(TR + 0.15, 0.35, 6, 40), trimMat); ring.rotation.x = Math.PI / 2; g.add(ring);
+  for (let k = 0; k < 5; k++) { const a = Math.random() * TAU, w = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.8), winMat); w.position.set(Math.sin(a) * (TR + 0.02), 4 + Math.random() * 12, Math.cos(a) * (TR + 0.02)); w.rotation.y = a; g.add(w); }
+  scene.add(g); towerSegs.push(g);
+}
+// Plataformas
+const PT = {
+  normal: { col: 0x6ac46a, top: 0x8ee08e }, movil: { col: 0x3ab0ff, top: 0x8fd8ff }, fragil: { col: 0xc98a4a, top: 0xe8b070 },
+  muelle: { col: 0xff5ad6, top: 0xff9ae8 }, mirador: { col: 0xf2f2f2, top: 0xffffff }
+};
+const mats = {}; for (const k in PT) mats[k] = [new THREE.MeshLambertMaterial({ color: PT[k].col }), new THREE.MeshLambertMaterial({ color: PT[k].top }), new THREE.MeshLambertMaterial({ color: PT[k].col })];
+const plats = [], coins = [], foes = [], clouds = [];
+const coinGeo = new THREE.CylinderGeometry(0.45, 0.45, 0.12, 16), coinMat = new THREE.MeshLambertMaterial({ color: 0xffd84a, emissive: 0x8a6a00 });
+function addPlat(th, w, y, type) {
+  const full = type === 'mirador', geo = new THREE.CylinderGeometry(PO, PO, 0.6, full ? 48 : Math.max(6, Math.round(w * 18)), 1, false, full ? 0 : -w, full ? TAU : w * 2);
+  const m = new THREE.Mesh(geo, mats[type]); m.position.y = y - 0.3; m.rotation.y = th; scene.add(m);
+  const p = { th, th0: th, w: full ? Math.PI : w, y, type, m, ph: Math.random() * 6, amp: 0.4 + Math.random() * 0.5, spd: 0.6 + Math.random() * 0.6, fall: -1, vy: 0, gone: 0 };
+  if (type === 'muelle') { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, 0.4, 10), new THREE.MeshLambertMaterial({ color: 0xffffff })); s.position.set(0, 0.45, PR); m.add(s); }
+  if (type === 'mirador') { const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3), new THREE.MeshLambertMaterial({ color: 0xdddddd })); pole.position.set(0, 1.8, PO - 0.5); m.add(pole); const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.9), new THREE.MeshLambertMaterial({ color: 0xff5a3a, side: THREE.DoubleSide })); flag.position.set(0.7, 2.8, PO - 0.5); m.add(flag); p.flag = flag; }
+  plats.push(p); return p;
+}
+let genY = 0, genTh = 0, nextCk = 30;
+function generate(upTo) {
+  while (genY < upTo) {
+    const h = genY, diff = Math.min(1, h / 400);
+    if (h >= nextCk) { genY += 3; addPlat(genTh, 0, genY, 'mirador'); nextCk += 30; for (let k = 0; k < 6; k++) addCoin(genTh + k * 0.5, genY + 1.2); continue; }
+    genY += 1.8 + Math.random() * (0.9 + diff * 1.1);
+    genTh += (Math.random() < 0.5 ? -1 : 1) * (0.35 + Math.random() * (0.45 + diff * 0.35));
+    const r = Math.random(), type = h < 15 ? 'normal' : r < 0.18 + diff * 0.12 ? 'movil' : r < 0.32 + diff * 0.2 ? 'fragil' : r < 0.4 + diff * 0.2 ? 'muelle' : 'normal';
+    const w = Math.max(0.22, 0.55 - diff * 0.25 + Math.random() * 0.12);
+    addPlat(genTh, w, genY, type);
+    if (Math.random() < 0.45) addCoin(genTh, genY + 1.3);
+    if (h > 40 && Math.random() < 0.05 + diff * 0.12) addFoe(genY + 1.4 + Math.random() * 1.2);
+    if (Math.random() < 0.12) addCloud(genY + Math.random() * 6);
+  }
+  while (towerSegs.length * 20 - 40 < upTo) towerSeg(towerSegs.length * 20 - 40);
+}
+function addCoin(th, y) { const m = new THREE.Mesh(coinGeo, coinMat); m.rotation.z = Math.PI / 2; m.position.set(Math.sin(th) * PR, y, Math.cos(th) * PR); scene.add(m); coins.push({ th, y, m }); }
+function addFoe(y) { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.75, 0), new THREE.MeshLambertMaterial({ color: 0x2a2a3a })); g.add(b); for (let k = 0; k < 8; k++) { const s = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.6, 5), new THREE.MeshLambertMaterial({ color: 0xff3a3a })); const a = k / 8 * TAU; s.position.set(Math.cos(a) * 0.8, Math.sin(a) * 0.8, 0); s.rotation.z = a - Math.PI / 2; g.add(s); } scene.add(g); foes.push({ th: Math.random() * TAU, y, spd: (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.5), m: g }); }
+const cloudT = K.canvasTex(128, 64, (g) => { for (let k = 0; k < 7; k++) { const r = g.createRadialGradient(20 + k * 14, 36 - Math.sin(k) * 6, 0, 20 + k * 14, 36, 22); r.addColorStop(0, 'rgba(255,255,255,.95)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 64); } });
+function addCloud(y) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudT, transparent: true, depthWrite: false, opacity: 0.85 })); const a = Math.random() * TAU, r = 22 + Math.random() * 40; s.position.set(Math.sin(a) * r, y, Math.cos(a) * r); s.scale.set(18, 9, 1); scene.add(s); clouds.push(s); }
+// Niebla que sube
+const fog = new THREE.Mesh(new THREE.CylinderGeometry(60, 60, 200, 40, 1, true), new THREE.MeshBasicMaterial({ color: 0x8a3aff, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false })); scene.add(fog);
+const fogTop = new THREE.Mesh(new THREE.CircleGeometry(60, 40), new THREE.MeshBasicMaterial({ color: 0xb06aff, transparent: true, opacity: 0.5, depthWrite: false })); fogTop.rotation.x = -Math.PI / 2; scene.add(fogTop);
+const FX = K.particles(scene, 700, 0.7);
+// Personaje
+const hero = new THREE.Group(), body = new THREE.Group(); hero.add(body); scene.add(hero);
+{ const skin = new THREE.MeshLambertMaterial({ color: 0xffd2a8 }), suit = new THREE.MeshLambertMaterial({ color: 0x3a6aff });
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 0.9, 12), suit); torso.position.y = 0.75; body.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), skin); head.position.y = 1.5; body.add(head);
+  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.6, 12), new THREE.MeshLambertMaterial({ color: 0xff5a3a })); hat.position.y = 1.95; body.add(hat);
+  for (const sx of [-0.15, 0.15]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: 0x111111 })); e.position.set(sx, 1.55, 0.38); body.add(e); }
+  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.1, 6, 16), new THREE.MeshLambertMaterial({ color: 0xffcc00 })); scarf.rotation.x = Math.PI / 2; scarf.position.y = 1.18; body.add(scarf);
+  for (const sx of [-0.2, 0.2]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.4, 0.26), new THREE.MeshLambertMaterial({ color: 0x2a2a3a })); l.position.set(sx, 0.2, 0); body.add(l); }
+  const sh = new THREE.Mesh(new THREE.CircleGeometry(0.55, 16), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.3 })); sh.rotation.x = -Math.PI / 2; hero.userData.sh = sh; scene.add(sh); }
+// Estado
+const save = K.load('torreSave', { best: 0, coins: 0, games: 0, ck: 0 });
+let st = 'menu', H = {}, fogY = -12, hearts = 3, nCoins = 0, best = 0, ck = { th: 0, y: 0 }, inv = 0, camTh = 0, camY = 6, face = 1, lastCk = 0;
+function reset() {
+  for (const a of [plats, coins, foes]) { for (const o of a) scene.remove(o.m); a.length = 0; } for (const c of clouds) scene.remove(c); clouds.length = 0; for (const s of towerSegs) scene.remove(s); towerSegs.length = 0;
+  genY = 0; genTh = 0; nextCk = 30; addPlat(0, 0, 0, 'mirador'); generate(70);
+  H = { th: 0, y: 0, vth: 0, vy: 0, ground: plats[0], coyote: 0, buf: 0, dbl: true, dash: true, dashT: 0, spin: 0, sq: 1 };
+  fogY = -14; hearts = 3; nCoins = 0; best = 0; ck = { th: 0, y: 0 }; inv = 1; camTh = 0; lastCk = 0;
+  st = 'play'; K.music({ bpm: 118, chords: [[262, 330, 392], [220, 262, 330], [175, 220, 262], [196, 247, 294]], bass: 'triangle', leadType: 'triangle', pad: true }); hud();
+}
+function hud() { $('alt').innerHTML = Math.floor(H.y) + ' <small>m</small>'; $('rec').textContent = 'Récord: ' + Math.floor(save.best) + ' m'; $('hearts').textContent = '❤'.repeat(Math.max(0, hearts)) + '♡'.repeat(Math.max(0, 3 - hearts)); $('coins').textContent = '● ' + nCoins; }
+function lose(why) {
+  if (inv > 0 && why !== 'niebla') return;
+  hearts--; K.rumble(400, 1, 0.6); K.sfx('boom'); inv = 2; FX.emit(Math.sin(H.th) * PR, H.y + 1, Math.cos(H.th) * PR, 0xff5a3a, 40, 8, 0.8);
+  if (hearts <= 0) return gameOver();
+  if (why === 'niebla') { H.th = ck.th; H.y = ck.y + 0.5; H.vy = 0; H.vth = 0; fogY = Math.min(fogY, ck.y - 14); K.msg('¡Uf!', 'Vuelves al último mirador', 1300); }
+  else { H.vy = 9; H.vth = -face * 4; }
+  hud();
+}
+function gameOver() {
+  st = 'over'; K.stopMusic(); K.sfx('lose');
+  const rec = best > save.best; save.best = Math.max(save.best, best); save.coins += nCoins; save.games++; save.ck = Math.max(save.ck, Math.floor(best / 30)); K.save('torreSave', save);
+  setTimeout(() => K.menu({ title: rec ? '¡NUEVO RÉCORD!' : 'FIN DE LA SUBIDA', color: rec ? '#ffd84a' : '#ff8ad8', sub: `Altura: <b>${Math.floor(best)} m</b> · Monedas: ${nCoins} · Récord: ${Math.floor(save.best)} m`, items: [{ t: 'Volver a subir', fn: reset }, { t: 'Menú principal', fn: mainMenu }] }), 700);
+}
+const CTRL = [['🕹izq ✚', 'Correr alrededor de la torre'], ['3', 'Saltar (en el aire: doble salto)'], ['R1 L1', 'Impulso en el aire'], ['🕹der', 'Mirar arriba/abajo y girar la cámara'], ['▶', 'Pausa'], ['Teclado', 'A/D correr · Espacio saltar · Mayús impulso']];
+function mainMenu() { st = 'menu'; K.stopMusic(); K.menu({ title: 'TORRE CELESTE', color: '#ffd84a', sub: 'Sube por una torre infinita saltando entre plataformas. ¡Cuidado con la niebla morada que sube sin parar!', html: `Récord: <b>${Math.floor(save.best)} m</b>`, items: [{ t: '▶ JUGAR', fn: reset }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL) + '<p>Plataformas: <b style="color:#3ab0ff">azul</b> se mueve · <b style="color:#e8b070">marrón</b> se cae · <b style="color:#ff9ae8">rosa</b> te lanza muy alto · <b>blanca</b> es un mirador (punto de control)</p>', items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
+function pause() { if (st !== 'play') return; st = 'pause'; K.paused = true; K.menu({ title: 'PAUSA', items: [{ t: 'Continuar', fn: () => { st = 'play'; K.paused = false; } }, { t: 'Reiniciar', fn: () => { K.paused = false; reset(); } }, { t: 'Salir al menú', fn: () => { K.paused = false; mainMenu(); } }], back: () => { st = 'play'; K.paused = false; } }); }
+K.onBlur = () => pause();
+const skyCols = [[0, 0x9fd8ff], [120, 0xffb37a], [240, 0x4a2a7a], [360, 0x0a0a2a], [600, 0x020208]], cA = new THREE.Color(), cB = new THREE.Color();
+function skyAt(y) { for (let i = 0; i < skyCols.length - 1; i++) { const [y0, c0] = skyCols[i], [y1, c1] = skyCols[i + 1]; if (y <= y1) { cA.setHex(c0); cB.setHex(c1); return cA.lerp(cB, K.clamp((y - y0) / (y1 - y0), 0, 1)); } } return cA.setHex(0x020208); }
+reset(); st = 'menu'; K.stopMusic();
+K.loop((dt, t) => {
+  fps(dt);
+  const I = K.input;
+  if (st === 'play') {
+    if (K.hit('start')) pause();
+    // Movimiento horizontal (alrededor de la torre)
+    const want = I.lx * 9, acc = H.ground ? 14 : 6;
+    H.vth += (want - H.vth) * Math.min(1, dt * acc);
+    if (Math.abs(I.lx) > 0.2) face = Math.sign(I.lx);
+    if (H.dashT > 0) { H.dashT -= dt; H.vth = face * 20; H.vy = Math.max(H.vy, 0); FX.emit(Math.sin(H.th) * PR, H.y + 1, Math.cos(H.th) * PR, 0xffffff, 2, 2, 0.4); }
+    H.th += H.vth / PR * dt;
+    // Salto
+    if (K.hit('a')) H.buf = 0.14; H.buf -= dt; H.coyote -= dt;
+    if (H.buf > 0 && (H.ground || H.coyote > 0)) { H.vy = 13.5; H.ground = null; H.coyote = 0; H.buf = 0; H.sq = 1.35; K.tone(420, 0.12, 'square', 0.06, 0, 700); FX.emit(Math.sin(H.th) * PR, H.y, Math.cos(H.th) * PR, 0xffffff, 8, 3, 0.4); }
+    else if (H.buf > 0 && !H.ground && H.dbl) { H.vy = 12; H.dbl = false; H.buf = 0; H.spin = TAU; H.sq = 1.3; K.tone(620, 0.14, 'square', 0.06, 0, 1100); FX.emit(Math.sin(H.th) * PR, H.y + 0.5, Math.cos(H.th) * PR, 0x8fd8ff, 12, 4, 0.5); }
+    if (!K.held('a') && H.vy > 5 && !H.spring) H.vy -= 40 * dt;
+    if ((K.hit('r1') || K.hit('l1') || K.hit('x')) && !H.ground && H.dash) { H.dash = false; H.dashT = 0.18; K.tone(300, 0.2, 'sawtooth', 0.08, 0, 1200); }
+    // Gravedad y plataformas
+    const prevY = H.y;
+    if (H.ground) {
+      const g = H.ground; if (g.type === 'movil') H.th += g.dth || 0;
+      H.y = g.y; H.vy = 0;
+      const off = g.type !== 'mirador' && Math.abs(K.wrapA(H.th - g.th)) > g.w + 0.06; if (off || g.gone > 0) { H.ground = null; H.coyote = 0.1; }
+    } else { H.vy -= 34 * dt; H.vy = Math.max(H.vy, -40); H.y += H.vy * dt; if (H.vy < 0) H.spring = false; }
+    if (!H.ground && H.vy <= 0) for (const p of plats) {
+      if (p.gone > 0 || p.fall >= 0 && p.fall > 0.7) continue;
+      if (prevY >= p.y - 0.05 && H.y <= p.y && (p.type === 'mirador' || Math.abs(K.wrapA(H.th - p.th)) < p.w + 0.06)) {
+        H.y = p.y; H.vy = 0; H.ground = p; H.dbl = true; H.dash = true; H.sq = 0.7; K.tone(160, 0.08, 'sine', 0.1);
+        if (p.type === 'muelle') { H.vy = 24; H.ground = null; H.spring = true; K.tone(300, 0.4, 'sine', 0.15, 0, 1200); FX.emit(Math.sin(H.th) * PR, H.y, Math.cos(H.th) * PR, 0xff9ae8, 20, 7, 0.6); }
+        if (p.type === 'fragil' && p.fall < 0) { p.fall = 0; K.noise(0.3, 0.12, 800); }
+        if (p.type === 'mirador' && p.y > lastCk) { lastCk = p.y; ck = { th: H.th, y: p.y }; if (p.y > 1) { hearts = Math.min(3, hearts + 1); K.msg('¡MIRADOR!', Math.floor(p.y) + ' m · punto de control', 1400); K.sfx('win'); if (p.flag) p.flag.material.color.setHex(0x2fd06a); } }
+        break;
+      }
+    }
+    best = Math.max(best, H.y);
+    // Plataformas: movimiento y caídas
+    for (const p of plats) {
+      if (p.type === 'movil') { const nth = p.th0 + Math.sin(t * p.spd + p.ph) * p.amp; p.dth = K.wrapA(nth - p.th); p.th = nth; p.m.rotation.y = nth; }
+      if (p.fall >= 0) { p.fall += dt; p.m.position.x = Math.sin(t * 60) * 0.05; if (p.fall > 0.7) { p.vy -= 30 * dt; p.m.position.y += p.vy * dt; if (H.ground === p) { H.ground = null; } } if (p.fall > 4) { p.fall = -1; p.vy = 0; p.m.position.set(0, p.y - 0.3, 0); } }
+    }
+    // Monedas y enemigos
+    for (let i = coins.length - 1; i >= 0; i--) { const c = coins[i]; c.m.rotation.y = t * 3; if (Math.abs(c.y - (H.y + 0.8)) < 1.1 && Math.abs(K.wrapA(c.th - H.th)) * PR < 1) { scene.remove(c.m); coins.splice(i, 1); nCoins++; K.sfx('coin'); FX.emit(c.m.position.x, c.y, c.m.position.z, 0xffd84a, 10, 4, 0.5); hud(); } }
+    inv -= dt;
+    for (const f of foes) { f.th += f.spd / PR * 3 * dt; f.m.position.set(Math.sin(f.th) * PR, f.y, Math.cos(f.th) * PR); f.m.rotation.z -= f.spd * dt * 4; if (Math.abs(f.y - (H.y + 0.8)) < 1.1 && Math.abs(K.wrapA(f.th - H.th)) * PR < 1.1) lose('pinchos'); }
+    // Niebla
+    const fogSp = 0.55 + Math.min(1.8, H.y * 0.004);
+    fogY += fogSp * dt; if (H.y - fogY > 40) fogY = H.y - 40;
+    $('fogw').style.display = H.y - fogY < 8 ? 'block' : 'none';
+    if (H.y < fogY + 0.3) lose('niebla');
+    generate(H.y + 70);
+    for (let i = plats.length - 1; i >= 0; i--) if (plats[i].y < fogY - 25) { scene.remove(plats[i].m); plats.splice(i, 1); }
+    for (let i = coins.length - 1; i >= 0; i--) if (coins[i].y < fogY - 25) { scene.remove(coins[i].m); coins.splice(i, 1); }
+    for (let i = foes.length - 1; i >= 0; i--) if (foes[i].y < fogY - 25) { scene.remove(foes[i].m); foes.splice(i, 1); }
+    if (Math.floor(t * 8) !== Math.floor((t - dt) * 8)) hud();
+  }
+  // Personaje
+  if (H.th != null) {
+    hero.position.set(Math.sin(H.th) * PR, H.y, Math.cos(H.th) * PR);
+    hero.rotation.y = H.th + (face > 0 ? Math.PI / 2 : -Math.PI / 2);
+    H.sq += (1 - H.sq) * Math.min(1, dt * 10); body.scale.set(1 / Math.sqrt(H.sq), H.sq, 1 / Math.sqrt(H.sq));
+    if (H.spin > 0) { H.spin = Math.max(0, H.spin - dt * 14); body.rotation.x = H.spin * face; } else body.rotation.x = 0;
+    body.position.y = H.ground && Math.abs(H.vth) > 1 ? Math.abs(Math.sin(t * 14)) * 0.1 : 0;
+    hero.visible = inv <= 0 || Math.floor(t * 14) % 2 === 0;
+    const sh = hero.userData.sh, gy = H.ground ? H.y : (plats.filter(p => p.y <= H.y + 0.01 && (p.type === 'mirador' || Math.abs(K.wrapA(H.th - p.th)) < p.w)).reduce((a, p) => Math.max(a, p.y), -999));
+    sh.visible = gy > -900; sh.position.set(hero.position.x, gy + 0.02, hero.position.z); sh.rotation.z = 0;
+    // Cámara
+    camTh += K.wrapA(H.th + I.rx * 0.7 - camTh) * Math.min(1, dt * 4);
+    camY += (H.y + 5 - I.ry * 7 - camY) * Math.min(1, dt * 4);
+    camera.position.set(Math.sin(camTh) * 25, camY, Math.cos(camTh) * 25); camera.lookAt(Math.sin(H.th) * PR * 0.6, H.y + 1.5 - I.ry * 2, Math.cos(H.th) * PR * 0.6);
+    const sky = skyAt(H.y); scene.background.copy(sky); scene.fog.color.copy(sky); hemi.intensity = 0.85 - K.clamp(H.y / 600, 0, 0.45);
+    fog.position.y = fogY - 100; fogTop.position.y = fogY; if (Math.random() < 0.5) FX.emit(Math.sin(H.th + K.rand(-1, 1)) * K.rand(8, 20), fogY, Math.cos(H.th + K.rand(-1, 1)) * K.rand(8, 20), 0xc08aff, 1, 1.5, 1.5, -1);
+  }
+  FX.update(dt);
+  renderer.render(scene, camera);
+});
+mainMenu();
+if (location.hash === '#debug') window.__g = { get st() { return st; }, get y() { return H.y; }, get best() { return best; }, get fog() { return fogY; } };
+}
+</script>
+</body>
+</html>

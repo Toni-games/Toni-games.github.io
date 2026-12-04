@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<script src="../nova-audio.js"></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DESCENSO</title>
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10;font-family:'Russo One','Arial Black',sans-serif;color:#fff;text-shadow:0 3px 14px rgba(0,30,60,.6)}
+#sc{position:absolute;top:16px;left:24px;font-size:42px}
+#dist{position:absolute;top:66px;left:26px;font:700 16px Inter,sans-serif}
+#spd{position:absolute;bottom:18px;right:26px;font-size:40px}#spd small{font-size:16px}
+#lives{position:absolute;top:18px;right:24px;font-size:28px}
+#combo{position:absolute;top:60px;right:24px;font-size:22px;color:#ffd84a}
+#trick{position:absolute;left:0;right:0;top:22%;text-align:center;font-size:34px;color:#fff;opacity:0;transition:opacity .2s}
+#trick.on{opacity:1}#trick small{display:block;font:800 20px Inter,sans-serif;color:#ffd84a}
+</style>
+</head>
+<body>
+<div id="hud"><div id="sc">0</div><div id="dist"></div><div id="spd">0 <small>km/h</small></div><div id="lives"></div><div id="combo"></div><div id="trick"></div></div>
+<script src="../three.min.js"></script>
+<script src="../nova-kit.js"></script>
+<script>
+{
+const $ = K.$, SL = 0.25, TAU = Math.PI * 2;
+const { renderer, scene, camera, fps } = K.three({ fov: 62, far: 600 });
+scene.background = new THREE.Color(0xffc9a0); scene.fog = new THREE.Fog(0xffd8b8, 60, 230);
+K.skyDome(scene, '#5a7ae0', '#ffc9a0', 450);
+scene.add(new THREE.HemisphereLight(0xdfeaff, 0x9a8aa0, 0.85)); const sun = new THREE.DirectionalLight(0xffe0c0, 0.75); sun.position.set(-40, 60, -80); scene.add(sun);
+const gy = (x, z) => z * SL + Math.sin(x * 0.08 + z * 0.05) * 0.6 + Math.sin(z * 0.11) * 0.5;
+// Nieve
+const snowT = K.canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#f4f8ff'; g.fillRect(0, 0, w, h); for (let k = 0; k < 2500; k++) { g.fillStyle = `rgba(${150 + Math.random() * 60},${170 + Math.random() * 60},230,${Math.random() * 0.25})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } for (let k = 0; k < 30; k++) { g.strokeStyle = 'rgba(170,190,230,.35)'; g.lineWidth = 1.5; g.beginPath(); const x = Math.random() * w; g.moveTo(x, 0); g.bezierCurveTo(x + 20, h / 3, x - 20, h * 2 / 3, x + 5, h); g.stroke(); } });
+snowT.wrapS = snowT.wrapT = THREE.RepeatWrapping; snowT.repeat.set(16, 16);
+const GS = 260, ground = new THREE.Mesh(new THREE.PlaneGeometry(GS, GS, 60, 60), new THREE.MeshLambertMaterial({ map: snowT, color: 0xdfe6f4 })); ground.rotation.x = -Math.PI / 2; scene.add(ground);
+function shapeGround(px, pz) { const a = ground.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const lx = a.getX(i), lz = -a.getY(i), x = px + lx, z = pz + lz; a.setZ(i, gy(x, z)); } a.needsUpdate = true; ground.geometry.computeVertexNormals(); ground.position.set(px, 0, pz); snowT.offset.set(px / GS * 16, -pz / GS * 16); }
+// Montañas lejanas
+const mts = new THREE.Group(); scene.add(mts);
+for (let k = 0; k < 14; k++) { const h = 60 + Math.random() * 90, m = new THREE.Mesh(new THREE.ConeGeometry(h * 0.8, h, 7), new THREE.MeshLambertMaterial({ color: 0xb8c4e8 })); m.position.set(-300 + k * 46 + Math.random() * 20, h / 2 - 60, -330 - Math.random() * 60); mts.add(m); const cap = new THREE.Mesh(new THREE.ConeGeometry(h * 0.3, h * 0.38, 7), new THREE.MeshLambertMaterial({ color: 0xffffff })); cap.position.set(m.position.x, m.position.y + h * 0.32, m.position.z); mts.add(cap); }
+// Objetos
+const treeG = new THREE.ConeGeometry(1.6, 4.2, 7), treeG2 = new THREE.ConeGeometry(1.1, 3, 7), trunkG = new THREE.CylinderGeometry(0.25, 0.3, 1.4, 6);
+const treeM = new THREE.MeshLambertMaterial({ color: 0x1f5a3a }), snowCapM = new THREE.MeshLambertMaterial({ color: 0xffffff }), trunkM = new THREE.MeshLambertMaterial({ color: 0x5a3a20 }), rockM = new THREE.MeshLambertMaterial({ color: 0x6a7080 });
+const objs = []; let genZ = 0;
+function place(m, x, z, rot) { m.position.set(x, gy(x, z), z); if (rot) m.rotation.y = rot; scene.add(m); }
+function addTree(x, z) { const g = new THREE.Group(), s = 0.8 + Math.random() * 0.7; const t = new THREE.Mesh(trunkG, trunkM); t.position.y = 0.7; g.add(t); const a = new THREE.Mesh(treeG, treeM); a.position.y = 3.2; g.add(a); const b = new THREE.Mesh(treeG2, snowCapM); b.position.y = 4.6; g.add(b); g.scale.setScalar(s); place(g, x, z); objs.push({ t: 'tree', x, z, r: 1.1 * s, m: g }); }
+function addRock(x, z) { const s = 0.8 + Math.random() * 1.2, m = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 0), rockM); m.scale.set(s * 1.3, s * 0.8, s); place(m, x, z, Math.random() * 3); objs.push({ t: 'rock', x, z, r: s * 1.1, m }); }
+function addRamp(x, z) { const g = new THREE.Group(), w = new THREE.Mesh(new THREE.BoxGeometry(5, 1.4, 6), new THREE.MeshLambertMaterial({ color: 0xeaf2ff })); w.rotation.x = -0.32; w.position.y = 0.3; g.add(w); const stripe = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.12, 0.5), new THREE.MeshLambertMaterial({ color: 0xff5a3a })); stripe.position.set(0, 1.25, -2.7); g.add(stripe); place(g, x, z); objs.push({ t: 'ramp', x, z, r: 2.6, m: g }); }
+function addGate(x, z) { const g = new THREE.Group(); for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.6), new THREE.MeshLambertMaterial({ color: 0x333333 })); p.position.set(s * 3.2, 1.3, 0); g.add(p); const f = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.7), new THREE.MeshLambertMaterial({ color: 0x3a6aff, side: THREE.DoubleSide })); f.position.set(s * 3.2 + 0.45 * -s, 2.2, 0); g.add(f); } place(g, x, z); objs.push({ t: 'gate', x, z, r: 3.2, m: g }); }
+function addGem(x, z) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.5), new THREE.MeshLambertMaterial({ color: 0x5af0ff, emissive: 0x1a6a8a })); place(m, x, z); m.position.y += 1; objs.push({ t: 'gem', x, z, r: 1.2, m }); }
+function addSnowman(x, z) { const g = new THREE.Group(); const a = new THREE.Mesh(new THREE.SphereGeometry(0.9, 12, 10), snowCapM); a.position.y = 0.8; g.add(a); const b = new THREE.Mesh(new THREE.SphereGeometry(0.6, 12, 10), snowCapM); b.position.y = 2; g.add(b); const n = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.5, 6), new THREE.MeshLambertMaterial({ color: 0xff8a2b })); n.rotation.x = Math.PI / 2; n.position.set(0, 2, 0.6); g.add(n); place(g, x, z, Math.PI); objs.push({ t: 'snowman', x, z, r: 1, m: g }); }
+function generate(toZ) {
+  while (genZ > toZ) {
+    genZ -= 6; const z = genZ, d = Math.min(1, -z / 3000);
+    for (let k = 0; k < 4; k++) { const side = Math.random() < 0.5 ? -1 : 1; addTree(side * K.rand(22, 70), z + K.rand(-3, 3)); }
+    if (Math.random() < 0.25 + d * 0.35) addTree(K.rand(-20, 20), z);
+    if (Math.random() < 0.08 + d * 0.12) addRock(K.rand(-18, 18), z);
+    if (z < -60 && Math.random() < 0.07) addRamp(K.rand(-12, 12), z);
+    if (z < -40 && Math.random() < 0.06) addGate(K.rand(-12, 12), z);
+    if (Math.random() < 0.22) addGem(K.rand(-16, 16), z);
+    if (Math.random() < 0.03) addSnowman(K.rand(-16, 16), z);
+  }
+}
+// Rider
+const rider = new THREE.Group(), fig = new THREE.Group(); rider.add(fig); scene.add(rider);
+{ const board = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 1.9), new THREE.MeshLambertMaterial({ color: 0xff2bd6 })); board.position.y = 0.05; fig.add(board); fig.userData.board = board;
+  const jacket = new THREE.MeshLambertMaterial({ color: 0x22a8ff }), pants = new THREE.MeshLambertMaterial({ color: 0x2a2a3a });
+  for (const z of [-0.35, 0.35]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.7, 0.26), pants); l.position.set(0, 0.45, z); fig.add(l); }
+  const t = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.75, 0.45), jacket); t.position.y = 1.15; fig.add(t);
+  const h = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 10), new THREE.MeshLambertMaterial({ color: 0xffd2a8 })); h.position.y = 1.75; fig.add(h);
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10, 0, 6.3, 0, 1.6), new THREE.MeshLambertMaterial({ color: 0xffcc00 })); helmet.position.y = 1.78; fig.add(helmet);
+  const gog = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.1, 0.1), new THREE.MeshLambertMaterial({ color: 0x111111, emissive: 0x332266 })); gog.position.set(0.22, 1.76, 0); gog.rotation.y = Math.PI / 2; fig.add(gog);
+  for (const z of [-0.45, 0.45]) { const a = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.6), jacket); a.position.set(0, 1.25, z * 1.2); fig.add(a); } }
+const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.9, 16), new THREE.MeshBasicMaterial({ color: 0x5a6a9a, transparent: true, opacity: 0.35 })); shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
+const FX = K.particles(scene, 900, 0.8);
+// Estado
+const save = K.load('descensoSave', { best: 0, dist: 0, bestTrick: 0, games: 0, gates: 0 });
+let st = 'menu', R = {}, score = 0, lives = 3, combo = 1, gateChain = 0, trickT = 0, camP = new THREE.Vector3(0, 6, 10), crashT = 0, inv = 0;
+function reset() {
+  for (const o of objs) scene.remove(o.m); objs.length = 0; genZ = -10; generate(-160);
+  R = { x: 0, z: 0, y: 0, yaw: 0, v: 10, vy: 0, air: false, spin: 0, flip: 0, grab: 0, airT: 0, lean: 0 };
+  score = 0; lives = 3; combo = 1; gateChain = 0; crashT = 0; inv = 1.5; st = 'play'; hud(); shapeGround(0, 0);
+  K.music({ bpm: 128, chords: [[220, 277, 330], [247, 311, 370], [196, 247, 294], [220, 277, 330]], bass: 'sawtooth', leadType: 'square' });
+}
+function trickMsg(t, s) { const e = $('trick'); e.innerHTML = t + (s ? `<small>${s}</small>` : ''); e.classList.add('on'); trickT = 1.6; }
+function hud() { $('sc').textContent = Math.floor(score); $('dist').textContent = Math.floor(-R.z) + ' m · Récord ' + save.best; $('lives').textContent = '❤'.repeat(Math.max(0, lives)); $('combo').textContent = combo > 1 ? 'COMBO ×' + combo : ''; }
+function crash(hard) {
+  if (inv > 0) return; R.v *= hard ? 0.15 : 0.35; R.air = false; R.spin = 0; R.flip = 0; crashT = hard ? 1.4 : 0.8; combo = 1; inv = 2; K.rumble(400, 1, 0.6);
+  FX.emit(R.x, R.y + 1, R.z, 0xffffff, 60, 9, 0.9, 6, 1); K.noise(0.5, 0.4, 500, 'lowpass');
+  if (hard) { lives--; K.sfx('boom'); trickMsg('¡CATAPUM!', lives > 0 ? 'Te quedan ' + lives : ''); if (lives <= 0) return over(); } else { trickMsg('¡CAÍDA!', 'Aterriza recto'); K.tone(200, 0.4, 'sawtooth', 0.1, 0, 80); }
+  hud();
+}
+function over() {
+  st = 'over'; K.stopMusic(); K.sfx('lose'); const dist = Math.floor(-R.z), rec = score > save.best;
+  save.best = Math.max(save.best, Math.floor(score)); save.dist = Math.max(save.dist, dist); save.games++; K.save('descensoSave', save);
+  setTimeout(() => K.menu({ title: rec ? '¡RÉCORD!' : 'FIN DEL DESCENSO', color: rec ? '#ffd84a' : '#9fd8ff', sub: `Puntos: <b>${Math.floor(score)}</b> · ${dist} m · Mejor truco: ${save.bestTrick}`, items: [{ t: 'Bajar otra vez', fn: reset }, { t: 'Menú principal', fn: mainMenu }] }), 1100);
+}
+function land() {
+  const sp = Math.abs(R.spin), fl = Math.abs(R.flip), spinOk = Math.abs(K.wrapA(R.spin)) < 0.7, flipOk = Math.abs(K.wrapA(R.flip)) < 0.8;
+  R.air = false; R.vy = 0;
+  if (!spinOk || !flipOk) { crash(false); return; }
+  const spins = Math.round(sp / Math.PI) * 180, flips = Math.round(fl / TAU), grab = R.grab;
+  let pts = 0, name = [];
+  if (spins >= 180) { pts += spins / 180 * 150; name.push(spins + '°'); }
+  if (flips > 0) { pts += flips * 600; name.push(flips > 1 ? flips + '× MORTAL' : 'MORTAL'); }
+  if (grab > 0.3) { pts += Math.floor(grab * 250); name.push('AGARRE'); }
+  if (R.airT > 1.2) { pts += 100; name.push('VUELO'); }
+  if (pts > 0) { const tot = Math.floor(pts * combo); score += tot; save.bestTrick = Math.max(save.bestTrick, tot); trickMsg(name.join(' + '), '+' + tot + (combo > 1 ? '  (×' + combo + ')' : '')); combo = Math.min(8, combo + 1); K.sfx('win'); K.rumble(150, 0.3, 0.6); R.v += 3; }
+  FX.emit(R.x, R.y + 0.2, R.z, 0xffffff, 26, 6, 0.6, 5, 1); K.noise(0.25, 0.2, 900, 'lowpass');
+  R.spin = 0; R.flip = 0; R.grab = 0; hud();
+}
+const CTRL = [['🕹izq ✚', 'Girar a los lados · abajo para frenar'], ['3', 'Saltar (en las rampas, salto enorme)'], ['🕹der L1 R1', 'En el aire: girar (360°, 720°…)'], ['1 / 🕹der arriba', 'En el aire: mortal'], ['4', 'En el aire: agarrar la tabla (mantener)'], ['▶', 'Pausa'], ['Teclado', 'A/D girar · Espacio saltar · J/L girar en el aire · Q mortal · E agarre']];
+function mainMenu() { st = 'menu'; K.stopMusic(); K.menu({ title: 'DESCENSO', color: '#9fd8ff', sub: 'Snowboard montaña abajo al atardecer. Esquiva árboles, pasa entre las banderas y haz trucos imposibles en las rampas.', html: `Récord: <b>${save.best}</b> puntos · Mejor truco: <b>${save.bestTrick}</b>`, items: [{ t: '▶ JUGAR', fn: reset }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL) + '<p>Aterriza con la tabla recta o te caerás. Encadenar trucos sube el combo.</p>', items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
+function pause() { if (st !== 'play') return; st = 'pause'; K.paused = true; K.menu({ title: 'PAUSA', items: [{ t: 'Continuar', fn: () => { st = 'play'; K.paused = false; } }, { t: 'Reiniciar', fn: () => { K.paused = false; reset(); } }, { t: 'Salir al menú', fn: () => { K.paused = false; mainMenu(); } }], back: () => { st = 'play'; K.paused = false; } }); }
+K.onBlur = () => pause();
+reset(); st = 'menu'; K.stopMusic();
+K.loop((dt, t) => {
+  fps(dt);
+  const I = K.input;
+  if (st === 'play') {
+    if (K.hit('start')) pause();
+    crashT -= dt; inv -= dt; trickT -= dt; if (trickT <= 0) $('trick').classList.remove('on');
+    const ctrl = crashT <= 0;
+    if (!R.air) {
+      const turn = ctrl ? I.lx : 0; R.yaw = K.clamp(R.yaw + turn * 1.9 * dt, -1.25, 1.25); if (Math.abs(turn) < 0.1) R.yaw *= Math.pow(0.6, dt);
+      const brake = ctrl && I.ly > 0.4 ? I.ly : 0;
+      R.v += (9.5 * Math.cos(R.yaw) - R.v * 0.06 - Math.abs(turn) * 2.5 - brake * 14) * dt; R.v = K.clamp(R.v, 4, 46);
+      if (ctrl && K.hit('a')) { R.air = true; R.vy = 7.5; R.airT = 0; K.tone(300, 0.15, 'triangle', 0.08, 0, 600); }
+      if (Math.abs(turn) > 0.5 || brake) FX.emit(R.x - Math.sin(R.yaw) * 0.6, R.y + 0.2, R.z + Math.cos(R.yaw) * 0.6, 0xffffff, 2, 3, 0.5, 6, 1);
+    } else {
+      R.airT += dt; R.vy -= 20 * dt;
+      const spinIn = Math.abs(I.rx) > 0.3 ? I.rx : (K.held('r1') ? 1 : 0) - (K.held('l1') ? 1 : 0); R.spin += spinIn * 9 * dt;
+      const flipIn = K.held('y') ? 1 : I.ry < -0.5 ? 1 : I.ry > 0.5 ? -1 : 0; R.flip += flipIn * 7 * dt;
+      if (K.held('x')) R.grab += dt;
+    }
+    R.x += Math.sin(R.yaw) * R.v * dt; R.z -= Math.cos(R.yaw) * R.v * dt;
+    const g = gy(R.x, R.z);
+    if (R.air) { R.y += R.vy * dt + (gy(R.x, R.z) - gy(R.x, R.z + Math.cos(R.yaw) * R.v * dt)); if (R.y <= g) { R.y = g; land(); } }
+    else R.y = g;
+    // Colisiones
+    for (const o of objs) {
+      const dx = o.x - R.x, dz = o.z - R.z; if (Math.abs(dz) > 4 || o.done) continue; const d = Math.hypot(dx, dz);
+      if (o.t === 'tree' || o.t === 'rock') { if (d < o.r + 0.4 && (!R.air || R.y - g < (o.t === 'tree' ? 4 : 1.5))) { crash(true); o.done = true; } }
+      else if (o.t === 'ramp') { if (!R.air && Math.abs(dx) < 2.5 && dz > 1.5 && dz < 3.2) { R.air = true; R.vy = 9 + R.v * 0.32; R.airT = 0; o.done = true; K.tone(200, 0.5, 'sawtooth', 0.1, 0, 900); trickMsg('¡RAMPA!', ''); } }
+      else if (o.t === 'gate') { if (Math.abs(dz) < 0.8) { o.done = true; if (Math.abs(dx) < 3) { gateChain++; const pts = 100 * gateChain; score += pts; save.gates++; trickMsg('PUERTA ×' + gateChain, '+' + pts); K.sfx('coin'); o.m.children.forEach(c => c.material && c.material.color && c.geometry.type === 'PlaneGeometry' && c.material.color.setHex(0x2fd06a)); } else { gateChain = 0; } } }
+      else if (o.t === 'gem') { if (d < 1.4 && Math.abs(R.y + 1 - o.m.position.y) < 2) { o.done = true; scene.remove(o.m); score += 25 * combo; R.v += 1; K.sfx('coin'); FX.emit(o.x, o.m.position.y, o.z, 0x5af0ff, 12, 4, 0.5); } }
+      else if (o.t === 'snowman') { if (d < 1.4) { o.done = true; scene.remove(o.m); score += 50; R.v *= 0.85; K.noise(0.3, 0.3, 700); FX.emit(o.x, R.y + 1.5, o.z, 0xffffff, 40, 8, 0.8, 8, 1); trickMsg('¡PLOF!', '+50'); } }
+    }
+    score += R.v * dt * 0.5;
+    generate(R.z - 170);
+    for (let i = objs.length - 1; i >= 0; i--) if (objs[i].z > R.z + 25) { scene.remove(objs[i].m); objs.splice(i, 1); }
+    if (Math.abs(R.x) > 80) R.x = Math.sign(R.x) * 80;
+    if (Math.floor(t * 6) !== Math.floor((t - dt) * 6)) { hud(); $('spd').innerHTML = Math.round(R.v * 3.6) + ' <small>km/h</small>'; }
+    if (Math.floor(-R.z / 40) !== Math.floor(-(R.z + R.v * dt) / 40)) shapeGround(Math.round(R.x / 10) * 10, Math.round(R.z / 10) * 10);
+    if (Math.abs(ground.position.z - R.z) > 30 || Math.abs(ground.position.x - R.x) > 30) shapeGround(Math.round(R.x / 10) * 10, Math.round(R.z / 10) * 10);
+  }
+  // Rider
+  if (R.x != null) {
+    rider.position.set(R.x, R.y, R.z); rider.rotation.set(0, -R.yaw + Math.PI / 2 * 0, 0);
+    fig.rotation.set(R.flip, Math.PI / 2 + R.spin, R.air ? 0 : -R.yaw * 0.25 * 0 + (crashT > 0 ? 1.2 : 0));
+    fig.rotation.z = crashT > 0 ? Math.sin(t * 20) * 0.6 : 0;
+    fig.userData.board.rotation.z = R.grab > 0 && R.air ? 0.4 : 0;
+    rider.visible = inv <= 0 || Math.floor(t * 14) % 2 === 0;
+    const g = gy(R.x, R.z); shadow.position.set(R.x, g + 0.05, R.z); shadow.scale.setScalar(1 / (1 + (R.y - g) * 0.15));
+    camP.lerp(new THREE.Vector3(R.x + Math.sin(R.yaw) * -6 * 0, R.y + 4.5, R.z + 9), Math.min(1, dt * 5));
+    camera.position.copy(camP); camera.lookAt(R.x, R.y + 1, R.z - 8);
+    const fv = 62 + Math.min(18, R.v * 0.35); if (Math.abs(camera.fov - fv) > 0.2) { camera.fov += (fv - camera.fov) * dt * 2; camera.updateProjectionMatrix(); }
+    mts.position.set(R.x * 0.9, R.y, R.z);
+  }
+  FX.update(dt);
+  renderer.render(scene, camera);
+});
+mainMenu();
+if (location.hash === '#debug') window.__g = { get st() { return st; }, get score() { return Math.floor(score); }, get z() { return Math.floor(R.z); }, get lives() { return lives; } };
+}
+</script>
+</body>
+</html>

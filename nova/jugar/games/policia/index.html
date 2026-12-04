@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<script src="../nova-audio.js"></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALERTA POLICIAL</title>
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10;font-family:'Russo One','Arial Black',sans-serif;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.8)}
+#top{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:14px;font-size:22px}
+#top span{background:rgba(0,0,0,.5);padding:6px 16px;border-radius:10px}
+#tgt{position:absolute;left:28px;top:20px;width:300px;font:800 14px Inter,sans-serif;display:none}#tgt .k3bar{height:14px;margin-top:4px}
+#dmg{position:absolute;left:28px;bottom:26px;width:240px;font:800 14px Inter,sans-serif}#dmg .k3bar{height:12px;margin-top:4px}
+#spd{position:absolute;right:30px;bottom:24px;font-size:48px;text-align:right}#spd small{display:block;font:700 15px Inter,sans-serif}
+#mini{position:absolute;right:18px;top:14px;width:180px;height:180px;border-radius:12px;background:rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.4)}
+#arrow{position:absolute;left:50%;top:70px;width:0;height:0;margin-left:-16px;border-left:16px solid transparent;border-right:16px solid transparent;border-bottom:34px solid #ff3a3a;filter:drop-shadow(0 2px 4px #000)}
+</style>
+</head>
+<body>
+<div id="hud"><div id="top"><span id="caught">🚓 0</span><span id="time">⏱ 3:00</span></div><div id="arrow"></div>
+<div id="tgt">LADRÓN · <span id="tn"></span><div class="k3bar"><u id="tB" style="background:#ff3a3a;width:100%"></u></div></div>
+<div id="dmg">PATRULLA<div class="k3bar"><u id="dB" style="background:#3ab0ff;width:100%"></u></div></div>
+<div id="spd">0<small>km/h</small></div><canvas id="mini" width="180" height="180"></canvas></div>
+<script src="../three.min.js"></script>
+<script src="../nova-kit.js"></script>
+<script src="../nova-kit3d.js"></script>
+<script>
+{
+const $ = K.$, TAU = Math.PI * 2, R = (a, b) => a + Math.random() * (b - a), V3 = THREE.Vector3;
+const { renderer, scene, camera, fps } = K.three({ fov: 66, far: 700 });
+scene.background = new THREE.Color(0x0a1020); scene.fog = new THREE.Fog(0x0a1020, 60, 260);
+K.skyDome(scene, '#050816', '#2a2a5a', 600);
+scene.add(new THREE.HemisphereLight(0x8aa0d0, 0x202030, 0.7)); const moon = new THREE.DirectionalLight(0xa0b8ff, 0.4); moon.position.set(-40, 80, 20); scene.add(moon);
+// Ciudad en cuadrícula
+const N = 7, BL = 40, RD = 14, CELL = BL + RD, SIZE = N * CELL, HALF = SIZE / 2;
+const gnd = new THREE.Mesh(new THREE.PlaneGeometry(SIZE + 60, SIZE + 60), new THREE.MeshLambertMaterial({ color: 0x24262c })); gnd.rotation.x = -Math.PI / 2; scene.add(gnd);
+const blocks = [];
+const winTex = K.canvasTex(64, 128, (g, w, h) => { g.fillStyle = '#1a1c24'; g.fillRect(0, 0, w, h); for (let y = 4; y < h; y += 12) for (let x = 4; x < w; x += 12) { g.fillStyle = Math.random() < 0.4 ? '#ffd890' : '#2a3040'; g.fillRect(x, y, 7, 8); } });
+for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+  const cx = -HALF + i * CELL + RD / 2 + BL / 2, cz = -HALF + j * CELL + RD / 2 + BL / 2;
+  const side = new THREE.Mesh(new THREE.BoxGeometry(BL + 4, 0.3, BL + 4), new THREE.MeshLambertMaterial({ color: 0x5a5a62 })); side.position.set(cx, 0.15, cz); scene.add(side);
+  for (let k = 0; k < 4; k++) { const bx = cx + (k % 2 ? 9 : -9), bz = cz + (k < 2 ? 9 : -9), h = R(10, 40), t = winTex.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, Math.round(h / 8)); const b = new THREE.Mesh(new THREE.BoxGeometry(17, h, 17), new THREE.MeshLambertMaterial({ map: t, emissive: 0x332a10, emissiveMap: t })); b.position.set(bx, h / 2, bz); scene.add(b); }
+  blocks.push({ x0: cx - BL / 2 - 2, x1: cx + BL / 2 + 2, z0: cz - BL / 2 - 2, z1: cz + BL / 2 + 2 });
+}
+// Líneas de la carretera y farolas
+for (let i = 0; i <= N; i++) { const p = -HALF + i * CELL; for (const vert of [0, 1]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(vert ? 0.3 : SIZE, vert ? SIZE : 0.3), new THREE.MeshBasicMaterial({ color: 0xd8c050 })); l.rotation.x = -Math.PI / 2; l.position.set(vert ? p : 0, 0.02, vert ? 0 : p); scene.add(l); } }
+for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) if ((i + j) % 2 === 0) { const l = new THREE.PointLight(0xffb060, 0.9, 30); l.position.set(-HALF + i * CELL + 5, 7, -HALF + j * CELL + 5); scene.add(l); }
+const FX = K.particles(scene, 1800, 0.8);
+// Coches
+function mkCar(col, police) {
+  const g = new THREE.Group(); const body = new THREE.Mesh(new THREE.BoxGeometry(2, 0.8, 4.3), new THREE.MeshLambertMaterial({ color: col })); body.position.y = 0.7; g.add(body);
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.65, 2.1), new THREE.MeshLambertMaterial({ color: police ? 0xffffff : 0x1a1a24 })); cab.position.set(0, 1.4, -0.2); g.add(cab);
+  for (const [x, z] of [[-1, 1.4], [1, 1.4], [-1, -1.4], [1, -1.4]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.35, 12), new THREE.MeshLambertMaterial({ color: 0x111111 })); w.rotation.z = Math.PI / 2; w.position.set(x, 0.42, z); g.add(w); }
+  for (const s of [-1, 1]) { const hl = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.2, 0.05), new THREE.MeshBasicMaterial({ color: 0xfff6d0 })); hl.position.set(s * 0.65, 0.8, 2.16); g.add(hl); const tl = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.2, 0.05), new THREE.MeshBasicMaterial({ color: 0xff2a2a })); tl.position.set(s * 0.65, 0.8, -2.16); g.add(tl); }
+  let siren = null; if (police) { siren = []; for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.18, 0.35), new THREE.MeshBasicMaterial({ color: s < 0 ? 0xff2a2a : 0x2a6aff })); m.position.set(s * 0.32, 1.82, -0.2); g.add(m); const l = new THREE.PointLight(s < 0 ? 0xff2a2a : 0x2a6aff, 0, 18); l.position.copy(m.position); g.add(l); siren.push({ m, l }); } }
+  const head = new THREE.SpotLight(0xfff0d0, 1.4, 45, 0.5, 0.5); head.position.set(0, 1, 2); head.target.position.set(0, 0, 14); g.add(head, head.target);
+  scene.add(g); return { g, siren, x: 0, z: 0, yaw: 0, v: 0, hp: 100 };
+}
+let me, robbers = [], traffic = [], st = 'menu', caught = 0, timeLeft = 180, target = null, hudT = 0, shake = 0;
+const save = K.load('policiaSave', { best: 0, total: 0, games: 0 });
+function solid(o, r) { for (const b of blocks) { if (o.x < b.x0 - r || o.x > b.x1 + r || o.z < b.z0 - r || o.z > b.z1 + r) continue; const dl = o.x - (b.x0 - r), dr = (b.x1 + r) - o.x, dn = o.z - (b.z0 - r), df = (b.z1 + r) - o.z, m = Math.min(dl, dr, dn, df); if (m === dl) o.x = b.x0 - r; else if (m === dr) o.x = b.x1 + r; else if (m === dn) o.z = b.z0 - r; else o.z = b.z1 + r; o.v *= 0.55; return true; } const lim = HALF + 10; if (Math.abs(o.x) > lim || Math.abs(o.z) > lim) { o.x = Math.max(-lim, Math.min(lim, o.x)); o.z = Math.max(-lim, Math.min(lim, o.z)); o.v *= 0.5; return true; } return false; }
+function drive(c, thr, steer, dt, max) { c.v += (thr * 20 - (c.v > max ? (c.v - max) * 3 : 0)) * dt; if (!thr) c.v *= Math.pow(0.5, dt); c.v = Math.max(-10, c.v); c.yaw -= steer * dt * 2.1 * Math.min(1, Math.abs(c.v) / 6) * Math.sign(c.v || 1); c.x += Math.sin(c.yaw) * c.v * dt; c.z += Math.cos(c.yaw) * c.v * dt; const hit = solid(c, 1.6); c.g.position.set(c.x, 0, c.z); c.g.rotation.y = c.yaw; return hit; }
+function roadPoint() { const i = Math.floor(R(0, N + 1)), along = R(-HALF + 6, HALF - 6); return Math.random() < 0.5 ? { x: -HALF + i * CELL, z: along } : { x: along, z: -HALF + i * CELL }; }
+function spawnRobber() { const p = roadPoint(), c = mkCar([0x2a2a2a, 0x8a1a1a, 0x5a2a7a, 0x1a5a3a][Math.floor(R(0, 4))]); Object.assign(c, { x: p.x, z: p.z, yaw: R(0, TAU), v: 10, hp: 100, name: ['Rata', 'Zorro', 'Chispas', 'Navaja', 'Tiburón', 'Sombra'][Math.floor(R(0, 6))], wp: null, robber: true }); robbers.push(c); return c; }
+function start() {
+  for (const c of [me, ...robbers, ...traffic]) if (c) scene.remove(c.g); robbers = []; traffic = [];
+  me = mkCar(0x1a2a5a, true); me.x = -HALF; me.z = -HALF + CELL / 2; me.yaw = 0;
+  for (let i = 0; i < 14; i++) { const p = roadPoint(), c = mkCar([0xc8c8c8, 0xd8b030, 0x3a7ac8, 0xc84a2a][i % 4]); Object.assign(c, { x: p.x, z: p.z, yaw: R(0, TAU), v: 8 }); traffic.push(c); }
+  spawnRobber(); caught = 0; timeLeft = 180; st = 'play'; target = robbers[0];
+  K.msg('¡ALERTA!', 'Persigue al ladrón y embístelo hasta pararlo', 2400);
+  K.music({ bpm: 150, chords: [[110, 131, 165], [104, 131, 156], [98, 123, 147], [104, 123, 156]], bass: 'sawtooth', leadType: 'square', drums: true }); hud();
+}
+function hud() { $('caught').textContent = '🚓 ' + caught; const t = Math.max(0, Math.ceil(timeLeft)); $('time').textContent = '⏱ ' + Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); $('dB').style.width = Math.max(0, me.hp) + '%'; $('spd').innerHTML = Math.round(Math.abs(me.v) * 3.6) + '<small>km/h</small>'; $('tgt').style.display = target ? 'block' : 'none'; if (target) { $('tn').textContent = target.name; $('tB').style.width = Math.max(0, target.hp) + '%'; } }
+function aiRobber(c, dt) {
+  // huye del patrullero eligiendo cruces lejos de él
+  if (!c.wp || Math.hypot(c.wp.x - c.x, c.wp.z - c.z) < 6) { const ix = Math.round((c.x + HALF) / CELL), iz = Math.round((c.z + HALF) / CELL); let best = null, bd = -1; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = ix + dx, nz = iz + dz; if (nx < 0 || nz < 0 || nx > N || nz > N) continue; const px = -HALF + nx * CELL, pz = -HALF + nz * CELL, d = Math.hypot(px - me.x, pz - me.z) + R(0, 30); if (d > bd) { bd = d; best = { x: px, z: pz }; } } c.wp = best || { x: 0, z: 0 }; }
+  const want = Math.atan2(c.wp.x - c.x, c.wp.z - c.z), diff = K.wrapA(want - c.yaw);
+  if (drive(c, Math.abs(diff) > 1.5 ? 0.3 : 1, Math.max(-1, Math.min(1, -diff * 2.5)), dt, 21 + caught * 1.5)) c.wp = null;
+  if (Math.random() < 0.3) FX.emit(c.x - Math.sin(c.yaw) * 2.2, 0.5, c.z - Math.cos(c.yaw) * 2.2, 0x555555, 1, 1, 0.5, -1);
+}
+function aiTraffic(c, dt) { if (!c.wp || Math.hypot(c.wp.x - c.x, c.wp.z - c.z) < 5) { const ix = Math.round((c.x + HALF) / CELL), iz = Math.round((c.z + HALF) / CELL), opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dz]) => ix + dx >= 0 && iz + dz >= 0 && ix + dx <= N && iz + dz <= N), [dx, dz] = opts[Math.floor(R(0, opts.length))]; c.wp = { x: -HALF + (ix + dx) * CELL, z: -HALF + (iz + dz) * CELL }; }
+  const want = Math.atan2(c.wp.x - c.x, c.wp.z - c.z), diff = K.wrapA(want - c.yaw); if (drive(c, 0.6, Math.max(-1, Math.min(1, -diff * 2.5)), dt, 11)) c.wp = null; }
+function bump(a, b, isMe) { const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d > 3.6 || d < 0.01) return 0; const nx = dx / d, nz = dz / d, o = (3.6 - d) / 2; a.x -= nx * o; a.z -= nz * o; b.x += nx * o; b.z += nz * o; const rel = Math.abs(a.v - b.v * Math.cos(b.yaw - a.yaw)); a.v *= 0.6; b.v *= 0.6; if (rel > 3) { FX.emit((a.x + b.x) / 2, 1, (a.z + b.z) / 2, 0xffd060, 18, 7, 0.4); K.noise(0.2, Math.min(0.4, rel / 40), 500); if (isMe) { K.rumble(200, Math.min(1, rel / 20), 0.7); shake = Math.min(0.6, rel / 30); } } return rel; }
+function end() { st = 'over'; K.stopMusic(); save.games++; save.total += caught; save.best = Math.max(save.best, caught); K.save('policiaSave', save); K.sfx(caught > 0 ? 'win' : 'lose'); setTimeout(() => K.menu({ title: `🚓 ${caught} DETENIDOS`, color: '#3ab0ff', sub: `Récord: <b>${save.best}</b> · Total detenidos: ${save.total}`, items: [{ t: 'Otra patrulla', fn: start }, { t: 'Menú principal', fn: mainMenu }] }), 1500); }
+const CTRL = [['R2', 'Acelerar'], ['L2', 'Frenar / marcha atrás'], ['🕹izq', 'Girar'], ['✕', 'Freno de mano'], ['○ / R1', 'Turbo de persecución'], ['△', 'Sirena'], ['▶', 'Pausa']];
+function mainMenu() { st = 'menu'; K.stopMusic(); K.menu({ title: 'ALERTA POLICIAL', color: '#3ab0ff', sub: 'Eres la patrulla nocturna. Persigue a los ladrones por la ciudad y embístelos hasta que su coche no pueda más. 3 minutos, ¿cuántos detienes?', html: `Récord: <b>${save.best}</b> detenidos · Total: <b>${save.total}</b>`, items: [{ t: '▶ PATRULLAR', fn: start }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL), items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
+function pause() { if (st !== 'play') return; st = 'pause'; K.paused = true; K.menu({ title: 'PAUSA', items: [{ t: 'Continuar', fn: () => { st = 'play'; K.paused = false; } }, { t: 'Abandonar', fn: () => { K.paused = false; mainMenu(); } }], back: () => { st = 'play'; K.paused = false; } }); }
+K.onBlur = () => pause();
+let sirenOn = true, boost = 100, sirT = 0; const mc = $('mini').getContext('2d'), camPos = new V3(0, 30, 0);
+K.loop((dt, t) => {
+  fps(dt); dt = Math.min(dt, 1 / 30); const I = K.input;
+  if (st === 'play') {
+    if (K.hit('start')) pause(); if (K.hit('y')) sirenOn = !sirenOn;
+    timeLeft -= dt; if (timeLeft <= 0) end();
+    const turbo = (K.held('b') || K.held('r1')) && boost > 0; boost = turbo ? Math.max(0, boost - 30 * dt) : Math.min(100, boost + 8 * dt);
+    const thr = Math.max(I.r2v || 0, K.held('r2') ? 1 : 0) - Math.max(I.l2v || 0, K.held('l2') ? 1 : 0);
+    drive(me, thr + (turbo ? 0.6 : 0), I.lx * (K.held('a') ? 1.6 : 1), dt, turbo ? 36 : 27); if (K.held('a')) me.v *= Math.pow(0.4, dt);
+    if (turbo) FX.emit(me.x - Math.sin(me.yaw) * 2.2, 0.6, me.z - Math.cos(me.yaw) * 2.2, 0x3ab0ff, 2, 2, 0.3);
+    for (const r of robbers) { aiRobber(r, dt); const rel = bump(me, r, true); if (rel > 3) { r.hp -= rel * 2.2; K.sfx('hit'); if (r === target) K3.dmgNum(camera, r.x, 3, r.z, Math.round(rel * 2.2), '#ff6a6a'); if (r.hp <= 0) { caught++; K.sfx('win'); K.msg('¡DETENIDO!', r.name + ' va al calabozo · +20 s', 1800); timeLeft += 20; FX.emit(r.x, 1, r.z, 0x3ab0ff, 60, 10, 1); scene.remove(r.g); robbers.splice(robbers.indexOf(r), 1); const n = spawnRobber(); target = n; if (caught % 3 === 0) spawnRobber(); break; } } }
+    for (const c of traffic) { aiTraffic(c, dt); const rel = bump(me, c, true); if (rel > 6) { me.hp -= rel * 0.6; K.msg('¡Cuidado con los civiles!', '', 700); } for (const r of robbers) bump(r, c, false); }
+    if (me.hp <= 0) { me.hp = 100; timeLeft -= 15; K.msg('PATRULLA AVERIADA', '-15 segundos de reparación', 1500); }
+    if (!target || !robbers.includes(target)) target = robbers[0];
+    // Sirena
+    if (me.siren) { const on = sirenOn, a = Math.sin(t * 14) > 0; me.siren[0].l.intensity = on && a ? 3 : 0; me.siren[1].l.intensity = on && !a ? 3 : 0; me.siren[0].m.material.color.setHex(on && a ? 0xff4a4a : 0x5a1a1a); me.siren[1].m.material.color.setHex(on && !a ? 0x4a8aff : 0x1a2a5a); }
+    sirT -= dt; if (sirenOn && sirT <= 0) { sirT = 0.5; K.tone(Math.sin(t * 2) > 0 ? 880 : 660, 0.45, 'square', 0.025); }
+    // Flecha hacia el ladrón
+    if (target) { const a = Math.atan2(target.x - me.x, target.z - me.z) - camYaw; $('arrow').style.transform = `rotate(${-a}rad)`; }
+    hudT -= dt; if (hudT <= 0) { hudT = 0.12; hud(); mini(); }
+  }
+  // Cámara de persecución
+  if (me) { camYaw += K.wrapA(me.yaw - camYaw) * Math.min(1, dt * 4); const back = new V3(me.x - Math.sin(camYaw) * 10, 4.8, me.z - Math.cos(camYaw) * 10); camPos.lerp(back, Math.min(1, dt * 6)); camera.position.copy(camPos); if (shake > 0) { camera.position.x += R(-shake, shake); camera.position.y += R(-shake, shake); shake -= dt * 2; } camera.lookAt(me.x + Math.sin(camYaw) * 6, 1.4, me.z + Math.cos(camYaw) * 6); }
+  else { camera.position.set(Math.cos(t * 0.1) * 120, 60, Math.sin(t * 0.1) * 120); camera.lookAt(0, 0, 0); }
+  FX.update(dt); K3.update(dt);
+  renderer.render(scene, camera);
+});
+let camYaw = 0;
+function mini() { const g = mc, S = 180, k = S / (SIZE + 20); g.clearRect(0, 0, S, S); g.fillStyle = 'rgba(120,120,140,.5)'; for (const b of blocks) g.fillRect((b.x0 + HALF + 10) * k, (b.z0 + HALF + 10) * k, (b.x1 - b.x0) * k, (b.z1 - b.z0) * k);
+  const dot = (c, col, r) => { g.fillStyle = col; g.beginPath(); g.arc((c.x + HALF + 10) * k, (c.z + HALF + 10) * k, r, 0, TAU); g.fill(); };
+  for (const c of traffic) dot(c, '#888', 2); for (const r of robbers) dot(r, '#ff3a3a', r === target ? 5 : 3.5); dot(me, '#3ab0ff', 5); }
+mainMenu();
+if (location.hash === '#debug') window.__g = { get st() { return st; }, get caught() { return caught; }, get me() { return me && [me.x | 0, me.z | 0, Math.round(me.v)].join(','); } };
+}
+</script>
+</body>
+</html>

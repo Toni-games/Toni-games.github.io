@@ -1,0 +1,1240 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NOVA · Consola</title>
+<link rel="icon" href="nova-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root { --acc: #3d8bff; --txt: #eef3ff; --dim: #9aa8c4; --glass: rgba(14, 20, 34, .62); --line: rgba(255,255,255,.12); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #03060d; color: var(--txt); font-family: Inter, system-ui, sans-serif; user-select: none; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.scr { position: fixed; inset: 0; opacity: 0; pointer-events: none; transition: opacity .45s; }
+.scr.on { opacity: 1; pointer-events: auto; }
+
+/* Arranque */
+#boot { display: grid; place-items: center; background: radial-gradient(ellipse at center, #0b1a3a 0%, #03060d 70%); z-index: 50; }
+#boot .logo { font-family: 'Russo One', sans-serif; font-size: 120px; letter-spacing: 18px; background: linear-gradient(180deg, #fff, #7fb2ff); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 30px rgba(61,139,255,.6)); opacity: 0; transform: scale(.9); transition: 1.2s cubic-bezier(.2,.8,.2,1); }
+#boot.go .logo { opacity: 1; transform: none; }
+#boot .sub { text-align: center; margin-top: 10px; letter-spacing: 6px; font-size: 13px; color: var(--dim); opacity: 0; transition: opacity 1s .6s; }
+#boot.go .sub { opacity: 1; }
+#boot .press { position: absolute; bottom: 90px; left: 0; right: 0; text-align: center; font-size: 17px; color: #cfe0ff; animation: blink 1.8s infinite; }
+#boot .press small { display: block; color: var(--dim); font-size: 13px; margin-top: 8px; animation: none; }
+@keyframes blink { 50% { opacity: .35; } }
+#boot .ring { position: absolute; width: 520px; height: 520px; border-radius: 50%; border: 1px solid rgba(127,178,255,.18); animation: pulse 4s infinite; }
+#boot .ring.b { width: 760px; height: 760px; animation-delay: 1.3s; }
+@keyframes pulse { 0% { transform: scale(.85); opacity: 0; } 40% { opacity: 1; } 100% { transform: scale(1.1); opacity: 0; } }
+
+/* Usuario */
+#user { display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, #102347, #03060d 75%); z-index: 40; }
+#user h2 { font-weight: 500; font-size: 26px; margin-bottom: 40px; text-align: center; }
+.avatars { display: flex; gap: 46px; justify-content: center; }
+.av { display: flex; flex-direction: column; align-items: center; gap: 16px; transition: transform .25s; }
+.av .pic { width: 150px; height: 150px; border-radius: 50%; display: grid; place-items: center; font-family: 'Russo One', 'Arial Black', sans-serif; font-size: 60px; border: 4px solid transparent; transition: .25s; }
+.av span { font-size: 19px; color: var(--dim); }
+.av.f { transform: scale(1.1); } .av.f .pic { border-color: #fff; box-shadow: 0 0 0 6px rgba(61,139,255,.45), 0 10px 40px rgba(0,0,0,.6); } .av.f span { color: #fff; font-weight: 600; }
+
+/* Inicio */
+#home { z-index: 10; }
+#bg, #bg2 { position: absolute; inset: 0; background-size: cover; background-position: center; transition: opacity .8s; transform: scale(1.04); }
+#bg2 { opacity: 0; }
+#shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(3,6,13,.92) 0%, rgba(3,6,13,.55) 45%, rgba(3,6,13,.15) 100%), linear-gradient(0deg, rgba(3,6,13,.97) 0%, rgba(3,6,13,0) 55%), linear-gradient(180deg, rgba(3,6,13,.75) 0%, rgba(3,6,13,0) 30%); }
+#top { position: absolute; top: 0; left: 0; right: 0; height: 64px; display: flex; align-items: center; padding: 0 44px; gap: 30px; z-index: 3; }
+#top .tab { font-size: 18px; font-weight: 600; color: var(--dim); padding: 6px 2px; border-bottom: 3px solid transparent; }
+#top .tab.sel { color: #fff; border-color: #fff; }
+#top .sp { flex: 1; }
+#top .ico { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-size: 18px; transition: .2s; }
+#top .ico.f, .tab.f { background: rgba(255,255,255,.16); box-shadow: 0 0 0 2px #fff; }
+#top .tab.f { border-radius: 8px; padding: 6px 10px; }
+#padIco { opacity: .35; } #padIco.ok { opacity: 1; }
+#me { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+#me .pic { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-family: 'Russo One'; font-size: 15px; }
+#clock { font-size: 20px; font-weight: 600; min-width: 64px; text-align: right; }
+
+#row { position: absolute; top: 78px; left: 44px; right: 0; height: 150px; display: flex; align-items: flex-start; gap: 14px; z-index: 3; transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+.tile { position: relative; flex: none; width: 96px; height: 96px; border-radius: 16px; background: rgba(255,255,255,.08) center/cover; transition: width .3s cubic-bezier(.2,.8,.2,1), height .3s cubic-bezier(.2,.8,.2,1), box-shadow .2s; box-shadow: 0 6px 20px rgba(0,0,0,.45); overflow: visible; display: grid; place-items: center; font-size: 36px; }
+.tile .art { position: absolute; inset: 0; border-radius: inherit; background: center/cover; overflow: hidden; }
+.tile .lg { position: absolute; left: 8px; right: 8px; bottom: 8px; font-family: 'Russo One'; font-size: 13px; line-height: 1; text-align: center; color: #ffcc00; text-shadow: 0 2px 0 #000, 0 0 8px #000; transition: font-size .3s; }
+.tile.sel { width: 134px; height: 134px; }
+.tile.sel .lg { font-size: 19px; }
+.tile.f { box-shadow: 0 0 0 4px #fff, 0 0 30px rgba(127,178,255,.6), 0 12px 30px rgba(0,0,0,.6); }
+.tile .name { position: absolute; left: calc(100% + 18px); top: 50%; transform: translateY(-50%); white-space: nowrap; font-size: 21px; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; text-shadow: 0 2px 8px #000; }
+.tile.sel .name { opacity: 1; }
+.tile.sel + .tile { margin-left: 230px; }
+.tile.soon { background: rgba(255,255,255,.04); border: 2px dashed rgba(255,255,255,.18); font-size: 26px; color: rgba(255,255,255,.35); box-shadow: none; }
+.tile.sys { background: rgba(255,255,255,.1); }
+
+#hero { position: absolute; left: 44px; top: 268px; width: 620px; z-index: 3; transition: opacity .3s, transform .3s; }
+#hero.out { opacity: 0; transform: translateY(10px); }
+#hTitle { font-family: 'Russo One', 'Arial Black', sans-serif; font-size: 66px; line-height: .95; letter-spacing: 1px; text-shadow: 0 4px 0 rgba(0,0,0,.5), 0 0 40px rgba(0,0,0,.6); }
+#hTitle.turbo { color: #ffcc00; -webkit-text-stroke: 2px #111; }
+#hMeta { margin: 14px 0 22px; color: #cfd8ea; font-size: 15px; display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+#hMeta .chip { padding: 3px 10px; border-radius: 99px; background: rgba(255,255,255,.12); font-size: 13px; }
+#hBtns { display: flex; gap: 12px; align-items: center; }
+.big { height: 52px; padding: 0 44px; border-radius: 99px; background: rgba(255,255,255,.18); font-size: 18px; font-weight: 600; transition: .2s; backdrop-filter: blur(6px); }
+.big.prim { background: #fff; color: #08101f; }
+.round { width: 52px; height: 52px; border-radius: 50%; background: rgba(255,255,255,.18); font-size: 22px; transition: .2s; backdrop-filter: blur(6px); }
+.f.big, .f.round { box-shadow: 0 0 0 3px #03060d, 0 0 0 6px #fff; transform: scale(1.05); }
+#hDesc { margin-top: 20px; color: var(--dim); font-size: 15px; line-height: 1.5; max-width: 540px; }
+
+#cards { position: absolute; left: 44px; right: 44px; bottom: 34px; display: flex; gap: 16px; z-index: 3; transition: opacity .3s; }
+.card { flex: 1; min-height: 150px; border-radius: 18px; background: var(--glass); backdrop-filter: blur(14px); border: 1px solid var(--line); padding: 16px 18px; transition: .2s; text-align: left; }
+.card.f { box-shadow: 0 0 0 3px #fff; transform: translateY(-4px); }
+.card h4 { font-size: 13px; letter-spacing: 1.5px; color: var(--dim); font-weight: 600; margin-bottom: 10px; text-transform: uppercase; }
+.card .big2 { font-size: 30px; font-weight: 700; }
+.card .lst { font-size: 14px; line-height: 1.75; color: #d6deef; }
+.card .lst b { float: right; font-weight: 600; color: #fff; }
+.bar { height: 8px; border-radius: 9px; background: rgba(255,255,255,.12); margin-top: 10px; overflow: hidden; }
+.bar u { display: block; height: 100%; background: linear-gradient(90deg, #3d8bff, #8fd0ff); border-radius: 9px; }
+.tro { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.tro i { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-style: normal; font-size: 17px; background: rgba(255,255,255,.07); filter: grayscale(1) opacity(.35); }
+.tro i.got { filter: none; background: rgba(255,204,0,.18); }
+
+/* Paneles a pantalla completa (biblioteca, ajustes, trofeos) */
+.panel { z-index: 20; background: radial-gradient(ellipse at 30% 0%, #11234a 0%, #050a16 70%); padding: 44px 60px; overflow-y: auto; }
+.panel h1 { font-size: 34px; font-weight: 700; margin-bottom: 6px; }
+.panel .hint { color: var(--dim); margin-bottom: 26px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, 190px); gap: 22px; }
+.gcard { width: 190px; text-align: left; }
+.gcard .art { width: 190px; height: 190px; border-radius: 18px; background: center/cover rgba(255,255,255,.06); position: relative; transition: .2s; display: grid; place-items: center; font-size: 40px; color: rgba(255,255,255,.3); }
+.gcard .art .lg { position: absolute; left: 10px; right: 10px; bottom: 12px; font-family: 'Russo One'; font-size: 24px; text-align: center; color: #ffcc00; text-shadow: 0 2px 0 #000, 0 0 8px #000; }
+.gcard.soon .art { border: 2px dashed rgba(255,255,255,.18); background: none; }
+.gcard p { margin-top: 10px; font-weight: 600; } .gcard small { color: var(--dim); }
+.gcard.f .art { box-shadow: 0 0 0 4px #fff, 0 10px 30px rgba(0,0,0,.6); transform: scale(1.04); }
+.set { max-width: 820px; display: flex; flex-direction: column; gap: 10px; }
+.srow { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 16px 22px; border-radius: 14px; background: rgba(255,255,255,.06); text-align: left; transition: .15s; width: 100%; }
+.srow.f { background: rgba(255,255,255,.18); box-shadow: 0 0 0 2px #fff; }
+.srow .v { color: var(--dim); font-weight: 500; }
+.srow .v.wait { color: #ffcc00; animation: blink 1s infinite; }
+.sec { margin: 22px 0 8px; font-size: 13px; letter-spacing: 1.5px; color: var(--dim); font-weight: 700; }
+#tester { display: flex; gap: 8px; flex-wrap: wrap; padding: 14px 22px; border-radius: 14px; background: rgba(255,255,255,.04); }
+#tester i { min-width: 34px; height: 30px; padding: 0 6px; border-radius: 8px; display: grid; place-items: center; font-style: normal; font-size: 12px; background: rgba(255,255,255,.08); color: var(--dim); }
+#tester i.on { background: #3d8bff; color: #fff; }
+.trlist { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 980px; }
+.tr { display: flex; gap: 14px; align-items: center; padding: 14px 18px; border-radius: 14px; background: rgba(255,255,255,.06); }
+.tr .ic { width: 52px; height: 52px; border-radius: 12px; display: grid; place-items: center; font-size: 26px; background: rgba(255,255,255,.07); flex: none; filter: grayscale(1) opacity(.4); }
+.tr.got .ic { filter: none; background: rgba(255,204,0,.2); }
+.tr p { font-weight: 600; } .tr small { color: var(--dim); }
+.tr.f { box-shadow: 0 0 0 2px #fff; }
+
+/* Juego en marcha */
+#gameWrap { position: fixed; inset: 0; z-index: 30; background: #000; opacity: 0; pointer-events: none; transition: opacity .5s; }
+#gameWrap.on { opacity: 1; pointer-events: auto; }
+#frame { width: 100%; height: 100%; border: 0; display: block; }
+#launch { position: fixed; inset: 0; z-index: 35; display: grid; place-items: center; background: radial-gradient(ellipse at center, #0c1c40 0%, #02040a 70%); opacity: 0; pointer-events: none; transition: opacity .5s; overflow: hidden; }
+#launch.on { opacity: 1; }
+#launch .lbg { position: absolute; inset: -40px; background: center/cover; filter: blur(18px) brightness(.45) saturate(1.3); opacity: 0; transform: scale(1.1); }
+#launch.on .lbg { animation: lBg 3.2s ease forwards; }
+@keyframes lBg { 0%, 45% { opacity: 0; transform: scale(1.15); } 75%, 100% { opacity: 1; transform: scale(1.05); } }
+#launch .lring { position: absolute; left: 50%; top: 50%; width: 300px; height: 300px; margin: -150px; border-radius: 50%; border: 2px solid rgba(127,178,255,.5); opacity: 0; }
+#launch.on .lring { animation: lRing 1.6s cubic-bezier(.2,.8,.2,1) forwards; }
+#launch.on .lring.r2 { animation-delay: .25s; border-color: rgba(255,255,255,.35); }
+#launch.on .lring.r3 { animation-delay: .5s; border-color: rgba(61,139,255,.4); }
+@keyframes lRing { 0% { transform: scale(.2); opacity: 0; } 20% { opacity: 1; } 100% { transform: scale(3.2); opacity: 0; } }
+#launch .llogo { position: absolute; left: 0; right: 0; top: 50%; margin-top: -80px; text-align: center; font: 400 150px/160px 'Russo One', 'Arial Black', sans-serif; letter-spacing: 24px; padding-left: 24px; background: linear-gradient(100deg, #7fb2ff 0%, #fff 40%, #fff 50%, #7fb2ff 60%, #3d6bff 100%); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 34px rgba(61,139,255,.75)); opacity: 0; }
+#launch.on .llogo { animation: lLogo 3.2s cubic-bezier(.2,.8,.2,1) forwards, lShine 1.4s .35s ease-in-out forwards; }
+@keyframes lLogo { 0% { opacity: 0; transform: scale(1.9); filter: blur(16px) drop-shadow(0 0 34px rgba(61,139,255,.75)); } 22% { opacity: 1; transform: scale(1); filter: blur(0) drop-shadow(0 0 34px rgba(61,139,255,.75)); } 48% { transform: translateY(0) scale(1); } 70%, 100% { opacity: 1; transform: translateY(-235px) scale(.32); } }
+@keyframes lShine { from { background-position: 100% 0; } to { background-position: 0% 0; } }
+#launch .lline { position: absolute; left: 50%; top: 50%; width: 0; height: 2px; margin-top: 92px; background: linear-gradient(90deg, transparent, #fff, transparent); transform: translateX(-50%); opacity: 0; }
+#launch.on .lline { animation: lLine 1.2s .45s ease forwards; }
+@keyframes lLine { 0% { width: 0; opacity: 0; } 40% { width: 620px; opacity: 1; } 100% { width: 900px; opacity: 0; } }
+#launch .lcard { position: relative; text-align: center; opacity: 0; transform: translateY(50px) scale(.95); }
+#launch.on .lcard { animation: lCard 3.2s cubic-bezier(.2,.8,.2,1) forwards; }
+@keyframes lCard { 0%, 58% { opacity: 0; transform: translateY(50px) scale(.95); } 80%, 100% { opacity: 1; transform: none; } }
+#launch .lcover { width: 300px; height: 170px; margin: 0 auto 18px; border-radius: 18px; background: center/cover; box-shadow: 0 0 0 3px rgba(255,255,255,.9), 0 20px 60px rgba(0,0,0,.7), 0 0 60px rgba(61,139,255,.45); }
+#launch .t { font-family: 'Russo One', 'Arial Black', sans-serif; font-size: 54px; -webkit-text-stroke: 2px #111; text-shadow: 0 6px 30px rgba(0,0,0,.6); }
+#launch small { display: block; margin-top: 12px; color: #cfd8ea; letter-spacing: 3px; font-size: 13px; }
+#launch .lbar { width: 220px; height: 4px; margin: 16px auto 0; border-radius: 4px; background: rgba(255,255,255,.15); overflow: hidden; }
+#launch .lbar u { display: block; height: 100%; width: 40%; background: linear-gradient(90deg, #3d8bff, #fff); border-radius: 4px; animation: lBar 1.1s ease-in-out infinite; }
+@keyframes lBar { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Menú rápido */
+#quick { position: fixed; inset: 0; z-index: 45; background: rgba(2,4,10,.55); backdrop-filter: blur(4px); }
+#quick .box { position: absolute; left: 0; right: 0; bottom: 0; padding: 28px 60px 40px; background: linear-gradient(0deg, rgba(8,14,28,.98), rgba(8,14,28,.9)); border-top: 1px solid var(--line); transform: translateY(100%); transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+#quick.on .box { transform: none; }
+#quick h3 { font-size: 15px; color: var(--dim); font-weight: 600; letter-spacing: 1px; margin-bottom: 18px; }
+#quick .opts { display: flex; gap: 16px; }
+.qo { width: 190px; height: 116px; border-radius: 16px; background: rgba(255,255,255,.08); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; font-weight: 600; transition: .2s; }
+.qo span { font-size: 32px; }
+.qo.f { background: rgba(255,255,255,.2); box-shadow: 0 0 0 3px #fff; transform: translateY(-4px); }
+
+/* Aviso */
+#toast { position: fixed; top: 22px; right: 22px; z-index: 60; display: flex; gap: 12px; align-items: center; padding: 12px 18px; border-radius: 14px; background: rgba(14,22,40,.96); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.5); transform: translateX(130%); transition: transform .4s cubic-bezier(.2,.8,.2,1); max-width: 420px; }
+#toast.on { transform: none; }
+#toast .i { font-size: 26px; } #toast b { display: block; } #toast small { color: var(--dim); }
+#help { position: fixed; bottom: 10px; right: 20px; z-index: 25; font-size: 12px; color: var(--dim); display: flex; gap: 16px; }
+#help kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 50%; background: rgba(255,255,255,.14); color: #fff; font: 600 11px Inter; margin-right: 4px; }
+body.playing #help { display: none; }
+#inBtn { position: fixed; left: 16px; bottom: 10px; z-index: 70; display: flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 99px; background: rgba(14,22,40,.88); border: 1px solid var(--line); font-size: 13px; font-weight: 600; color: #dbe6ff; }
+#inBtn:hover { background: #fff; color: #08101f; }
+#inBtn b { color: #ffcc00; }
+body.playing #inBtn { display: none; }
+body.mando { cursor: none; } body.mando #inBtn { cursor: pointer; }
+#digWarn { display: none; margin: 4px 0 8px; padding: 12px 16px; border-radius: 12px; background: rgba(255,170,0,.14); border: 1px solid rgba(255,170,0,.5); color: #ffd98a; font-size: 14px; line-height: 1.5; }
+#digWarn.on { display: block; }
+
+#wallet { display: flex; align-items: center; gap: 8px; font-weight: 700; padding: 5px 12px; border-radius: 99px; background: rgba(255,255,255,.1); }
+#lvl { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: linear-gradient(135deg,#ffcc00,#ff8a2b); color: #1a1000; }
+.chipb { display: inline-grid; place-items: center; min-width: 34px; height: 34px; padding: 0 8px; border-radius: 99px; font-weight: 700; font-size: 13px; background: rgba(255,255,255,.12); color: #fff; transition: .1s; }
+.chipb.x { color: #7fb2ff; } .chipb.o { color: #ff6a6a; } .chipb.t { color: #5fe0a0; } .chipb.s { color: #ff8ad8; }
+.chipb.x, .chipb.o, .chipb.t, .chipb.s { font-size: 18px; width: 34px; padding: 0; }
+.chipb.on { background: #fff; color: #08101f; transform: scale(1.12); }
+#ctl { display: grid; grid-template-columns: 520px 1fr; gap: 40px; align-items: start; }
+#ctl h1 { grid-column: 1 / -1; margin-bottom: 0; }
+#ctlHint { grid-column: 1 / -1; color: var(--dim); margin-top: -30px; }
+#pad svg { width: 100%; }
+#pad svg .b { fill: rgba(255,255,255,.14); stroke: rgba(255,255,255,.35); stroke-width: 2; transition: .08s; }
+#pad svg .b.on { fill: #fff; }
+#pad svg .b.on + text { fill: #08101f !important; }
+#pad svg .b.use { stroke: #ffcc00; stroke-width: 3; }
+#pad svg text { fill: #fff; font: 700 15px Inter, sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+#ctlList { display: flex; flex-direction: column; gap: 8px; }
+.crow { display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-radius: 12px; background: rgba(255,255,255,.06); }
+.crow .ks { display: flex; gap: 6px; min-width: 150px; flex-wrap: wrap; }
+.crow.sep { background: rgba(61,139,255,.15); }
+#exitBtn { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 34; display: none; align-items: center; gap: 10px; padding: 8px 16px 8px 8px; border-radius: 99px; background: rgba(8,14,28,.8); border: 1px solid var(--line); font-weight: 600; font-size: 14px; opacity: .55; transition: opacity .3s, transform .3s; backdrop-filter: blur(6px); }
+#exitBtn .k { display: inline-grid; place-items: center; min-width: 30px; height: 30px; border-radius: 99px; background: #fff; color: #08101f; font-weight: 800; padding: 0 6px; }
+body.playing #exitBtn { display: flex; }
+body.playing.showExit #exitBtn { opacity: 1; transform: translateX(-50%) scale(1.06); }
+#exitBtn:hover { background: #fff; color: #08101f; }
+#storeHero { position: relative; height: 300px; border-radius: 24px; background: center/cover; overflow: hidden; margin-bottom: 26px; display: flex; align-items: flex-end; padding: 30px; text-align: left; width: 100%; transition: .2s; }
+#storeHero::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(3,6,13,.92), rgba(3,6,13,.2)); }
+#storeHero > * { position: relative; }
+#storeHero.f { box-shadow: 0 0 0 4px #fff; }
+#storeHero .tag { display: inline-block; padding: 4px 12px; border-radius: 99px; background: #ffcc00; color: #1a1000; font-weight: 800; font-size: 12px; letter-spacing: 1px; }
+#storeHero h2 { font-family: 'Russo One', 'Arial Black', sans-serif; font-size: 48px; margin: 10px 0 6px; }
+#storeHero p { color: #cfd8ea; max-width: 520px; }
+.price { margin-top: 8px; font-weight: 700; }
+.price.bought { color: #5fe0a0; }
+#sdet { padding: 0; }
+#sdBg { position: absolute; inset: 0; background: center/cover; }
+#sdBg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(3,6,13,.95) 0%, rgba(3,6,13,.75) 50%, rgba(3,6,13,.3) 100%); }
+#sdIn { position: relative; padding: 60px; max-width: 760px; }
+#sdIn h1 { font-family: 'Russo One', 'Arial Black', sans-serif; font-size: 58px; line-height: 1; }
+#sdIn .meta { margin: 14px 0; display: flex; gap: 10px; flex-wrap: wrap; }
+#sdIn .meta span { padding: 4px 12px; border-radius: 99px; background: rgba(255,255,255,.12); font-size: 13px; }
+#sdIn p.d { color: #d6deef; line-height: 1.6; font-size: 16px; }
+#sdBtns { display: flex; gap: 12px; margin: 26px 0; }
+#sdTro { display: flex; gap: 8px; flex-wrap: wrap; }
+#sdTro i { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; font-style: normal; font-size: 20px; background: rgba(255,255,255,.08); }
+#dl { position: fixed; inset: 0; z-index: 48; display: grid; place-items: center; background: rgba(2,4,10,.82); backdrop-filter: blur(6px); }
+#dl .box { width: 520px; padding: 30px; border-radius: 22px; background: #0d1628; border: 1px solid var(--line); text-align: center; }
+#dl .box img { width: 140px; height: 140px; object-fit: cover; border-radius: 18px; }
+#dl h3 { margin: 16px 0 6px; font-size: 22px; }
+#dl .bar { height: 12px; margin-top: 18px; }
+#dl .bar u { transition: width .2s; }
+#dl small { color: var(--dim); }
+#dl .yn { display: flex; gap: 12px; justify-content: center; margin-top: 20px; }
+.tile.shop { background: linear-gradient(135deg, #3d8bff, #8a5cff); }
+.gcard .own { position: absolute; top: 10px; right: 10px; padding: 3px 10px; border-radius: 99px; background: #2fd06a; color: #032; font-size: 11px; font-weight: 800; }
+#toast.tro { border-color: #ffcc00; }
+</style>
+</head>
+<body>
+<div id="boot" class="scr on">
+  <div class="ring"></div><div class="ring b"></div>
+  <div><div class="logo">NOVA</div><div class="sub">CONSOLA DE VIDEOJUEGOS</div></div>
+  <div class="press">Pulsa cualquier botón del mando<small>o haz clic / pulsa una tecla</small></div>
+</div>
+
+<div id="user" class="scr"><div><h2>¿Quién va a jugar?</h2><div class="avatars" id="avatars"></div></div></div>
+
+<div id="home" class="scr">
+  <div id="bg"></div><div id="bg2"></div><div id="shade"></div>
+  <div id="top">
+    <button class="tab sel" data-nav="top" id="tabHome">Juegos</button>
+    <button class="tab" data-nav="top" id="tabLib">Biblioteca</button>
+    <button class="tab" data-nav="top" id="tabStore">Tienda</button>
+    <button class="tab" data-nav="top" id="tabClassic">🕹️ Juegos clásicos</button>
+    <div class="sp"></div>
+    <span id="wallet">💎 <span id="cred">0</span></span>
+    <span class="ico" id="padIco" title="Mando">🎮</span>
+    <button class="ico" data-nav="top" id="icoTro" title="Trofeos">🏆</button>
+    <button class="ico" data-nav="top" id="icoMus" title="Mi música">🎵</button>
+    <button class="ico" data-nav="top" id="icoSet" title="Ajustes">⚙️</button>
+    <button class="ico" data-nav="top" id="icoOff" title="Apagar">⏻</button>
+    <div id="me"><div class="pic"></div><span></span><b id="lvl"></b></div>
+    <div id="clock"></div>
+  </div>
+  <div id="row"></div>
+  <div id="hero">
+    <div id="hTitle"></div>
+    <div id="hMeta"></div>
+    <div id="hBtns"><button class="big prim" id="bPlay" data-nav="act">Jugar</button><button class="round" id="bCtl" data-nav="act" title="Controles">🎮</button><button class="round" id="bMore" data-nav="act" title="Trofeos">🏆</button><button class="round" id="bDel" data-nav="act" title="Desinstalar">🗑</button></div>
+    <div id="hDesc"></div>
+  </div>
+  <div id="cards"></div>
+</div>
+
+<div id="clas" class="scr panel"><h1>🕹️ Juegos clásicos</h1><p class="hint">Todos tus juegos de antes, listos para jugar con el mando.</p><div class="grid" id="clasGrid"></div></div>
+<div id="myg" class="scr panel"><h1>📁 Mis juegos HTML</h1><p class="hint">Sube cualquier juego hecho en un solo archivo .html y juégalo en NOVA. El mando funciona como teclado y ratón: joystick izquierdo = WASD, joystick derecho = ratón, ✕ = Espacio, R2 = clic, L2 = clic derecho, □ = E, ▶ = Escape. Para subir archivos usa el ratón.</p>
+  <div class="set"><button class="srow" id="mgUp"><span>＋ Subir juegos HTML</span><span class="v">›</span></button><input type="file" id="mgFile" accept=".html,.htm,text/html" multiple hidden></div>
+  <div class="grid" id="mgGrid" style="margin-top:22px"></div></div>
+<div id="lib" class="scr panel"><h1>Biblioteca</h1><p class="hint">Tus juegos instalados. Consigue más en la Tienda.</p><div class="grid" id="libGrid"></div></div>
+
+<div id="store" class="scr panel"><h1>Tienda NOVA</h1><p class="hint">Tienes gemas 💎 infinitas: consigue todos los juegos que quieras.</p><button id="storeHero"></button><div class="grid" id="storeGrid"></div></div>
+
+<div id="sdet" class="scr panel"><div id="sdBg"></div><div id="sdIn">
+  <h1 id="sdT"></h1><div class="meta" id="sdM"></div><p class="d" id="sdD"></p>
+  <div id="sdBtns"><button class="big prim" id="sdBuy"></button><button class="big" id="sdCtl">🎮 Controles</button><button class="big" id="sdDel">🗑 Desinstalar</button></div>
+  <h4 style="color:var(--dim);letter-spacing:1.5px;font-size:13px;margin-bottom:10px">TROFEOS DEL JUEGO</h4><div id="sdTro"></div>
+</div></div>
+
+<div id="tros" class="scr panel"><h1 id="troT">Trofeos</h1><p class="hint" id="troH"></p><div class="trlist" id="troList"></div></div>
+
+<div id="ctls" class="scr panel"><div id="ctl">
+  <h1 id="ctlT">Controles</h1><p class="hint" id="ctlHint"></p>
+  <div id="pad"></div>
+  <div id="ctlList"></div>
+</div></div>
+
+<div id="musp" class="scr panel">
+  <h1>Mi música</h1><p class="hint">Sube tus canciones y elige dónde suenan: en el inicio de NOVA, en los juegos o en los dos. Para subirlas usa el ratón (el navegador no deja abrir archivos con el mando).</p>
+  <div class="set">
+    <button class="srow" id="mUp"><span>＋ Subir canciones (MP3, M4A, OGG, WAV…)</span><span class="v">›</span></button>
+    <input type="file" id="mFile" accept="audio/*" multiple hidden>
+    <button class="srow" id="mHome"><span>Mi música en el inicio de NOVA</span><span class="v"></span></button>
+    <button class="srow" id="mGame"><span>Mi música dentro de los juegos</span><span class="v"></span></button>
+    <button class="srow" id="mGVol"><span>Sonido del juego mientras suena tu música</span><span class="v"></span></button>
+    <button class="srow" id="mVol"><span>Volumen de mi música</span><span class="v"></span></button>
+    <button class="srow" id="mNext"><span>⏭ Siguiente canción</span><span class="v" id="mNow"></span></button>
+    <div class="sec">TUS CANCIONES</div>
+    <div id="mList" class="set"></div>
+  </div>
+</div>
+<div id="sets" class="scr panel">
+  <h1>Ajustes</h1><p class="hint">Configura la consola y tu mando.</p>
+  <div class="set">
+    <div class="sec">MANDO</div>
+    <div class="srow" style="background:none;padding:0 4px"><span id="padInfo" style="color:var(--dim)"></span></div>
+    <div id="digWarn"></div>
+    <div id="tester"></div>
+    <button class="srow" data-map="ok"><span>Botón para aceptar</span><span class="v"></span></button>
+    <button class="srow" data-map="back"><span>Botón para volver atrás</span><span class="v"></span></button>
+    <button class="srow" data-map="menu"><span>Botón para salir del juego (menú de la consola)</span><span class="v"></span></button>
+    <button class="srow" id="sLab"><span>Símbolos de los botones en pantalla</span><span class="v"></span></button>
+    <button class="srow" id="sCal"><span>Calibrar el joystick derecho (cámara en los juegos)</span><span class="v" id="calV"></span></button>
+    <button class="srow" id="sPadReset"><span>Restablecer los botones del mando</span><span class="v">›</span></button>
+    <div class="sec">SONIDO Y PANTALLA</div>
+    <button class="srow" id="sSnd"><span>Sonidos de la consola</span><span class="v"></span></button>
+    <button class="srow" id="sMus"><span>Música de fondo en el inicio</span><span class="v"></span></button>
+    <button class="srow" id="sFull"><span>Pantalla completa</span><span class="v">›</span></button>
+    <div class="sec">USUARIO</div>
+    <button class="srow" id="sCol"><span>Color del perfil</span><span class="v"></span></button>
+    <button class="srow" id="sName"><span>Nombre del jugador</span><span class="v"></span></button>
+    <div class="sec">SISTEMA</div>
+    <div class="srow"><span>Versión</span><span class="v" id="sVer"></span></div>
+  </div>
+</div>
+
+<div id="gameWrap"></div>
+<button id="exitBtn"><span class="k" id="exitK">■</span><span id="exitTxt">Salir · menú NOVA</span></button>
+<div id="launch"></div>
+<div id="quick" class="scr"><div class="box"><h3 id="qTitle">MENÚ DE LA CONSOLA</h3><div class="opts">
+  <button class="qo" id="qBack"><span>▶</span>Volver al juego</button>
+  <button class="qo" id="qCtl"><span>🎮</span>Controles</button>
+  <button class="qo" id="qSong"><span>🎵</span>Otra canción</button>
+  <button class="qo" id="qHome"><span>⌂</span>Ir al inicio</button>
+  <button class="qo" id="qClose"><span>✕</span>Salir del juego</button>
+</div></div></div>
+<div id="dl" class="scr"><div class="box" id="dlBox"></div></div>
+<div id="toast"><span class="i"></span><div><b></b><small></small></div></div>
+<button id="inBtn"></button>
+<div id="help"><span><kbd id="hOk">✕</kbd>Aceptar</span><span><kbd id="hBack">○</kbd>Atrás</span><span><kbd>⇆</kbd>Moverse</span></div>
+<script src="games/nova-pad.js" defer></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const fmt = t => { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(2); };
+const load = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } };
+
+// ================== CATÁLOGO DE JUEGOS ==================
+// Para añadir un juego: copia su carpeta en games/<id>/ y añade una entrada aquí.
+function genTro(id) { const t = (cfg.time || {})[id] || 0; return [['▶', 'Primera partida', 'Abre el juego en NOVA.', !!(cfg.last || {})[id]], ['⏱', 'Calentando', 'Juega 10 minutos.', t >= 600], ['🔥', 'Enganchado', 'Juega 30 minutos.', t >= 1800], ['⌛', 'Fan total', 'Juega 1 hora.', t >= 3600]]; }
+function G(id, title, short, tcol, genre, price, size, desc, pad, controls) {
+  return { id, title, short, file: `games/${id}/index.html`, cover: `games/${id}/cover.jpg`, tile: `games/${id}/cover.jpg`, tcol, genre, players: '1 jugador', price, size, desc, pad, controls: () => controls,
+    trophies: () => genTro(id), cards: () => [{ h: 'Tu tiempo', html: `<div class="big2">⏱ ${playTime(id)}</div><div class="lst" style="margin-top:6px">Última vez <b>${cfg.last[id] ? ago(cfg.last[id]) : '—'}</b></div>` }] };
+}
+function NG(id, title, short, tcol, genre, desc, controls, saveKey, tro, cards) {
+  return { id, title, short, file: `games/${id}/index.html`, cover: `games/${id}/cover.jpg`, tile: `games/${id}/cover.jpg`, tcol, genre, players: '1 jugador', price: 0, size: '0,1 GB', desc, nova: true, controls: () => controls,
+    trophies: () => { const s = load(saveKey); return tro(s); }, cards: () => cards(load(saveKey)) };
+}
+const NOVA_GAMES = [
+  NG('orbita', 'ÓRBITA', 'Órbita', '#22e5ff', 'Shooter · Arcade', 'Shooter de doble joystick en una arena de neón: muévete con un joystick, dispara con el otro, sobrevive a las oleadas y derrota a los jefes.',
+    [[['LS', '✚'], 'Mover la nave'], [['RS'], 'Apuntar y disparar'], [['R1', 'R2', '✕'], 'Disparar hacia delante'], [['L1'], 'Impulso rápido'], [['□', '△'], 'Bomba'], [['START'], 'Pausa']], 'orbitaSave',
+    s => [['🚀', 'Despegue', 'Juega una partida.', (s.games || 0) > 0], ['🌊', 'Oleada 5', 'Llega a la oleada 5.', (s.wave || 0) >= 5], ['👾', 'Cazador', 'Destruye 300 enemigos en total.', (s.kills || 0) >= 300], ['🐉', 'Matajefes', 'Destruye un jefe.', (s.boss || 0) > 0], ['⭐', 'Leyenda', 'Haz 20.000 puntos.', (s.best || 0) >= 20000]],
+    s => [{ h: 'Récords', html: `<div class="big2">${s.best || 0}</div><div class="lst" style="margin-top:6px">Mejor oleada <b>${s.wave || 0}</b><br>Jefes destruidos <b>${s.boss || 0}</b></div>` }]),
+  NG('torre', 'TORRE CELESTE', 'Torre Celeste', '#ffd84a', 'Plataformas', 'Sube por una torre infinita saltando entre plataformas que se mueven, se caen o te lanzan al cielo. ¡La niebla morada sube detrás de ti!',
+    [[['LS', '✚'], 'Correr alrededor de la torre'], [['✕'], 'Saltar · doble salto en el aire'], [['R1', 'L1', '□'], 'Impulso en el aire'], [['RS'], 'Girar la cámara y mirar arriba/abajo'], [['START'], 'Pausa']], 'torreSave',
+    s => [['🧗', 'Primeros pasos', 'Llega a 30 m.', (s.best || 0) >= 30], ['🏰', 'Alto', 'Llega a 100 m.', (s.best || 0) >= 100], ['☁️', 'Entre nubes', 'Llega a 250 m.', (s.best || 0) >= 250], ['🌌', 'Espacio', 'Llega a 500 m.', (s.best || 0) >= 500], ['🪙', 'Ahorrador', 'Junta 200 monedas en total.', (s.coins || 0) >= 200]],
+    s => [{ h: 'Récord', html: `<div class="big2">${Math.floor(s.best || 0)} m</div><div class="lst" style="margin-top:6px">Monedas totales <b>${s.coins || 0}</b><br>Partidas <b>${s.games || 0}</b></div>` }]),
+  NG('gol', 'GOL ARCADE', 'Gol Arcade', '#ffd84a', 'Deportes', 'Fútbol 2 contra 2 de dos minutos en un campo con paredes de cristal. Chutes potentes, entradas y regates contra la máquina.',
+    [[['LS', '✚'], 'Mover a tu jugador'], [['✕'], 'Chutar (mantén para más fuerza)'], [['□'], 'Pase al compañero'], [['○', '△'], 'Entrada para robar'], [['R1'], 'Sprint'], [['L1'], 'Cambiar de jugador'], [['START'], 'Pausa']], 'golSave',
+    s => [['⚽', 'Primer partido', 'Juega un partido.', (s.played || 0) > 0], ['🏆', 'Primera victoria', 'Gana un partido.', (s.wins || 0) > 0], ['🎯', 'Goleador', 'Marca 25 goles en total.', (s.goals || 0) >= 25], ['💪', 'Paliza', 'Gana por 3 o más goles.', (s.bigWin || 0) > 0], ['👑', 'Campeón', 'Gana 10 partidos.', (s.wins || 0) >= 10]],
+    s => [{ h: 'Estadísticas', html: `<div class="big2">${s.wins || 0} 🏆</div><div class="lst" style="margin-top:6px">Partidos <b>${s.played || 0}</b><br>Goles <b>${s.goals || 0}</b></div>` }]),
+  NG('descenso', 'DESCENSO', 'Descenso', '#9fd8ff', 'Deportes extremos', 'Snowboard montaña abajo al atardecer: esquiva árboles, pasa entre banderas, salta en las rampas y haz giros y mortales.',
+    [[['LS', '✚'], 'Girar · abajo para frenar'], [['✕'], 'Saltar'], [['RS', 'L1', 'R1'], 'Girar en el aire (360°, 720°…)'], [['△'], 'Mortal en el aire'], [['□'], 'Agarrar la tabla'], [['START'], 'Pausa']], 'descensoSave',
+    s => [['🏂', 'Primera bajada', 'Juega una partida.', (s.games || 0) > 0], ['📏', 'Larga distancia', 'Baja 1000 m en una partida.', (s.dist || 0) >= 1000], ['🤸', 'Acróbata', 'Haz un truco de 1000 puntos.', (s.bestTrick || 0) >= 1000], ['🚩', 'Slalom', 'Pasa por 30 puertas en total.', (s.gates || 0) >= 30], ['🏔️', 'Rey de la montaña', 'Haz 5000 puntos.', (s.best || 0) >= 5000]],
+    s => [{ h: 'Récords', html: `<div class="big2">${s.best || 0}</div><div class="lst" style="margin-top:6px">Distancia <b>${s.dist || 0} m</b><br>Mejor truco <b>${s.bestTrick || 0}</b></div>` }]),
+  NG('choque', 'CHOQUE ESTELAR', 'Choque Estelar', '#ff2bd6', 'Party · Acción', 'Coches burbuja en una plataforma que flota en el espacio y se encoge. Empuja a los rivales fuera con embestidas y objetos. ¡Gana quien llegue a 3 rondas!',
+    [[['LS', '✚'], 'Conducir tu coche burbuja'], [['✕'], 'Embestida'], [['□'], 'Anclarse (te haces pesado)'], [['START'], 'Pausa']], 'choqueSave',
+    s => [['💥', 'Primer choque', 'Juega un torneo.', (s.games || 0) > 0], ['⭐', 'Superviviente', 'Gana 5 rondas.', (s.rounds || 0) >= 5], ['🥊', 'Empujón', 'Elimina a 20 rivales.', (s.kos || 0) >= 20], ['🏆', 'Campeón estelar', 'Gana un torneo.', (s.wins || 0) > 0], ['👑', 'Imbatible', 'Gana 5 torneos.', (s.wins || 0) >= 5]],
+    s => [{ h: 'Estadísticas', html: `<div class="big2">${s.wins || 0} 🏆</div><div class="lst" style="margin-top:6px">Rondas ganadas <b>${s.rounds || 0}</b><br>Rivales eliminados <b>${s.kos || 0}</b></div>` }])
+];
+const CATALOG = [
+  { id: 'turbo', title: 'TURBO TOTAL', short: 'Turbo Total', file: 'games/turbo/index.html', cover: 'games/turbo/cover.jpg', tile: 'games/turbo/tile.jpg', tcol: '#ffcc00',
+    genre: 'Carreras', players: '1 jugador', price: 0, size: '0,4 GB',
+    desc: 'Carreras arcade con derrapes, miniturbos, objetos y saltos. Gran Premio, Eliminación y Contrarreloj en 5 circuitos.',
+    controls: std => std
+      ? [[['✕', 'R2'], 'Acelerar'], [['○', 'L2'], 'Frenar y marcha atrás'], [['LS', '✚'], 'Girar'], [['R1'], 'Derrapar · truco en el aire'], [['L1'], 'Usar objeto'], [['□'], 'Nitro'], [['△'], 'Cambiar cámara'], [['START'], 'Pausa']]
+      : [[['✕'], 'Acelerar'], [['□'], 'Frenar y marcha atrás'], [['LS', '✚'], 'Girar'], [['R1', 'R2'], 'Derrapar · truco en el aire'], [['L1', 'L2'], 'Usar objeto'], [['○'], 'Nitro'], [['△'], 'Cambiar cámara'], [['START'], 'Pausa']],
+    extra: 'Si cambiaste los botones dentro del juego («Configurar mando»), valen los que pusiste tú.',
+    trophies: () => {
+      const s = load('turboTotal'), cars = (s.cars || ['rayo']).length, unl = (s.unlocked || []).length;
+      return [
+        ['🏁', 'Primera vuelta', 'Termina una carrera.', Object.keys(s.best || {}).length > 0 || (s.coins || 0) > 0],
+        ['🪙', 'Ahorrador', 'Junta 1000 monedas.', (s.coins || 0) >= 1000],
+        ['🚗', 'Garaje', 'Compra un coche nuevo.', cars >= 2],
+        ['🔥', 'Fénix', 'Consigue el Fénix.', (s.cars || []).includes('fenix')],
+        ['🗺️', 'Explorador', 'Desbloquea los 5 circuitos.', unl >= 5],
+        ['🏆', 'Campeón de copa', 'Desbloquea la Copa Fuego.', (s.cups || []).includes('fuego')],
+        ['⏱', 'Contra el reloj', 'Guarda un fantasma en Contrarreloj.', Object.keys(s.ghost || {}).length > 0],
+        ['💎', 'Coleccionista', 'Ten los 4 coches.', cars >= 4]];
+    },
+    cards: () => {
+      const s = load('turboTotal'), best = s.best || {}, tr = { costa: 'Costa Sol', canon: 'Cañón Rojo', neon: 'Neón Nocturno', nevado: 'Pico Nevado', volcan: 'Volcán Lava' };
+      return [{ h: 'Tu progreso', html: `<div class="big2">🪙 ${s.coins || 0}</div><div class="lst" style="margin-top:6px">Coches <b>${(s.cars || ['rayo']).length}/4</b><br>Circuitos <b>${(s.unlocked || ['costa', 'canon']).length}/5</b></div>` },
+        { h: 'Récords', html: `<div class="lst">${Object.entries(tr).map(([k, n]) => `${n} <b>${best[k] ? fmt(best[k]) : '--'}</b>`).join('<br>')}</div>` }];
+    } },
+  { id: 'museo', title: 'ESCAPE DEL MUSEO', short: 'Escape del Museo', file: 'games/museo/index.html', cover: 'games/museo/cover.jpg', tile: 'games/museo/tile.jpg', tcol: '#e8c874',
+    genre: 'Sigilo · Terror', players: '1 jugador', price: 300, size: '0,3 GB',
+    desc: 'Te has quedado encerrado de noche en el museo. Esquiva a los guardias, vigila las estatuas que se mueven cuando no las miras, encuentra el código y escapa.',
+    controls: () => [[['LS', '✚'], 'Moverse'], [['RS'], 'Mirar alrededor'], [['✕'], 'Usar (cartelas, caja eléctrica, teclado)'], [['△'], 'Linterna'], [['○', 'R1'], 'Agacharse'], [['L1', 'R2'], 'Correr'], [['□'], 'Guía: misiones y mapa'], [['START'], 'Pausa']],
+    extra: 'En los menús del juego: cruceta para moverte, {✕} para aceptar y {○} para volver.',
+    trophies: () => {
+      const s = load('museoSave');
+      return [
+        ['👀', 'Te pillaron', 'Deja que un guardia te pille.', (s.caught || 0) > 0],
+        ['🖼️', 'Detective', 'Encuentra los 4 cuadros del código.', (s.paint || 0) >= 4],
+        ['🔌', 'Electricista', 'Recoge todos los fusibles.', (s.fuses || 0) >= 3],
+        ['🚪', 'Libre', 'Escapa del museo.', (s.escapes || 0) > 0],
+        ['👻', 'Fantasma', 'Escapa sin que te pillen.', !!s.clean],
+        ['⚡', 'Rapidísimo', 'Escapa en menos de 8 minutos.', (s.best || 1e9) < 480],
+        ['🔁', 'Veterano', 'Escapa 3 veces.', (s.escapes || 0) >= 3]];
+    },
+    cards: () => { const s = load('museoSave'); return [{ h: 'Tu progreso', html: `<div class="big2">🚪 ${s.escapes || 0}</div><div class="lst" style="margin-top:6px">Veces que has escapado<br>Mejor tiempo <b>${s.best ? fmt(s.best) : '--'}</b></div>` },
+      { h: 'Investigación', html: `<div class="lst">Cuadros encontrados <b>${s.paint || 0}/4</b><br>Fusibles <b>${s.fuses || 0}/3</b><br>Veces pillado <b>${s.caught || 0}</b></div>` }]; } },
+  G('neova', 'NEOVA', 'NEOVA · Ruta Neón', '#ff2bd6', 'Mundo abierto', 400, '0,5 GB',
+    'Ciudad futurista de neón: eres repartidor de Rayo Express. Historia con misiones, coches y motos para robar, drones enemigos y tu bláster.',
+    { look: 'mouse', lookSpeed: 900, back: 'Escape', btn: { X: 'Space', S: 'KeyE', T: 'KeyF', O: 'KeyC', R1: 'KeyQ', R2: 'KeyQ', L1: 'ShiftLeft', L2: 'KeyG', L3: 'KeyR', R3: 'KeyM', START: 'KeyB' } },
+    [[['LS', '✚'], 'Andar · conducir'], [['RS'], 'Mover la cámara'], [['✕'], 'Saltar'], [['□'], 'Hablar · usar'], [['△'], 'Subir, bajar o robar un vehículo'], [['R1', 'R2'], 'Disparar el bláster'], [['L1'], 'Correr · turbo'], [['L2'], 'Llamar a tu moto'], [['○'], 'Cámara detrás de ti'], [['L3'], 'Radio (pulsa el joystick izquierdo)'], [['R3'], 'Mapa (pulsa el joystick derecho)'], [['START'], 'Guía y misiones']]),
+  G('tony', 'TONY CITY', 'Tony City', '#ffb000', 'Mundo abierto', 400, '1,7 GB',
+    'Un verano en la costa: coches, calles, misiones, policía y radio. Roba coches, haz de taxista y explora la ciudad entera.',
+    { virtual: true, move: 'none', back: 'Escape', btn: { R3: 'KeyM' } },
+    [[['LS'], 'Moverse (a tope = trotar) · girar el coche'], [['RS'], 'Mover la cámara'], [['R1', 'R2'], 'A pie: esprintar (mantener) · en coche: acelerar'], [['L3'], 'Esprintar sin mantener (pulsar)'], [['L2'], 'Frenar · marcha atrás'], [['✕'], 'Saltar · freno de mano'], [['□'], 'Puñetazo'], [['△'], 'Subir o bajar del coche'], [['○'], 'Hablar'], [['L1'], 'Cambiar de emisora'], [['R3'], 'Mapa'], [['START'], 'Pausa']]),
+  G('vuelo', 'VUELO LIBRE', 'Vuelo Libre', '#7fd4ff', 'Simulador de vuelo', 250, '0,1 GB',
+    'Elige avión, arranca el motor, despega y vuela sobre islas y aeropuertos. Aterrizajes, misiones y cámaras.',
+    { virtual: true, move: 'none', back: 'Escape', first: '#cont:not([hidden]),#go,#oAgain' },
+    [[['LS'], 'Alabeo (izquierda/derecha) y cabeceo (arriba/abajo)'], [['RS'], 'Timón (girar el morro)'], [['R2'], 'Más potencia'], [['L2'], 'Menos potencia'], [['START'], 'Encender el motor'], [['✕'], 'Tren de aterrizaje'], [['○'], 'Frenos'], [['□'], 'Flaps'], [['△'], 'Cambiar de cámara'], [['L1'], 'Luces'], [['R1'], 'Piloto automático']]),
+  G('katana', 'KATANA URBANA', 'Katana Urbana', '#ff4a4a', 'Acción · Ninja', 250, '0,1 GB',
+    'Ninja en una ciudad de rascacielos al atardecer: salta entre azoteas, balancéate con la cuerda y derrota al clan rival con tu katana.',
+    { look: 'mouse', lookSpeed: 950, back: 'Escape', btn: { X: 'Space', S: 'KeyF', R1: 'KeyF', O: 'KeyC', T: 'KeyQ', L1: 'ShiftLeft', R2: 'KeyE', L2: 'KeyE', START: 'KeyP' } },
+    [[['LS', '✚'], 'Moverse'], [['RS'], 'Mover la cámara'], [['✕'], 'Saltar'], [['□', 'R1'], 'Atacar con la katana'], [['L1'], 'Esquivar rápido'], [['R2', 'L2'], 'Cuerda (mantener)'], [['△'], 'Lanzar estrella'], [['○'], 'Golpe al suelo'], [['START'], 'Pausa']]),
+  G('abismo', 'ABISMO', 'Abismo', '#4ad8ff', 'Aventura · Buceo', 250, '0,1 GB',
+    'Bucea por un arrecife, un galeón hundido y una fosa abisal. Fotografía criaturas, esquiva tiburones y busca el Corazón del Abismo.',
+    { look: 'mouse', lookSpeed: 800, back: 'Escape', skip: '#tMenu,#tUp,#tUse,#tPhoto,#tDown,#tFast', btn: { X: 'KeyE', R1: 'Space', R2: 'Space', L1: 'KeyC', L2: 'KeyC', S: 'KeyF', T: 'KeyL', O: 'KeyG', L3: 'ShiftLeft', START: 'KeyJ' } },
+    [[['LS', '✚'], 'Nadar'], [['RS'], 'Mirar'], [['R1', 'R2'], 'Subir'], [['L1', 'L2'], 'Bajar'], [['✕'], 'Usar · recoger'], [['□'], 'Hacer una foto'], [['△'], 'Linterna'], [['○'], 'Bengala contra tiburones'], [['L3'], 'Propulsor rápido (pulsa el joystick)'], [['START'], 'Diario de buceo']]),
+  G('rugido', 'RUGIDO EN LA CIUDAD', 'Rugido en la Ciudad', '#ff5a3a', 'Acción · Monstruo', 200, '0,1 GB',
+    'Eres un monstruo gigante que arrasa una ciudad de noche mientras el ejército y su robot gigante intentan pararte.',
+    { look: 'rdrag', lookSpeed: 650, btn: { S: 'KeyJ', R1: 'KeyJ', X: 'Space', T: 'KeyQ', O: 'KeyE', L1: 'ShiftLeft', START: 'KeyP' } },
+    [[['LS', '✚'], 'Caminar'], [['RS'], 'Mover la cámara'], [['□', 'R1'], 'Puñetazo'], [['✕'], 'Salto con pisotón'], [['△'], 'Coletazo'], [['○'], 'Rayo atómico (mantener)'], [['L1'], 'Correr y embestir'], [['START'], 'Pausa']]),
+  G('asalto', 'ASALTO TIERRA-AIRE', 'Asalto Tierra-Aire', '#3ad8c8', 'Acción · Vehículos', 200, '0,1 GB',
+    'Tu vehículo se transforma en buggy y en avión. Destruye los objetivos del Cañón Rojo por tierra y por aire.',
+    { look: 'rdrag', lookSpeed: 650, btn: { X: 'Space', R1: 'Space', R2: 'Space', T: 'KeyE', L1: 'ShiftLeft', L2: 'ShiftLeft', START: 'KeyP' } },
+    [[['LS', '✚'], 'Conducir · volar'], [['RS'], 'Mover la cámara'], [['✕', 'R1', 'R2'], 'Disparar'], [['△'], 'Transformarse (buggy / avión)'], [['L1', 'L2'], 'Turbo'], [['START'], 'Pausa']]),
+  G('repartidor', 'REPARTIDOR DE TORMENTAS', 'Repartidor de Tormentas', '#ffd23a', 'Plataformas', 150, '0,1 GB',
+    'Reparte paquetes por una ciudad flotante mientras llegan tormentas de viento, lluvia y rayos. Mejoras y tres mundos.',
+    { look: 'drag', lookSpeed: 600, back: 'Escape', btn: { X: 'Space', T: 'KeyV' } },
+    [[['LS', '✚'], 'Moverse'], [['RS'], 'Mover la cámara'], [['✕'], 'Saltar (doble salto con mejora)'], [['△'], 'Cambiar cámara (1ª o 3ª persona)']]),
+  G('pulso', 'PULSO', 'Pulso', '#ffd84a', 'Ritmo', 150, '0,1 GB',
+    'Salta al ritmo de la música esquivando pinchos. Niveles, modo práctica, logros y editor de niveles.',
+    { move: 'none', back: 'Escape', btn: { X: 'Space', R1: 'Space', R2: 'Space', T: 'KeyR', START: 'Escape' } },
+    [[['✕', 'R1', 'R2'], 'Saltar (mantén para saltar seguido)'], [['△'], 'Reiniciar el nivel'], [['START'], 'Pausa'], [['✚'], 'Moverse por los menús']]),
+  G('canon', 'CAÑÓN SOLAR', 'Cañón Solar', '#ff9a3a', 'Carrera infinita', 0, '0,1 GB',
+    'Carrera infinita en aerotabla por un cañón del desierto al atardecer. Cambia de carril, salta y agáchate.',
+    { move: 'wasd', btn: { X: 'Space', START: 'Enter' } },
+    [[['LS', '✚'], 'Cambiar de carril (izq./der.), saltar (arriba) y agacharse (abajo)'], [['✕'], 'Saltar']]),
+  G('grav3d', 'GRAVEDAD LOCA 3D', 'Gravedad Loca 3D', '#c98a3a', 'Puzle', 0, '0,1 GB',
+    'Puzle de 30 niveles: cambia la gravedad en seis direcciones para mover la bola dentro de un cubo de madera.',
+    { move: 'arrows', btn: { T: 'KeyW', X: 'KeyS', L1: 'KeyQ', R1: 'KeyE', S: 'KeyZ', O: 'KeyR', START: 'KeyH' }, back: 'Escape' },
+    [[['✚', 'LS'], 'Gravedad: izquierda, derecha, fondo y frente'], [['△'], 'Gravedad hacia arriba'], [['✕'], 'Gravedad hacia abajo'], [['L1', 'R1'], 'Girar el cubo'], [['□'], 'Deshacer'], [['○'], 'Reiniciar nivel'], [['START'], 'Pista']]),
+  G('atico', 'DE LA CALLE AL ÁTICO', 'De la Calle al Ático', '#ffd27a', 'Simulador de vida', 350, '0,4 GB',
+    'Empiezas durmiendo en un banco de la plaza y tienes que ganarte la vida: trabajos, coches, pisos y muebles hasta llegar al ático.',
+    { look: 'mouse', lookSpeed: 850, back: 'Escape', btn: { X: 'Space', S: 'KeyE', T: 'KeyF', O: 'KeyG', L1: 'ShiftLeft', L2: 'KeyQ', R2: 'KeyR', R1: 'click', R3: 'KeyX', START: 'KeyM' } },
+    [[['LS', '✚'], 'Andar · conducir'], [['RS'], 'Mover la cámara'], [['✕'], 'Saltar'], [['□'], 'Acción: hablar, entrar, subir al coche'], [['△'], 'Robar (mantener)'], [['○'], 'Pegar'], [['L1'], 'Correr'], [['R1'], 'Colocar mueble · golpe'], [['R2', 'L2'], 'Girar mueble / cambiar emisora'], [['R3'], 'Guardar mueble'], [['START'], 'Teléfono (mapa, apps)']]),
+  G('papel', 'VUELO DE PAPEL', 'Vuelo de Papel', '#9ad0ff', 'Arcade · Vuelo', 150, '0,1 GB',
+    'Pilotas un avión de papel por la ciudad: esquiva obstáculos, revienta globos, cumple misiones y mejora tu avión en el taller.',
+    { move: 'wasd', back: 'Escape', btn: { X: 'Space', R1: 'Space', R2: 'Space' } },
+    [[['LS', '✚'], 'Dirigir el avión'], [['✕', 'R1', 'R2'], 'Turbo']]),
+  G('grabpack', 'GRABPACK 3D', 'GrabPack 3D', '#ffb800', 'Puzle · Acción', 150, '0,1 GB',
+    'Fábrica abandonada estilo Poppy Playtime: lanza las manos de tu GrabPack para agarrar y arrastrar cajas.',
+    { look: 'mouse', lookSpeed: 900, btn: { L1: 'click', L2: 'click', R1: 'rclick', R2: 'rclick', T: 'KeyR', X: 'Space' } },
+    [[['LS', '✚'], 'Moverse'], [['RS'], 'Mirar'], [['L1', 'L2'], 'Mano izquierda (mantener para agarrar)'], [['R1', 'R2'], 'Mano derecha (mantener para agarrar)'], [['△'], 'Recolocar las cajas']]),
+  G('cambiazo', 'EL CAMBIAZO', 'El Cambiazo', '#ff8a3a', 'Aventura', 100, '0,1 GB',
+    'Empiezas con un móvil de 1997 y tienes que convencer a los vecinos del barrio para cambiarlo por otro mejor… hasta conseguir el mejor teléfono.',
+    { move: 'wasd', back: 'Escape', menu: '#ov .overlay, #dialog', anySize: true, btn: { X: 'KeyE' } },
+    [[['LS', '✚'], 'Caminar por el barrio'], [['✕'], 'Hablar con alguien cercano'], [['✚', '✕'], 'Elegir respuestas en las charlas'], [['○'], 'Salir de la charla']]),
+  G('laberinto', 'LABERINTO DE TINTA', 'Laberinto de Tinta', '#dddddd', 'Laberinto', 0, '0,1 GB',
+    'Laberinto en primera persona dibujado a tinta: busca la llave y luego la puerta de salida.',
+    { move: 'arrows', btn: { T: 'KeyM' } },
+    [[['✚', 'LS'], 'Avanzar, retroceder y girar'], [['△'], 'Mapa']]),
+  G('gravedad', 'GRAVEDAD LOCA', 'Gravedad Loca', '#5ad08a', 'Puzle', 0, '0,1 GB',
+    'Puzle de 50 niveles: cambia la gravedad para que la bola recoja las monedas y llegue al portal sin pincharse.',
+    { move: 'arrows', back: 'Escape', btn: { S: 'KeyZ', O: 'KeyR', START: 'KeyH' } },
+    [[['✚', 'LS'], 'Cambiar la gravedad'], [['□'], 'Deshacer'], [['○'], 'Reiniciar nivel'], [['START'], 'Pista']])
+,
+  G('cubiverso', 'CUBIVERSO', 'Cubiverso', '#ffb020', 'Plataforma de juegos', 0, '1,4 GB',
+    'Tu plataforma de juegos al estilo Roblox: avatar, Cubos, pases, misiones diarias, amigos, CuboStudio y más de 30 juegos dentro.',
+    { look: 'mouse', lookSpeed: 850, back: 'Escape', btn: { X: 'Space', S: 'KeyE', START: 'Escape' },
+      idleWhen: () => { try { const d = document, pl = d.getElementById('play'), gp = d.getElementById('gpanel'); return !!(pl && !pl.hidden && gp && gp.hidden); } catch (e) { return false; } } },
+    [[['✚', 'LS'], 'Moverse por los menús de Cubiverso'], [['✕'], 'Elegir'], [['○'], 'Volver'], [['LS', '✚'], 'Dentro de un juego: moverse'], [['RS'], 'Dentro de un juego: cámara'], [['✕'], 'Saltar'], [['R1', 'R2'], 'Clic / acción principal'], [['L2'], 'Clic derecho'], [['□'], 'Usar (E)'], [['L1'], 'Correr'], [['START'], 'Menú de Cubiverso (para salir del juego)']]),
+  G('picaterra', 'PICATERRA', 'Picaterra · HTML Edition', '#8fd86a', 'Bloques · Supervivencia', 0, '1,5 GB',
+    'Tu copia de Minecraft: mundo infinito de bloques, supervivencia y creativo, aldeas, mobs, crafteo, texturas propias y avatares.',
+    { canvas: '#gl', look: 'mouse', lookSpeed: 750, back: 'Escape', btn: { X: 'Space', R2: 'click', L2: 'rclick', O: 'ShiftLeft', L3: 'ControlLeft', S: 'KeyE', T: 'KeyV', L1: 'wheelUp', R1: 'wheelDown', R3: 'KeyQ', START: 'Escape' } },
+    [[['LS', '✚'], 'Andar'], [['RS'], 'Mirar'], [['✕'], 'Saltar (doble en creativo: volar)'], [['R2'], 'Romper bloque · atacar'], [['L2'], 'Poner bloque · usar'], [['L1', 'R1'], 'Cambiar de objeto en la barra'], [['□'], 'Inventario'], [['○'], 'Agacharse (mantener)'], [['L3'], 'Correr (pulsa el joystick)'], [['△'], 'Cámara 1ª / 3ª persona'], [['R3'], 'Tirar objeto'], [['START'], 'Pausa']])
+];
+CATALOG.splice(2, 0, ...NOVA_GAMES);
+CATALOG.forEach(g => g.classic = true); // todos los juegos anteriores pasan a «Clásicos»
+// ===== NOVA 2: juegos nuevos =====
+const NOVA2 = [
+  NG('isla', 'ISLA BATALLA', 'Isla Batalla', '#ffb020', 'Battle royale · Acción', '20 jugadores saltan del autobús de batalla sobre una isla. Busca cofres con armas de rareza común a legendaria, tala árboles para conseguir madera, construye paredes, rampas y suelos, y sé el último en pie mientras la tormenta se cierra.',
+    [[['LS'], 'Moverse (L3 correr)'], [['RS'], 'Cámara'], [['L2'], 'Apuntar'], [['R2'], 'Disparar / talar'], [['✕'], 'Saltar · saltar del autobús'], [['○'], 'Abrir cofre / coger'], [['△'], 'Recargar'], [['L1', 'R1'], 'Cambiar de arma'], [['□'], 'Modo construir'], [['R3'], 'Primera / tercera persona'], [['✚'], '↓ curarse · → material · ↑ bailar'], [['START'], 'Pausa']], 'islaSave',
+    s => [['🪂', 'Al agua patos', 'Juega una partida.', (s.games || 0) > 0], ['🔟', 'Top 10', 'Queda entre los 10 primeros.', (s.best || 99) <= 10], ['5️⃣', 'Top 5', 'Queda entre los 5 primeros.', (s.top5 || 0) > 0], ['💀', 'Cazador', 'Elimina a 25 rivales en total.', (s.kills || 0) >= 25], ['🏆', 'Victoria Magistral', 'Gana una partida.', (s.wins || 0) > 0]],
+    s => [{ h: 'Estadísticas', html: `<div class="big2">${s.wins || 0} 🏆</div><div class="lst" style="margin-top:6px">Mejor puesto <b>${(s.best || 99) > 20 ? '—' : '#' + s.best}</b><br>Eliminaciones <b>${s.kills || 0}</b></div>` }]),
+  NG('zombi', 'NOCHE ZOMBI', 'Noche Zombi', '#e83a3a', 'Supervivencia · Shooter', 'Un pueblo a oscuras y oleadas infinitas de zombis: normales, corredores, explosivos y gigantes. Gana puntos, compra armas en las paredes, coge potenciadores y aguanta todas las rondas que puedas.',
+    [[['LS'], 'Moverse (L3 correr)'], [['RS'], 'Cámara'], [['L2'], 'Apuntar'], [['R2'], 'Disparar'], [['L1', 'R1'], 'Cambiar de arma'], [['△'], 'Recargar'], [['○'], 'Comprar'], [['✕'], 'Saltar'], [['□'], 'Golpe'], [['START'], 'Pausa']], 'zombiSave',
+    s => [['🧟', 'Primera noche', 'Juega una partida.', (s.games || 0) > 0], ['5️⃣', 'Superviviente', 'Llega a la ronda 5.', (s.best || 0) >= 5], ['🔟', 'Veterano', 'Llega a la ronda 10.', (s.best || 0) >= 10], ['💀', 'Exterminador', 'Elimina 500 zombis en total.', (s.kills || 0) >= 500], ['⚡', 'Rayo Zeta', 'Compra el Rayo Zeta.', (s.rayo || 0) > 0]],
+    s => [{ h: 'Récord', html: `<div class="big2">Ronda ${s.best || 0}</div><div class="lst" style="margin-top:6px">Zombis eliminados <b>${s.kills || 0}</b></div>` }]),
+  NG('cohete', 'COHETE GOL', 'Cohete Gol', '#ffb020', 'Deportes · Coches', 'Fútbol con coches turbo en un estadio de cristal: salta, haz volteretas, vuela con el turbo y mete un balón gigante en la portería. 1 contra 1, 2 contra 2 o 3 contra 3.',
+    [[['R2'], 'Acelerar'], [['L2'], 'Frenar / atrás'], [['LS'], 'Girar · inclinar en el aire'], [['✕'], 'Saltar (doble = voltereta)'], [['○', 'R1'], 'Turbo'], [['L1'], 'Derrape'], [['△'], 'Cámara balón'], [['START'], 'Pausa']], 'coheteSave',
+    s => [['⚽', 'Saque inicial', 'Juega un partido.', (s.games || 0) > 0], ['🏆', 'Primera victoria', 'Gana un partido.', (s.wins || 0) > 0], ['🎯', 'Goleador', 'Marca 20 goles en total.', (s.goals || 0) >= 20], ['👑', 'Campeón', 'Gana 10 partidos.', (s.wins || 0) >= 10]],
+    s => [{ h: 'Estadísticas', html: `<div class="big2">${s.wins || 0} 🏆</div><div class="lst" style="margin-top:6px">Partidos <b>${s.games || 0}</b><br>Goles <b>${s.goals || 0}</b></div>` }]),
+  NG('furia', 'FURIA NÓRDICA', 'Furia Nórdica', '#c8e0ff', 'Acción · Hack and slash', 'Un guerrero vikingo con un hacha mágica que puedes lanzar y hacer volver. Combos, bloqueos, esquivas y modo Furia contra draugr, lobos, escuderos y hechiceros en cuatro zonas heladas, hasta el Troll de Hielo.',
+    [[['LS'], 'Moverse'], [['RS'], 'Cámara'], [['R1'], 'Ataque rápido (combo)'], [['R2'], 'Ataque fuerte'], [['L1'], 'Bloquear · L1+R2 lanzar hacha'], [['△'], 'Hacha vuelve'], [['✕'], 'Esquivar'], [['□'], 'Modo Furia'], [['START'], 'Pausa']], 'furiaSave',
+    s => [['🪓', 'Guerrero', 'Derrota a 20 enemigos.', (s.kills || 0) >= 20], ['🌲', 'Bosque Helado', 'Supera la primera zona.', (s.best || 0) >= 1], ['🏛', 'Templo', 'Llega al Templo de las Runas.', (s.best || 0) >= 2], ['🧌', 'Matatrolls', 'Derrota al Troll de Hielo.', (s.wins || 0) > 0]],
+    s => [{ h: 'Saga', html: `<div class="big2">${s.wins || 0} ⚔️</div><div class="lst" style="margin-top:6px">Enemigos derrotados <b>${s.kills || 0}</b></div>` }]),
+  NG('estelar', 'ESCUADRÓN ESTELAR', 'Escuadrón Estelar', '#7fd8ff', 'Combate espacial', 'Pilota un caza estelar entre asteroides y un planeta con anillos: derriba oleadas de cazas y ases enemigos, fija misiles teledirigidos, esquiva en barrena y destruye las naves nodriza.',
+    [[['LS'], 'Cabeceo y giro'], [['RS'], 'Alabeo'], [['R2'], 'Láseres'], [['L2'], 'Frenar'], [['R1'], 'Misil (fija el objetivo)'], [['✕'], 'Turbo'], [['○'], 'Barrena'], [['START'], 'Pausa']], 'estelarSave',
+    s => [['🚀', 'Despegue', 'Llega a la oleada 2.', (s.best || 0) >= 2], ['✈️', 'As del espacio', 'Derriba 50 cazas en total.', (s.kills || 0) >= 50], ['🛸', 'Rompenodrizas', 'Llega a la oleada 5.', (s.best || 0) >= 5], ['🌌', 'Leyenda estelar', 'Llega a la oleada 10.', (s.best || 0) >= 10]],
+    s => [{ h: 'Récord', html: `<div class="big2">Oleada ${s.best || 0}</div><div class="lst" style="margin-top:6px">Derribos <b>${s.kills || 0}</b></div>` }]),
+  NG('caida', 'CAÍDA LOCA', 'Caída Loca', '#ff5ab0', 'Party · Battle royale', '20 judías saltarinas compiten por la corona: carrera de obstáculos con barras giratorias, plataformas que se mueven, martillos y puertas falsas, y una final en suelos de hexágonos que desaparecen al pisarlos.',
+    [[['LS'], 'Correr'], [['RS'], 'Cámara'], [['✕'], 'Saltar'], [['□', 'R1'], 'Lanzarse en plancha'], [['START'], 'Pausa']], 'caidaSave',
+    s => [['🫘', 'A la pista', 'Juega una partida.', (s.games || 0) > 0], ['👑', 'Corona', 'Gana una final.', (s.crowns || 0) > 0], ['👑', 'Coleccionista', 'Gana 5 coronas.', (s.crowns || 0) >= 5]],
+    s => [{ h: 'Coronas', html: `<div class="big2">${s.crowns || 0} 👑</div><div class="lst" style="margin-top:6px">Partidas <b>${s.games || 0}</b></div>` }]),
+  NG('tanques', 'ACERO TOTAL', 'Acero Total', '#ffb040', 'Acción · Tanques', 'Batallas de tanques 5 contra 5 en un desierto con ruinas: conduce, gira la torreta, calcula el disparo, rompe cajas para reparar tu blindaje y sé el primer equipo en llegar a 15 destrucciones.',
+    [[['R2', 'L2'], 'Acelerar / atrás'], [['LS'], 'Girar el tanque'], [['RS'], 'Girar la torreta y apuntar'], [['R1', '✕'], 'Disparar'], [['START'], 'Pausa']], 'tanquesSave',
+    s => [['🛡', 'Recluta', 'Juega una batalla.', (s.games || 0) > 0], ['💥', 'Artillero', 'Destruye 20 tanques.', (s.kills || 0) >= 20], ['🏆', 'General', 'Gana 5 batallas.', (s.wins || 0) >= 5]],
+    s => [{ h: 'Batallas', html: `<div class="big2">${s.wins || 0} 🏆</div><div class="lst" style="margin-top:6px">Tanques destruidos <b>${s.kills || 0}</b></div>` }]),
+  NG('moto', 'MOTO SALVAJE', 'Moto Salvaje', '#ff8a2b', 'Carreras · Motocross', 'Motocross por el desierto contra 5 rivales: rampas enormes, baches, volteretas en el aire que te dan nitro y 3 vueltas. Aterriza recto o saldrás volando.',
+    [[['R2'], 'Acelerar'], [['L2'], 'Frenar'], [['LS'], 'Girar · en el aire, inclinar para volteretas'], [['✕', 'R1'], 'Nitro'], [['START'], 'Pausa']], 'motoSave',
+    s => [['🏍', 'Primera carrera', 'Termina una carrera.', (s.races || 0) > 0], ['🏆', 'Campeón del desierto', 'Gana una carrera.', (s.wins || 0) > 0], ['🤸', 'Acróbata', 'Haz 10 volteretas en total.', (s.flips || 0) >= 10]],
+    s => [{ h: 'Motocross', html: `<div class="big2">${s.wins || 0} 🏆</div><div class="lst" style="margin-top:6px">Volteretas <b>${s.flips || 0}</b><br>Carreras <b>${s.races || 0}</b></div>` }]),
+  NG('policia', 'ALERTA POLICIAL', 'Alerta Policial', '#3ab0ff', 'Acción · Persecuciones', 'Eres la patrulla nocturna de la ciudad. Persigue a los ladrones con la sirena puesta, embístelos hasta que su coche no pueda más y esquiva a los civiles. Cada detención te da 20 segundos más.',
+    [[['R2'], 'Acelerar'], [['L2'], 'Frenar / atrás'], [['LS'], 'Girar'], [['✕'], 'Freno de mano'], [['○', 'R1'], 'Turbo'], [['△'], 'Sirena'], [['START'], 'Pausa']], 'policiaSave',
+    s => [['🚓', 'Primera patrulla', 'Juega una partida.', (s.games || 0) > 0], ['🚨', 'Detective', 'Detén a 5 ladrones en una partida.', (s.best || 0) >= 5], ['👮', 'Comisario', 'Detén a 50 ladrones en total.', (s.total || 0) >= 50]],
+    s => [{ h: 'Detenciones', html: `<div class="big2">${s.best || 0} 🚓</div><div class="lst" style="margin-top:6px">Récord en una partida<br>Total <b>${s.total || 0}</b></div>` }]),
+];
+// GTA San Andreas: se abre el juego de verdad (el que tienes en tu disco) desde la app de Windows
+const GTA = { id: 'gta', title: 'GTA SAN ANDREAS', short: 'GTA San Andreas', file: '', cover: 'games/gta/cover.jpg', tile: 'games/gta/cover.jpg', tcol: '#ffb040', genre: 'Mundo abierto · PC', players: '1 jugador', price: 0, size: 'En tu disco', native: true,
+  desc: 'Abre tu GTA San Andreas de PC desde NOVA. Funciona en la app NOVA para Windows: busca el juego en tus discos (la primera vez puede tardar) y, mientras juegas, NOVA convierte tu mando en teclado y ratón para que funcione sin tocar las opciones del GTA.',
+  controls: () => [[['LS'], 'Andar / conducir (W A S D)'], [['RS'], 'Cámara (ratón)'], [['R2'], 'Disparar (clic)'], [['L2'], 'Apuntar (clic derecho)'], [['✕'], 'Correr / freno de mano'], [['□'], 'Saltar'], [['△'], 'Subir / bajar del coche'], [['○'], 'Agacharse'], [['L1', 'R1'], 'Cambiar de arma'], [['✚'], 'Sí / No · mirar a los lados'], [['SELECT'], 'Cambiar cámara'], [['START'], 'Pausa']],
+  trophies: () => genTro('gta'), cards: () => [{ h: 'Tu tiempo', html: `<div class="lst">Última vez <b>${cfg.last.gta ? ago(cfg.last.gta) : '—'}</b></div>` }],
+  nativeLaunch() {
+    cfg.last.gta = Date.now(); store();
+    if (location.protocol === 'file:') { toast('🎮', 'Abriendo GTA San Andreas…', 'Si Edge pregunta, pulsa «Abrir». Tu mando funcionará como teclado y ratón.'); sfx.launch && sfx.launch(); setTimeout(() => { location.href = 'nova-launch:gta'; }, 400); }
+    else toast('💻', 'Solo en NOVA para Windows', 'El GTA se abre desde la app NOVA instalada en tu PC.');
+  } };
+CATALOG.unshift(GTA, ...NOVA2);
+// Tony City vuelve a los juegos principales (justo detrás del GTA)
+{ const t = CATALOG.find(g => g.id === 'tony'); if (t) { t.classic = false; t.title = 'TONY CITY'; CATALOG.splice(CATALOG.indexOf(t), 1); CATALOG.splice(1, 0, t); } }
+// TURBO TOTAL (el juego de coches) también vuelve a los juegos principales, justo detrás de Tony City
+{ const t = CATALOG.find(g => g.id === 'turbo'); if (t) { t.classic = false; CATALOG.splice(CATALOG.indexOf(t), 1); CATALOG.splice(2, 0, t); } }
+const SOON_SLOTS = 2;
+
+// ================== GUARDADO ==================
+const cfg = { input: 'mando', labels: 'auto', name: 'Toni', col: 0, snd: true, mus: true, pads: {}, last: {}, owned: ['turbo'], credits: 500, got: {}, time: {}, gift: '' };
+Object.assign(cfg, load('novaConsola'));
+if (!cfg.cubiPica) { cfg.cubiPica = true; for (const id of ['cubiverso', 'picaterra']) if (!cfg.owned.includes(id)) cfg.owned.push(id); }
+if (!cfg.nova2) { cfg.nova2 = true; for (const id of ['isla', 'zombi', 'cohete', 'furia', 'estelar', 'gta', 'caida', 'tanques']) if (!cfg.owned.includes(id)) cfg.owned.push(id); }
+if (!cfg.nova2c) { cfg.nova2c = true; if (!cfg.owned.includes('moto')) cfg.owned.push('moto'); }
+if (!cfg.nova2b) { cfg.nova2b = true; for (const id of ['caida', 'tanques']) if (!cfg.owned.includes(id)) cfg.owned.push(id); }
+if (!cfg.nova2d) { cfg.nova2d = true; if (!cfg.owned.includes('policia')) cfg.owned.push('policia'); }
+if (!cfg.turboMain) { cfg.turboMain = true; if (!cfg.owned.includes('turbo')) cfg.owned.push('turbo'); }
+if (!cfg.tonyMain) { cfg.tonyMain = true; if (!cfg.owned.includes('tony')) cfg.owned.push('tony'); }
+if (!cfg.novaGames5) { cfg.novaGames5 = true; for (const id of ['orbita', 'torre', 'gol', 'descenso', 'choque']) if (!cfg.owned.includes(id)) cfg.owned.push(id); }
+const store = () => { try { localStorage.setItem('novaConsola', JSON.stringify(cfg)); } catch (e) {} };
+const COLS = ['linear-gradient(135deg,#3d8bff,#7a4dff)', 'linear-gradient(135deg,#ff5a1f,#ffcc00)', 'linear-gradient(135deg,#2fd06a,#1fb6ff)', 'linear-gradient(135deg,#ff2bd6,#8a5cff)', 'linear-gradient(135deg,#444,#999)'];
+const owned = () => CATALOG.filter(g => !g.soon && cfg.owned.includes(g.id));
+const pct = g => { const t = g.trophies(); return Math.round(t.filter(x => x[3]).length / t.length * 100); };
+const totalTro = () => Object.values(cfg.got).reduce((a, l) => a + l.length, 0);
+const level = () => 1 + Math.floor(totalTro() / 2);
+function updWallet() { $('cred').textContent = '∞'; $('lvl').textContent = 'Nv ' + level(); }
+
+// ================== SONIDO ==================
+let ac = null, musG = null, sfxG = null, revIn = null;
+function audio() {
+  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  try {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    const comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.connect(ac.destination);
+    // Reverberación de sala grande (como los menús de las consolas)
+    const len = ac.sampleRate * 2.6, ir = ac.createBuffer(2, len, ac.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+    const conv = ac.createConvolver(); conv.buffer = ir; const revG = ac.createGain(); revG.gain.value = 0.55; conv.connect(revG); revG.connect(comp); revIn = conv;
+    sfxG = ac.createGain(); sfxG.gain.value = 0.9; sfxG.connect(comp); const send = ac.createGain(); send.gain.value = 0.35; sfxG.connect(send); send.connect(conv);
+    musG = ac.createGain(); musG.gain.value = 0; musG.connect(comp); const ms = ac.createGain(); ms.gain.value = 0.5; musG.connect(ms); ms.connect(conv);
+    startMusic();
+  } catch (e) {}
+}
+function beep(f, d, v, type, at, slide, det) {
+  if (!ac || !cfg.snd) return; const t = ac.currentTime + (at || 0), o = ac.createOscillator(), g = ac.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d); if (det) o.detune.value = det;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v || 0.05, t + Math.min(0.02, d / 4)); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g); g.connect(sfxG); o.start(t); o.stop(t + d + 0.05);
+}
+function bell(f, d, v, at) { beep(f, d, v, 'sine', at); beep(f * 2.76, d * 0.5, v * 0.35, 'sine', at); beep(f * 5.4, d * 0.25, v * 0.12, 'sine', at); }
+function whoosh(d, v, f0, f1, at) {
+  if (!ac || !cfg.snd) return; const t = ac.currentTime + (at || 0), n = ac.sampleRate * d, b = ac.createBuffer(1, n, ac.sampleRate), ch = b.getChannelData(0); for (let i = 0; i < n; i++) ch[i] = Math.random() * 2 - 1;
+  const s2 = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(); s2.buffer = b; fl.type = 'bandpass'; fl.Q.value = 1.2; fl.frequency.setValueAtTime(f0, t); fl.frequency.exponentialRampToValueAtTime(f1, t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + d * 0.8); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s2.connect(fl); fl.connect(g); g.connect(sfxG); s2.start(t);
+}
+function pad5(notes, d, v, at) { for (const f of notes) for (const dt of [-9, 0, 9]) beep(f, d, v / 3, 'sawtooth', at, null, dt); }
+const sfx = {
+  move: () => { beep(2200, 0.035, 0.022, 'sine'); beep(1100, 0.05, 0.012, 'triangle'); },
+  ok: () => { bell(1318.5, 0.5, 0.05); bell(1975.5, 0.6, 0.035, 0.05); beep(659, 0.2, 0.03, 'triangle'); },
+  back: () => { beep(988, 0.14, 0.035, 'sine', 0, 660); beep(494, 0.18, 0.02, 'triangle', 0.02, 330); },
+  boot: () => { whoosh(1.6, 0.18, 200, 4000); beep(55, 3.5, 0.22, 'sine', 0.9); pad5([220, 277.2, 329.6, 440], 3.6, 0.05, 1.1); [880, 1108.7, 1318.5, 1760, 2217.5].forEach((f, k) => bell(f, 1.6, 0.03, 1.2 + k * 0.11)); },
+  launch: () => { whoosh(0.8, 0.15, 300, 3000); bell(880, 0.8, 0.04, 0.3); },
+  intro: () => { whoosh(1.1, 0.2, 150, 5000); beep(48, 1.8, 0.3, 'sine', 0.95, 30); whoosh(0.6, 0.25, 1200, 120, 0.95); pad5([196, 246.9, 293.7, 392], 2.4, 0.06, 1); [784, 987.8, 1174.7, 1568].forEach((f, k) => bell(f, 1.4, 0.035, 1.05 + k * 0.09)); },
+  trophy: () => { [1046.5, 1318.5, 1568, 2093].forEach((f, k) => bell(f, 1.2, 0.05, k * 0.08)); },
+  buy: () => { whoosh(0.4, 0.1, 2000, 8000); [1568, 2093, 2637].forEach((f, k) => bell(f, 0.6, 0.04, 0.1 + k * 0.07)); }
+};
+function startMusic() {
+  const chords = [[220, 277.2, 329.6, 415.3], [196, 246.9, 293.7, 370], [174.6, 220, 261.6, 329.6], [196, 246.9, 311.1, 392]]; let i = 0;
+  const play = () => { if (!ac) return; const t = ac.currentTime;
+    for (const f of chords[i % 4]) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f / 2; o.detune.value = (Math.random() - 0.5) * 8; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.02, t + 2); g.gain.linearRampToValueAtTime(0.0001, t + 7); o.connect(g); g.connect(musG); o.start(t); o.stop(t + 7.2); }
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = chords[i % 4][Math.floor(Math.random() * 4)] * 2; g.gain.setValueAtTime(0.0001, t + 1); g.gain.linearRampToValueAtTime(0.012, t + 1.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 3); o.connect(g); g.connect(musG); o.start(t + 1); o.stop(t + 3.1); i++; };
+  play(); setInterval(play, 6000);
+}
+function musicLevel() { if (musG) musG.gain.setTargetAtTime(cfg.mus && !running && screen !== 'boot' && playKind !== 'home' ? 1 : 0, ac.currentTime, 0.6); }
+
+// ================== MANDO ==================
+// Genérico (Rainbow…): 1=△ 2=○ 3=✕ 4=□ 5=L1 6=R1 7=L2 8=R2 9=SELECT 10=START 11=L3 12=R3 · Estándar: 1=✕ 2=○ 3=□ 4=△ … 17=PS
+const SYM_GEN = { '△': 0, '○': 1, '✕': 2, '□': 3, L1: 4, R1: 5, L2: 6, R2: 7, SELECT: 8, START: 9, L3: 10, R3: 11 };
+const SYM_STD = { '✕': 0, '○': 1, '□': 2, '△': 3, L1: 4, R1: 5, L2: 6, R2: 7, SELECT: 8, START: 9, L3: 10, R3: 11, PS: 16 };
+let pad = null, prev = {}, cur = {}, padOk = false, capture = null, capBase = null, capT = 0, frame = null, origGet = null;
+const frameWin = () => frame && frame.contentWindow;
+const __nvChoose = function(srcs){ // srcs: [fn juego, fn consola]
+    const now = performance.now(), S = window.__nvSel || (window.__nvSel = { ts: [], seen: [] }); let firsts = [], arrs = [];
+    srcs.forEach((f, i) => { let a = null; try { a = f && f(); } catch (e) {} arrs[i] = a || []; let p = null; for (const q of arrs[i]) if (q && q.connected !== false) { p = q; break; } firsts[i] = p; if (p && p.timestamp !== S.ts[i]) { S.ts[i] = p.timestamp; S.seen[i] = now; } });
+    for (let i = 0; i < srcs.length; i++) if (firsts[i] && now - (S.seen[i] || 0) < 1500) return { p: firsts[i], arr: arrs[i] };
+    for (let i = 0; i < srcs.length; i++) if (firsts[i]) return { p: firsts[i], arr: arrs[i] };
+    return { p: null, arr: [] };
+  };
+function getPads() {
+  // Fuentes: el mando que manda el juego (cuando el juego tiene el foco), el del juego directamente y el de la consola
+  const own = navigator.getGamepads ? navigator.getGamepads.bind(navigator) : null;
+  const up = () => padUp && Date.now() - padUp.__t < 600 ? [padUp] : [];
+  return (running ? __nvChoose([up, origGet, own]) : __nvChoose([own])).arr;
+}
+function findPad() { for (const p of getPads()) if (p && p.connected !== false) return p; return null; }
+const isStd = p => !!p && p.mapping === 'standard';
+function defaults(p) { return isStd(p) ? { ok: 0, back: 1, menu: [16, 8] } : { ok: 2, back: 1, menu: [8, 12, 13, 14, 15, 16] }; }
+function map(p) { return Object.assign(defaults(p), cfg.pads[p.id] || {}); }
+const btn = (p, i) => i >= 0 && !!(p.buttons[i] && p.buttons[i].pressed);
+function dirs(p) {
+  const ax = p.axes, std = isStd(p), hat = ax[9], hOn = !std && hat != null && Math.abs(hat) <= 1.01, n = v => hOn && Math.abs(hat - v) < 0.12;
+  return { up: (std && btn(p, 12)) || n(-1) || n(-0.7143) || n(1), down: (std && btn(p, 13)) || n(0.1429) || n(-0.1429) || n(0.4286), left: (std && btn(p, 14)) || n(0.7143) || n(0.4286) || n(1), right: (std && btn(p, 15)) || n(-0.4286) || n(-0.1429) || n(-0.7143) };
+}
+// La consola le pasa al juego una copia del mando en cada fotograma: si la consola ve el mando, el juego también
+function snapPad(p) { return { id: p.id, index: 0, connected: true, mapping: p.mapping, timestamp: p.timestamp, axes: Array.from(p.axes), buttons: Array.from(p.buttons, b => ({ pressed: b.pressed, touched: b.touched, value: b.value })), vibrationActuator: p.vibrationActuator, hapticActuators: p.hapticActuators, __t: Date.now() }; }
+function feedGame(p) {
+  if (!running || !frame) return; let w = null; try { w = frameWin(); } catch (e) {}
+  if (!w) { try { const snap = p ? snapPad(p) : null; if (snap) { delete snap.vibrationActuator; delete snap.hapticActuators; } frame.contentWindow.postMessage({ nova: 'pad', snap }, '*'); } catch (e) {} return; }
+  try { const snap = p ? snapPad(p) : null; const msg = snap && Object.assign({}, snap); if (msg) { delete msg.vibrationActuator; delete msg.hapticActuators; } frame.contentWindow.postMessage({ nova: 'pad', snap: msg }, '*'); } catch (e) {}
+  try { const snap = p ? snapPad(p) : null; w.__novaPadSnap = snap; for (const f of w.document.querySelectorAll('iframe')) { try { f.contentWindow.__novaPadSnap = snap; } catch (e) {} } } catch (e) {}
+}
+function padOverride(w, realG) { // el getGamepads del juego devuelve la copia de la consola (y el de los juegos dentro del juego, p. ej. Cubiverso)
+  return function () { if (w.__novaMuted) return [null, null, null, null]; const s = w.__novaPadSnap; if (s && Date.now() - s.__t < 400) return [s, null, null, null]; try { return realG ? realG() : []; } catch (e) { return []; } };
+}
+// Mensajes con el juego (sirven aunque el navegador no deje a la consola tocar el juego)
+function packProf(o) { return o == null ? null : JSON.parse(JSON.stringify(o, (k, v) => typeof v === 'function' ? { __fn: String(v) } : v)); }
+function sendAdapt(g) { try { frame.contentWindow.postMessage({ nova: 'adapt', prof: packProf(g.pad) }, '*'); } catch (e) { console.warn(e); } }
+let padUp = null;
+addEventListener('message', e => {
+  const d = e.data; if (!d || typeof d !== 'object' || !d.nova || !frame || e.source !== frame.contentWindow) return;
+  if (d.nova === 'padUp') { padUp = d.snap; padUp.__t = Date.now(); }
+  else if (d.nova === 'key' && running) { if (screen === 'quick') closeQuick(); else if (screen === 'game') openQuick(); }
+});
+function readPad() {
+  prev = cur; cur = {};
+  const p = findPad();
+  if (!!p !== padOk) { padOk = !!p; $('padIco').classList.toggle('ok', padOk); if (p) toast('🎮', 'Mando conectado', shortName(p.id)); updSettings(); }
+  pad = p; feedGame(p); if (!p) return;
+  if (capture) { doCapture(p); return; }
+  if (cal) { doCal(p); return; }
+  digCheck(p);
+  if (screen === 'sets' && Math.random() < 0.15) updCal();
+  const m = map(p), d = dirs(p), ax = p.axes;
+  cur.left = ax[0] < -0.5 || d.left; cur.right = ax[0] > 0.5 || d.right; cur.up = ax[1] < -0.5 || d.up; cur.down = ax[1] > 0.5 || d.down;
+  cur.ok = btn(p, m.ok); cur.back = btn(p, m.back); cur.menu = (Array.isArray(m.menu) ? m.menu : [m.menu]).some(i => btn(p, i));
+  cur.any = p.buttons.some(b => b.pressed);
+  renderTester(p); lightPad(p);
+}
+const hit = k => cur[k] && !prev[k];
+function shortName(id) { return (id || 'Mando').replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Mando'; }
+function doCapture(p) {
+  if (performance.now() < capT) { capBase = p.buttons.map(b => b.pressed); return; }
+  const i = p.buttons.findIndex((b, k) => b.pressed && !capBase[k]); if (i < 0) return;
+  cfg.pads[p.id] = Object.assign({}, cfg.pads[p.id] || {}, { [capture]: capture === 'menu' ? [i] : i }); store();
+  capture = null; sfx.ok(); updSettings(); lock = performance.now() + 500;
+}
+const NUM = { '△': '1', '○': '2', '✕': '3', '□': '4', SELECT: '■', START: '▶' };
+function numScheme() { const p = pad || findPad(); return cfg.labels === 'num' || (cfg.labels === 'auto' && !!p && !isStd(p)); }
+const lab = s => numScheme() ? (NUM[s] || s) : s;
+const labTxt = t => t.replace(/\{(.+?)\}/g, (_, k) => lab(k));
+function symOf(p, i) { const t = isStd(p) ? SYM_STD : SYM_GEN; const k = Object.keys(t).find(k => t[k] === i); return k ? (numScheme() && NUM[k] ? (k === 'SELECT' ? '■ (cuadradito del centro)' : k === 'START' ? '▶ (play del centro)' : 'Botón ' + NUM[k]) : k + ' (botón ' + (i + 1) + ')') : 'Botón ' + (i + 1); }
+
+// ================== NAVEGACIÓN ==================
+let screen = 'boot', running = null, rowSel = 0, zone = 'row', lock = 0, rep = 0, focusEl = null, backTo = [];
+const PANELS = ['boot', 'user', 'home', 'lib', 'store', 'sdet', 'tros', 'ctls', 'sets', 'musp', 'clas', 'myg'];
+const items = () => [...owned().filter(g => !g.classic).map(g => ({ type: 'game', g })), { type: 'shop' }, { type: 'mine' }, { type: 'classic' }, { type: 'lib' }, { type: 'set' }];
+function show(id) { for (const s of PANELS) $(s).classList.toggle('on', s === id); screen = id; musicLevel(); document.querySelectorAll('#top .tab').forEach(t => t.classList.remove('sel')); }
+function openPanel(id, render) { if (screen !== id && PANELS.includes(screen) && screen !== 'boot' && screen !== 'user') backTo.push(screen); show(id); render && render(); }
+function setF(el) { document.querySelectorAll('.f').forEach(e => e.classList.remove('f')); focusEl = el; if (el) { el.classList.add('f'); el.scrollIntoView && el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }
+function zoneEls() {
+  const q = s => [...document.querySelectorAll(s)].filter(e => e.offsetParent);
+  if (screen === 'home') return zone === 'top' ? q('[data-nav="top"]') : zone === 'row' ? q('#row .tile') : zone === 'act' ? q('[data-nav="act"]') : q('#cards .card');
+  if (screen === 'user') return q('.av'); if (screen === 'lib') return q('#libGrid .gcard'); if (screen === 'clas') return q('#clasGrid .gcard'); if (screen === 'myg') return q('#mgUp, #mgGrid button'); if (screen === 'store') return q('#storeHero,#storeGrid .gcard');
+  if (screen === 'sdet') return q('#sdBtns button'); if (screen === 'tros') return q('.tr'); if (screen === 'sets') return q('#sets button.srow'); if (screen === 'musp') return q('#musp button');
+  if (screen === 'quick') return q('.qo'); if (screen === 'dl') return q('#dl button'); if (screen === 'ctls') return [];
+  return [];
+}
+function move(dx, dy) {
+  if (screen === 'home') {
+    if (dy) {
+      const order = ['top', 'row', 'act', 'cards'].filter(z => z !== 'act' || items()[rowSel].type === 'game').filter(z => z !== 'cards' || $('cards').children.length);
+      const i = order.indexOf(zone), n = order[Math.max(0, Math.min(order.length - 1, i + dy))];
+      if (n !== zone) { zone = n; const els = zoneEls(); setF(zone === 'row' ? els[rowSel] : els[0]); sfx.move(); }
+      return;
+    }
+    if (zone === 'row') { const n = Math.max(0, Math.min(items().length - 1, rowSel + dx)); if (n !== rowSel) { rowSel = n; renderRow(); sfx.move(); } return; }
+  }
+  if (screen === 'ctls' || screen === 'tros') { const p = document.querySelector('.panel.on'); if (p && dy) p.scrollBy({ top: dy * 120, behavior: 'smooth' }); if (screen === 'ctls') return; }
+  const els = zoneEls(); if (!els.length) return;
+  if (!focusEl || !els.includes(focusEl)) { setF(els[0]); return; }
+  const a = focusEl.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2; let best = null, bd = 1e9;
+  for (const el of els) { if (el === focusEl) continue; const b = el.getBoundingClientRect(), vx = b.left + b.width / 2 - ax, vy = b.top + b.height / 2 - ay, al = vx * dx + vy * dy; if (al <= 4) continue; const d = al + Math.abs(vx * dy - vy * dx) * 2.5; if (d < bd) { bd = d; best = el; } }
+  if (best) { setF(best); sfx.move(); }
+}
+function accept() { if (focusEl && focusEl.offsetParent) { sfx.ok(); focusEl.click(); } }
+function back() {
+  if (capture) { capture = null; updSettings(); return; }
+  if (cal) { cal = null; updCal(); return; }
+  if (screen === 'dl') { if (delOpen) { $('dlNo').click(); return; } if (!dlBusy) closeDl(); return; }
+  if (screen === 'quick') { closeQuick(); return; }
+  if (screen === 'ctls' && ctlFromGame) { ctlFromGame = false; show('none'); openQuick(true); return; }
+  if (PANELS.includes(screen) && !['home', 'boot', 'user'].includes(screen)) { sfx.back(); const b = backTo.pop(); if (b && b !== 'home') { show(b); refreshPanel(b); } else goHome(); return; }
+  if (screen === 'home' && zone !== 'row') { sfx.back(); zone = 'row'; renderRow(); }
+}
+function refreshPanel(id) { if (id === 'lib') renderLib(); if (id === 'store') renderStore(); if (id === 'sdet' && sdGame) renderDetail(sdGame); }
+function goHome() { backTo = []; show('home'); $('tabHome').classList.add('sel'); zone = 'row'; rowSel = Math.min(rowSel, items().length - 1); renderRow(); }
+
+// ================== USUARIO E INICIO ==================
+let who = cfg.name;
+function renderUser() {
+  $('avatars').innerHTML = `<button class="av"><div class="pic" style="background:${COLS[cfg.col]}">${cfg.name[0].toUpperCase()}</div><span>${cfg.name}</span></button><button class="av"><div class="pic" style="background:rgba(255,255,255,.1)">+</div><span>Invitado</span></button>`;
+  const avs = document.querySelectorAll('.av'); avs[0].onclick = () => enterHome(cfg.name); avs[1].onclick = () => enterHome('Invitado'); setF(avs[0]);
+}
+function enterHome(n) { who = n; meUpd(); goHome(); checkTrophies(true); dailyGift(); }
+function meUpd() { const pic = $('me').querySelector('.pic'); pic.style.background = who === 'Invitado' ? 'rgba(255,255,255,.15)' : COLS[cfg.col]; pic.textContent = who[0]; $('me').querySelector('span').textContent = who; updWallet(); }
+function dailyGift() { const d = new Date().toDateString(); if (cfg.gift !== d) { cfg.gift = d; store(); updWallet(); if (0) setTimeout(() => toast('🎁', 'Regalo diario: +100 💎', 'Vuelve mañana para otro regalo.'), 1200); } }
+function renderRow() {
+  const its = items();
+  $('row').innerHTML = its.map((it, k) => {
+    const sel = k === rowSel ? ' sel' : '';
+    if (it.type === 'game') return `<button class="tile${sel}"><div class="art" style="background-image:url('${it.g.tile}')"></div><div class="lg" style="color:${it.g.tcol}">${it.g.title.split(' ').slice(0, 2).join('<br>')}</div><div class="name">${it.g.short}${running && running.id === it.g.id ? ' · abierto' : ''}</div></button>`;
+    if (it.type === 'shop') return `<button class="tile shop${sel}">🛍️<div class="name">Tienda NOVA</div></button>`;
+    if (it.type === 'soon') return `<button class="tile soon${sel}">＋<div class="name">Hueco libre</div></button>`;
+    if (it.type === 'classic') return `<button class="tile sys${sel}" style="background:linear-gradient(135deg,#5a3aa0,#1a1a3a)">🕹️<div class="name">Juegos clásicos</div></button>`;
+    if (it.type === 'mine') return `<button class="tile sys${sel}" style="background:linear-gradient(135deg,#1f8a5a,#103a2a)">📁<div class="name">Mis juegos HTML</div></button>`;
+    if (it.type === 'lib') return `<button class="tile sys${sel}">▦<div class="name">Biblioteca</div></button>`;
+    return `<button class="tile sys${sel}">⚙️<div class="name">Ajustes</div></button>`;
+  }).join('');
+  $('row').querySelectorAll('.tile').forEach((t, k) => t.onclick = () => { if (k !== rowSel) { rowSel = k; zone = 'row'; renderRow(); return; } activate(its[k]); });
+  const selT = $('row').children[rowSel]; if (selT) { const off = selT.offsetLeft; $('row').style.transform = off > 520 ? `translateX(${-(off - 300)}px)` : ''; }
+  if (screen === 'home' && zone === 'row') setF($('row').children[rowSel]);
+  renderHero();
+}
+let bgCur = null;
+function setBg(url) {
+  if (url === bgCur) return; bgCur = url; const a = $('bg'), b = $('bg2'); const [sh, hi] = a.style.opacity === '0' ? [a, b] : [b, a];
+  sh.style.backgroundImage = url ? `url('${url}')` : 'radial-gradient(ellipse at 70% 30%, #16336a, #050a16 70%)'; sh.style.opacity = 1; hi.style.opacity = 0;
+}
+function playTime(id) { const s = cfg.time[id] || 0; if (s < 60) return 'menos de 1 min'; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ' h ' : '') + m + ' min'; }
+function ago(t) { const m = (Date.now() - t) / 60000; if (m < 2) return 'hace un momento'; if (m < 60) return `hace ${Math.round(m)} min`; if (m < 1440) return `hace ${Math.round(m / 60)} h`; return `hace ${Math.round(m / 1440)} días`; }
+function renderHero() {
+  const it = items()[rowSel], h = $('hero'); h.classList.add('out'); setTimeout(() => h.classList.remove('out'), 120);
+  if (it.type === 'game') {
+    const g = it.g, tro = g.trophies(), got = tro.filter(t => t[3]).length; setBg(g.cover);
+    $('hTitle').textContent = g.title; $('hTitle').className = ''; $('hTitle').style.cssText = `color:${g.tcol};-webkit-text-stroke:2px #111`;
+    const last = cfg.last[g.id], open = running && running.id === g.id;
+    $('hMeta').innerHTML = `<span class="chip">${g.genre}</span><span class="chip">${g.players}</span><span>🏆 ${pct(g)}%</span><span>· ⏱ ${playTime(g.id)}</span>${last ? `<span>· Jugado ${ago(last)}</span>` : ''}`;
+    $('hDesc').textContent = g.desc; $('hBtns').style.display = 'flex'; $('bPlay').textContent = open ? 'Volver al juego' : last ? 'Continuar' : 'Jugar';
+    $('cards').innerHTML = [...g.cards(), { h: 'Trofeos', html: `<div class="big2">${got}/${tro.length}</div><div class="tro">${tro.map(t => `<i class="${t[3] ? 'got' : ''}" title="${t[1]}">${t[0]}</i>`).join('')}</div>` }].map(c => `<button class="card"><h4>${c.h}</h4>${c.html}</button>`).join('');
+    $('cards').querySelectorAll('.card').forEach(c => c.onclick = () => openTrophies(g));
+  } else {
+    setBg('');
+    const t = { classic: ['Juegos clásicos', 'Todos tus juegos de antes: Turbo Total, Escape del Museo, NEOVA, Tony City, Cubiverso, Picaterra y muchos más.'], mine: ['Mis juegos HTML', 'Sube tus propios juegos en HTML y juégalos en NOVA con el mando.'], shop: ['Tienda NOVA', `Consigue juegos nuevos. Tienes gemas 💎 infinitas.`], soon: ['Hueco libre', 'Aquí irá un juego nuevo. Mira la Tienda para conseguir más.'], lib: ['Biblioteca', 'Todos tus juegos instalados.'], set: ['Ajustes', 'Mando, sonido, pantalla y perfil.'] }[it.type];
+    $('hTitle').textContent = t[0]; $('hTitle').style.cssText = ''; $('hMeta').innerHTML = ''; $('hDesc').textContent = t[1]; $('hBtns').style.display = 'none'; $('cards').innerHTML = '';
+  }
+}
+function activate(it) { if (it.type === 'classic') { openClassics(); return; } if (it.type === 'mine') { openMine(); return; } if (it.type === 'game') launch(it.g); else if (it.type === 'lib') openPanel('lib', renderLib); else if (it.type === 'set') openSettings(); else if (it.type === 'shop') openStore(); else openStore(); }
+
+// ================== BIBLIOTECA, TROFEOS Y CONTROLES ==================
+const gcard = (g, extra) => `<button class="gcard${g.soon ? ' soon' : ''}"><div class="art" style="${g.tile ? `background-image:url('${g.tile}')` : 'background:linear-gradient(135deg,#0a2a4a,#2a0a4a)'}">${g.tile ? `<div class="lg" style="color:${g.tcol}">${g.title}</div>` : `<div class="lg" style="color:${g.tcol};bottom:auto;font-size:30px">${g.title}</div>`}${extra || ''}</div><p>${g.short}</p>`;
+function renderLib() {
+  const list = owned().filter(g => !g.classic);
+  $('libGrid').innerHTML = list.map(g => gcard(g) + `<small>${g.genre} · 🏆 ${pct(g)}% · ⏱ ${playTime(g.id)}</small></button>`).join('') + `<button class="gcard"><div class="art" style="background:linear-gradient(135deg,#3d8bff,#8a5cff);color:#fff;font-size:54px">🛍️</div><p>Tienda NOVA</p><small>Consigue más juegos</small></button>`;
+  $('libGrid').querySelectorAll('.gcard').forEach((c, k) => c.onclick = () => list[k] ? launch(list[k]) : openStore());
+  setF($('libGrid').children[0]);
+}
+function openTrophies(g) {
+  openPanel('tros'); const tro = g.trophies(), got = tro.filter(t => t[3]).length;
+  $('troT').textContent = 'Trofeos · ' + g.short; $('troH').textContent = `${got} de ${tro.length} conseguidos (${pct(g)}%)`;
+  $('troList').innerHTML = tro.map(t => `<div class="tr ${t[3] ? 'got' : ''}"><div class="ic">${t[0]}</div><div><p>${t[1]}</p><small>${t[2]}${t[3] ? ' · ¡Conseguido!' : ''}</small></div></div>`).join('');
+  setF($('troList').children[0]);
+}
+const PAD_SVG = `<svg viewBox="0 0 520 330" xmlns="http://www.w3.org/2000/svg">
+  <path d="M120 70 Q260 40 400 70 Q470 85 495 180 Q515 270 470 300 Q430 320 395 270 L360 225 Q260 205 160 225 L125 270 Q90 320 50 300 Q5 270 25 180 Q50 85 120 70 Z" fill="#1b2438" stroke="rgba(255,255,255,.25)" stroke-width="2"/>
+  <rect class="b" data-s="L2" x="90" y="18" width="70" height="26" rx="12"/><text x="125" y="31">L2</text>
+  <rect class="b" data-s="L1" x="92" y="48" width="66" height="20" rx="9"/><text x="125" y="58">L1</text>
+  <rect class="b" data-s="R2" x="360" y="18" width="70" height="26" rx="12"/><text x="395" y="31">R2</text>
+  <rect class="b" data-s="R1" x="362" y="48" width="66" height="20" rx="9"/><text x="395" y="58">R1</text>
+  <rect class="b" data-s="↑" x="108" y="100" width="26" height="30" rx="4"/><rect class="b" data-s="↓" x="108" y="156" width="26" height="30" rx="4"/>
+  <rect class="b" data-s="←" x="76" y="130" width="32" height="26" rx="4"/><rect class="b" data-s="→" x="134" y="130" width="32" height="26" rx="4"/><text x="121" y="143">✚</text>
+  <circle class="b" data-s="△" cx="398" cy="112" r="18"/><text x="398" y="112" style="fill:#5fe0a0">△</text>
+  <circle class="b" data-s="○" cx="436" cy="146" r="18"/><text x="436" y="146" style="fill:#ff6a6a">○</text>
+  <circle class="b" data-s="✕" cx="398" cy="180" r="18"/><text x="398" y="180" style="fill:#7fb2ff">✕</text>
+  <circle class="b" data-s="□" cx="360" cy="146" r="18"/><text x="360" y="146" style="fill:#ff8ad8">□</text>
+  <rect class="b" data-s="SELECT" x="200" y="112" width="44" height="18" rx="9"/><text x="222" y="142" style="font-size:11px">SELECT</text>
+  <rect class="b" data-s="START" x="276" y="112" width="44" height="18" rx="9"/><text x="298" y="142" style="font-size:11px">START</text>
+  <circle class="b" data-s="LS" cx="190" cy="215" r="32"/><text x="190" y="215" style="font-size:12px">L</text>
+  <circle class="b" data-s="RS" cx="330" cy="215" r="32"/><text x="330" y="215" style="font-size:12px">R</text>
+</svg>`;
+const PAD_NUM = PAD_SVG
+  .replace('style="fill:#5fe0a0">△', '>1').replace('style="fill:#ff6a6a">○', '>2').replace('style="fill:#7fb2ff">✕', '>3').replace('style="fill:#ff8ad8">□', '>4')
+  .replace('<text x="222" y="142" style="font-size:11px">SELECT</text>', '<text x="222" y="121" style="font-size:12px;fill:#08101f">■</text>')
+  .replace('<text x="298" y="142" style="font-size:11px">START</text>', '<text x="298" y="121" style="font-size:12px;fill:#08101f">▶</text>')
+  .replace('<rect class="b" data-s="SELECT" x="200" y="112" width="44" height="18" rx="9"/>', '<rect class="b" data-s="SELECT" x="210" y="110" width="24" height="22" rx="4"/>')
+  .replace('<rect class="b" data-s="START" x="276" y="112" width="44" height="18" rx="9"/>', '<circle cx="260" cy="121" r="11" fill="rgba(255,255,255,.08)" stroke="rgba(255,255,255,.25)" stroke-width="2"/><path class="b" data-s="START" d="M287 109 L311 121 L287 133 Z"/>');
+const chip = s => { const n = numScheme(); const c = n ? '' : ({ '✕': 'x', '○': 'o', '△': 't', '□': 's' }[s] || ''); const lbl = { LS: '🕹 Izq.', RS: '🕹 Der.' }[s] || (n && NUM[s] ? NUM[s] : s); return `<span class="chipb ${c}" data-c="${s}">${lbl}</span>`; };
+let ctlFromGame = false, ctlGame = null;
+function openControls(g, fromGame) {
+  ctlGame = g; ctlFromGame = !!fromGame;
+  $('ctls').style.zIndex = fromGame ? 46 : '';
+  if (fromGame) { $('quick').classList.remove('on'); show('ctls'); } else openPanel('ctls');
+  const p = pad || findPad(), std = isStd(p), rows = g.controls(std), used = new Set(rows.flatMap(r => r[0]));
+  $('ctlT').textContent = 'Controles · ' + g.short;
+  $('ctlHint').textContent = (p ? `Mando: ${shortName(p.id)}. ` : '') + 'Pulsa los botones de tu mando y se iluminan aquí. ' + (fromGame ? 'Pulsa ' + (numScheme() ? 'el botón 2' : '○') + ' para volver.' : '');
+  $('pad').innerHTML = numScheme() ? PAD_NUM : PAD_SVG;
+  $('pad').querySelectorAll('.b').forEach(b => { const s = b.dataset.s; if (used.has(s) || (['↑', '↓', '←', '→'].includes(s) && used.has('✚')) || (s === 'SELECT')) b.classList.add('use'); });
+  const menuK = std ? ['SELECT', 'PS'] : ['SELECT'];
+  $('ctlList').innerHTML = rows.map(([ks, l]) => `<div class="crow"><div class="ks">${ks.map(chip).join('')}</div><span>${l}</span></div>`).join('') +
+    `<div class="crow sep"><div class="ks">${menuK.map(chip).join('')}</div><span><b>Salir del juego</b> · abre el menú de NOVA${numScheme() ? ' (el cuadradito ■ del centro)' : ''} · también con la tecla Tab</span></div>` +
+    (g.extra ? `<p style="color:var(--dim);margin-top:8px">${labTxt(g.extra)}</p>` : '');
+}
+function lightPad(p) {
+  if (screen !== 'ctls') return; const std = isStd(p), t = std ? SYM_STD : SYM_GEN, d = dirs(p), ax = p.axes, on = {};
+  for (const s in t) on[s] = btn(p, t[s]);
+  on['↑'] = d.up; on['↓'] = d.down; on['←'] = d.left; on['→'] = d.right; on['✚'] = d.up || d.down || d.left || d.right;
+  on.LS = Math.hypot(ax[0] || 0, ax[1] || 0) > 0.4 || on.L3; const rs = window.NovaPad ? NovaPad.right(p) : { x: 0, y: 0 }; on.RS = Math.hypot(rs.x, rs.y) > 0.3 || on.R3;
+  document.querySelectorAll('#pad .b').forEach(b => b.classList.toggle('on', !!on[b.dataset.s]));
+  document.querySelectorAll('#ctlList .chipb').forEach(c => c.classList.toggle('on', !!on[c.dataset.c]));
+}
+
+// ================== CLÁSICOS ==================
+function openClassics() { openPanel('clas', renderClassics); }
+function renderClassics() {
+  const list = CATALOG.filter(g => g.classic && !g.soon);
+  $('clasGrid').innerHTML = list.map(g => gcard(g) + `<small>${g.genre} · ⏱ ${playTime(g.id)}</small></button>`).join('');
+  $('clasGrid').querySelectorAll('.gcard').forEach((c, k) => c.onclick = () => { const g = list[k]; if (!cfg.owned.includes(g.id)) { cfg.owned.push(g.id); store(); } launch(g); });
+  setF($('clasGrid').children[0]);
+}
+// ================== MIS JUEGOS HTML ==================
+let MYG = [], mgDb = null;
+function mgIdb() { if (!mgDb) mgDb = new Promise((res, rej) => { const r = indexedDB.open('novaJuegos', 1); r.onupgradeneeded = () => r.result.createObjectStore('games', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); return mgDb; }
+async function mgLoad() { try { const db = await mgIdb(); MYG = await new Promise(res => { const out = [], c = db.transaction('games').objectStore('games').openCursor(); c.onsuccess = e => { const k = e.target.result; if (k) { out.push(k.value); k.continue(); } else res(out); }; c.onerror = () => res(out); }); MYG.sort((a, b) => a.t - b.t); } catch (e) { MYG = []; } }
+async function mgPut(x) { const db = await mgIdb(); await new Promise(r => { const tx = db.transaction('games', 'readwrite'); tx.objectStore('games').put(x); tx.oncomplete = r; tx.onerror = r; }); }
+async function mgDel(id) { const db = await mgIdb(); await new Promise(r => { const tx = db.transaction('games', 'readwrite'); tx.objectStore('games').delete(id); tx.oncomplete = r; tx.onerror = r; }); }
+const MG_PAD = { look: 'mouse', lookSpeed: 850, move: 'both', back: 'Escape', btn: { X: 'Space', S: 'KeyE', T: 'KeyQ', O: 'KeyF', R2: 'click', R1: 'click', L2: 'rclick', L1: 'ShiftLeft', START: 'Escape', L3: 'ControlLeft', R3: 'KeyR' } };
+function mgGame(x) {
+  const abs = new URL('games/', location.href).href, safe = JSON.stringify(MG_PAD);
+  const inj = `<script src="${abs}nova-audio.js"><\/script>`, tail = `<script src="${abs}nova-pad.js"><\/script><script>try{NovaPad.adapt(${safe})}catch(e){}<\/script>`;
+  let html = x.html; html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + inj) : inj + html; html = /<\/body>/i.test(html) ? html.replace(/<\/body>(?![\s\S]*<\/body>)/i, tail + '</body>') : html + tail;
+  if (x.url) URL.revokeObjectURL(x.url); x.url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+  return { id: x.id, title: x.name.toUpperCase(), short: x.name, file: x.url, cover: '', tile: '', tcol: '#5ad08a', genre: 'Mi juego HTML', players: '1 jugador', price: 0, desc: 'Juego subido por ti.', selfPad: true,
+    controls: () => [[['LS', '✚'], 'Teclas W A S D y flechas'], [['RS'], 'Mover el ratón'], [['✕'], 'Espacio'], [['R2', 'R1'], 'Clic'], [['L2'], 'Clic derecho'], [['□'], 'E'], [['△'], 'Q'], [['○'], 'F'], [['L1'], 'Mayús'], [['START'], 'Escape']], trophies: () => genTro(x.id), cards: () => [] };
+}
+async function openMine() { await mgLoad(); openPanel('myg', renderMine); }
+function renderMine() {
+  $('mgGrid').innerHTML = MYG.length ? MYG.map(x => `<div class="gcard"><div class="art" style="background:linear-gradient(135deg,#1f8a5a,#0a2a4a);color:#fff;font-size:44px">🎮</div><p>${x.name.replace(/</g, '&lt;')}</p><small>${Math.round(x.html.length / 1024)} KB</small><div style="display:flex;gap:6px;margin-top:8px"><button class="big prim" style="height:36px;padding:0 14px;font-size:14px" data-mp="${x.id}">▶ Jugar</button><button class="big" style="height:36px;padding:0 12px;font-size:14px" data-md="${x.id}">🗑</button></div></div>`).join('') : '<p style="color:var(--dim)">Todavía no has subido ningún juego.</p>';
+  $('mgGrid').querySelectorAll('[data-mp]').forEach(b => b.onclick = () => { const x = MYG.find(y => y.id === b.dataset.mp); launch(mgGame(x)); });
+  $('mgGrid').querySelectorAll('[data-md]').forEach(b => b.onclick = async () => { const x = MYG.find(y => y.id === b.dataset.md); if (!confirm('¿Borrar «' + x.name + '»?')) return; await mgDel(x.id); await mgLoad(); renderMine(); });
+  if (!focusEl || !document.body.contains(focusEl) || screen === 'myg' && !$('myg').contains(focusEl)) setF($('mgUp'));
+}
+$('mgUp').onclick = () => $('mgFile').click();
+$('mgFile').onchange = async e => {
+  for (const f of [...e.target.files]) { const html = await f.text(); await mgPut({ id: 'up' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: f.name.replace(/\.html?$/i, '').replace(/[_-]+/g, ' ').slice(0, 40), html, t: Date.now() }); }
+  e.target.value = ''; await mgLoad(); renderMine(); toast('📁', '¡Juego añadido!', 'Ya lo puedes jugar con el mando.');
+};
+
+// ================== TIENDA ==================
+let sdGame = null, dlBusy = false;
+function openStore() { openPanel('store', renderStore); $('tabStore').classList.add('sel'); }
+function renderStore() {
+  const SC = CATALOG.filter(g => !g.classic), feat = SC.find(g => !g.soon && !cfg.owned.includes(g.id)) || SC[0];
+  const hero = $('storeHero'); hero.style.backgroundImage = feat.cover ? `url('${feat.cover}')` : 'linear-gradient(135deg,#0a2a4a,#2a0a4a)';
+  hero.innerHTML = `<div><span class="tag">${feat.soon ? 'PRÓXIMAMENTE' : cfg.owned.includes(feat.id) ? 'EN TU BIBLIOTECA' : 'NUEVO EN NOVA'}</span><h2 style="color:${feat.tcol}">${feat.title}</h2><p>${feat.desc}</p>${priceTag(feat)}</div>`;
+  hero.onclick = () => openDetail(feat);
+  $('storeGrid').innerHTML = SC.map(g => gcard(g, cfg.owned.includes(g.id) ? '<span class="own">INSTALADO</span>' : '') + priceTag(g, true) + '</button>').join('');
+  $('storeGrid').querySelectorAll('.gcard').forEach((c, k) => c.onclick = () => openDetail(SC[k]));
+  setF(hero);
+}
+function priceTag(g, small) { const t = g.soon ? 'Próximamente' : cfg.owned.includes(g.id) ? '✓ Comprado' : g.price ? `💎 ${g.price}` : 'Gratis'; return small ? `<small class="price${cfg.owned.includes(g.id) ? ' bought' : ''}">${t}</small>` : `<div class="price${cfg.owned.includes(g.id) ? ' bought' : ''}">${t}</div>`; }
+function openDetail(g) { sdGame = g; openPanel('sdet'); renderDetail(g); }
+function renderDetail(g) {
+  $('sdBg').style.backgroundImage = g.cover ? `url('${g.cover}')` : 'linear-gradient(135deg,#0a2a4a,#2a0a4a)';
+  $('sdT').textContent = g.title; $('sdT').style.color = g.tcol;
+  $('sdM').innerHTML = `<span>${g.genre}</span><span>${g.players}</span>${g.size ? `<span>${g.size}</span>` : ''}<span>🎮 Compatible con mando</span>`;
+  $('sdD').textContent = g.desc;
+  const own = cfg.owned.includes(g.id), b = $('sdBuy');
+  b.textContent = g.soon ? 'Próximamente' : own ? (running && running.id === g.id ? 'Volver al juego' : 'Jugar') : g.price ? `Comprar · 💎 ${g.price}` : 'Obtener gratis';
+  b.onclick = () => { if (g.soon) { toast('⏳', 'Todavía no está disponible', 'Lo añadiremos pronto.'); return; } if (own) launch(g); else askBuy(g); };
+  $('sdDel').style.display = own && !g.soon ? '' : 'none'; $('sdDel').onclick = () => askDel(g);
+  $('sdCtl').style.display = g.controls ? '' : 'none'; $('sdCtl').onclick = () => openControls(g);
+  $('sdTro').innerHTML = g.trophies ? g.trophies().map(t => `<i title="${t[1]}: ${t[2]}">${t[0]}</i>`).join('') : '<small style="color:var(--dim)">Se anunciarán pronto.</small>';
+  setF(b);
+}
+function askBuy(g) {
+  screen = 'dl'; $('dl').classList.add('on');
+  const can = true;
+  $('dlBox').innerHTML = `<img src="${g.tile}" alt=""><h3>${g.title}</h3><small>${can ? `Precio: 💎 ${g.price} · Tienes gemas infinitas` : `Te faltan 💎 ${g.price - cfg.credits}. Gana trofeos (50 💎 cada uno) y vuelve.`}</small><div class="yn">${can ? '<button class="big prim" id="dlYes">Comprar</button>' : ''}<button class="big" id="dlNo">${can ? 'Cancelar' : 'Vale'}</button></div>`;
+  if ($('dlYes')) $('dlYes').onclick = () => buy(g); $('dlNo').onclick = closeDl; setF($('dlYes') || $('dlNo'));
+}
+let delFrom = null, delOpen = false;
+function askDel(g) {
+  delFrom = screen; delOpen = true; screen = 'dl'; $('dl').classList.add('on');
+  $('dlBox').innerHTML = `<img src="${g.tile}" alt=""><h3>¿Desinstalar ${g.short}?</h3><small>Desaparecerá del inicio y de la Biblioteca. Puedes volver a instalarlo gratis desde la Tienda cuando quieras, y tu progreso se conserva.</small><div class="yn"><button class="big" id="dlNo">Cancelar</button><button class="big prim" id="dlYes" style="background:#ff5a5a;color:#fff">🗑 Desinstalar</button></div>`;
+  $('dlNo').onclick = () => { delOpen = false; $('dl').classList.remove('on'); screen = delFrom; if (screen === 'home') renderRow(); else if (screen === 'sdet') renderDetail(g); };
+  $('dlYes').onclick = () => { delOpen = false;
+    if (running && running.id === g.id) closeGame(true);
+    cfg.owned = cfg.owned.filter(id => id !== g.id); store(); $('dl').classList.remove('on'); K_del(g);
+  };
+  setF($('dlNo'));
+}
+function K_del(g) {
+  sfx.back(); toast('🗑', g.short + ' desinstalado', 'Lo puedes volver a instalar desde la Tienda.');
+  if (delFrom === 'sdet') { screen = 'sdet'; renderDetail(g); } else { rowSel = Math.min(rowSel, items().length - 1); goHome(); }
+}
+function closeDl() { $('dl').classList.remove('on'); screen = 'sdet'; setF($('sdBuy')); }
+function buy(g) {
+  store(); updWallet(); dlBusy = true; sfx.ok();
+  $('dlBox').innerHTML = `<img src="${g.tile}" alt=""><h3>Descargando ${g.short}…</h3><small id="dlTxt">0 %</small><div class="bar"><u id="dlBar" style="width:0%"></u></div>`;
+  let p = 0; const iv = setInterval(() => {
+    p = Math.min(100, p + 4 + Math.random() * 9); $('dlBar').style.width = p + '%'; $('dlTxt').textContent = p < 100 ? `${Math.floor(p)} % · ${g.size || ''}` : 'Instalando…';
+    if (p >= 100) { clearInterval(iv); setTimeout(() => {
+      if (!cfg.owned.includes(g.id)) cfg.owned.push(g.id); store(); dlBusy = false; sfx.buy();
+      $('dlBox').innerHTML = `<img src="${g.tile}" alt=""><h3>¡${g.short} instalado!</h3><small>Ya está en tu inicio y en la Biblioteca.</small><div class="yn"><button class="big prim" id="dlPlay">Jugar ahora</button><button class="big" id="dlOk">Más tarde</button></div>`;
+      $('dlPlay').onclick = () => { $('dl').classList.remove('on'); launch(g); }; $('dlOk').onclick = () => { closeDl(); renderDetail(g); }; setF($('dlPlay'));
+    }, 700); }
+  }, 160);
+}
+
+// ================== TROFEOS AUTOMÁTICOS ==================
+const toastQ = []; let toastBusy = false;
+function checkTrophies(quietOld) {
+  let changed = false;
+  for (const g of owned()) {
+    const list = cfg.got[g.id] || (cfg.got[g.id] = []);
+    for (const t of g.trophies()) if (t[3] && !list.includes(t[1])) {
+      list.push(t[1]); changed = true;
+      toast('🏆', 'Trofeo: ' + t[1], g.short, true);
+    }
+  }
+  if (changed) { store(); updWallet(); if (screen === 'home') renderHero(); }
+}
+
+// ================== AJUSTES ==================
+function openSettings() { openPanel('sets'); updSettings(); setF(document.querySelector('#sets button.srow')); }
+function updSettings() {
+  const p = pad || findPad();
+  $('padInfo').innerHTML = p ? `🎮 <b style="color:#fff">${shortName(p.id)}</b> · ${p.buttons.length} botones · ${isStd(p) ? 'mando estándar' : 'mando genérico'}` : 'Ningún mando detectado. Conéctalo y pulsa un botón.';
+  const m = p ? map(p) : defaults(null);
+  document.querySelectorAll('[data-map]').forEach(r => {
+    const k = r.dataset.map, v = r.querySelector('.v');
+    if (capture === k) { v.textContent = 'Pulsa el botón en el mando…'; v.classList.add('wait'); return; }
+    v.classList.remove('wait'); const list = Array.isArray(m[k]) ? m[k] : [m[k]];
+    v.textContent = p ? list.filter(i => i < p.buttons.length).map(i => symOf(p, i)).join(' o ') || symOf(p, list[0]) : '—';
+  });
+  $('sLab').querySelector('.v').textContent = { auto: 'Automático', num: 'Números 1 2 3 4 (tu mando Rainbow)', ps: 'PlayStation ✕ ○ △ □' }[cfg.labels];
+  $('sSnd').querySelector('.v').textContent = cfg.snd ? 'Sí' : 'No'; $('sMus').querySelector('.v').textContent = cfg.mus ? 'Sí' : 'No';
+  $('sCol').querySelector('.v').innerHTML = `<span style="display:inline-block;width:26px;height:26px;border-radius:50%;background:${COLS[cfg.col]};vertical-align:middle"></span>`;
+  $('sName').querySelector('.v').textContent = cfg.name;
+  updCal();
+  $('sVer').textContent = `NOVA 1.1 · ${owned().length} juegos instalados · Nivel ${level()}`;
+  if (p) { const t = isStd(p) ? SYM_STD : SYM_GEN, nm = i => { const k = Object.keys(t).find(k => t[k] === i); return k ? lab(k) : i + 1; }; $('hOk').textContent = nm(m.ok); $('hBack').textContent = nm(m.back); }
+}
+let testerN = -1;
+function renderTester(p) {
+  if (screen !== 'sets') return;
+  if (testerN !== p.buttons.length + p.axes.length * 100) { testerN = p.buttons.length + p.axes.length * 100;
+    $('tester').innerHTML = '<b style="width:100%;font-size:12px;color:var(--dim)">BOTONES</b>' + p.buttons.map((_, i) => `<i class="tb">${i + 1}</i>`).join('') + '<b style="width:100%;font-size:12px;color:var(--dim);margin-top:6px">EJES (mueve los joysticks y mira cuáles cambian)</b>' + p.axes.map((_, i) => `<i class="ta" style="min-width:96px">Eje ${i + 1}: <span>0.00</span></i>`).join(''); }
+  const tb = $('tester').querySelectorAll('.tb'), ta = $('tester').querySelectorAll('.ta');
+  p.buttons.forEach((b, i) => tb[i] && tb[i].classList.toggle('on', b.pressed));
+  p.axes.forEach((v, i) => { if (!ta[i]) return; ta[i].querySelector('span').textContent = (v >= 0 ? ' ' : '') + v.toFixed(2); ta[i].classList.toggle('on', Math.abs(v) > 0.3 && i !== 9); });
+}
+document.querySelectorAll('[data-map]').forEach(r => r.onclick = () => { const p = findPad(); if (!p) { toast('🎮', 'Sin mando', 'Conecta el mando primero.'); return; } capture = r.dataset.map; capBase = p.buttons.map(b => b.pressed); capT = performance.now() + 300; updSettings(); });
+let cal = null, dig = { ax: false, hat: 0, warned: false };
+function digCheck(p) {
+  if (isStd(p)) return;
+  const ax = p.axes; if (Math.abs(ax[0] || 0) > 0.3 && Math.abs(ax[0] || 0) < 0.97 || Math.abs(ax[1] || 0) > 0.3 && Math.abs(ax[1] || 0) < 0.97) dig.ax = true;
+  const h = ax[9]; if (h != null && Math.abs(h) <= 1.01) dig.hat++;
+  const isDig = !dig.ax && dig.hat > 400;
+  const w = $('digWarn'); w.classList.toggle('on', isDig);
+  if (isDig) w.innerHTML = '⚠️ <b>Tu mando parece estar en modo DIGITAL.</b> En ese modo el joystick izquierdo funciona como la cruceta y el <b>joystick derecho pulsa los botones 1, 2, 3 y 4</b> (por eso a la izquierda abre menús). Pulsa el <b>círculo del centro (ANALOG)</b>: se encenderá una luz roja y los dos joysticks funcionarán bien.';
+  if (isDig && !dig.warned && screen !== 'game') { dig.warned = true; toast('⚠️', 'Activa el modo ANALOG del mando', 'Pulsa el círculo del centro: se enciende una luz roja y el joystick derecho moverá la cámara.'); }
+  if (dig.ax && dig.warned) { dig.warned = false; toast('✅', '¡Modo ANALOG activado!', 'El joystick derecho ya mueve la cámara.'); dig.hat = -1e9; }
+}
+$('sCal').onclick = () => { const p = findPad(); if (!p) { toast('🎮', 'Sin mando', 'Conecta el mando primero.'); return; } cal = { step: 'x', base: p.axes.slice(), bb: p.buttons.map(b => b.pressed), t: performance.now() + 400 }; updCal(); };
+function updCal(txt) { const v = $('calV'); if (cal) { v.classList.add('wait'); v.textContent = txt || (cal.step === 'x' ? 'Mueve el joystick DERECHO hacia la DERECHA…' : 'Ahora muévelo hacia ABAJO…'); return; } v.classList.remove('wait');
+  const p = pad || findPad(); if (!p) { v.textContent = '—'; return; } const c = (JSON.parse(localStorage.getItem('novaAxes') || '{}'))[p.id] || {}; const rs = window.NovaPad ? NovaPad.right(p) : { x: 0, y: 0 };
+  v.textContent = (c.x != null ? `Calibrado (ejes ${c.x + 1} y ${c.y + 1})` : 'Automático') + ` · ahora: X ${rs.x.toFixed(1)} · Y ${rs.y.toFixed(1)}`; }
+function doCal(p) {
+  if (!cal || performance.now() < cal.t) { if (cal) { cal.base = p.axes.slice(); cal.bb = p.buttons.map(b => b.pressed); } return; }
+  if (p.buttons.some((b, i) => b.pressed && !cal.bb[i])) { cal = null; updCal(); toast('⚠️', 'Has pulsado un botón', 'Si al mover el joystick derecho se pulsan botones, activa el modo ANALOG (círculo del centro) y vuelve a calibrar.'); return; }
+  let best = -1, bd = 0.5; p.axes.forEach((v, i) => { if (i < 2 || i === 9) return; const d = Math.abs(v - cal.base[i]); if (d > bd && Math.abs(cal.base[i]) < 0.3) { bd = d; best = i; } });
+  if (best < 0) return;
+  const sign = Math.sign(p.axes[best] - cal.base[best]) || 1, db = JSON.parse(localStorage.getItem('novaAxes') || '{}'), c = db[p.id] = db[p.id] || {};
+  if (cal.step === 'x') { c.x = best; c.ix = sign; cal = { step: 'y', base: p.axes.slice(), bb: p.buttons.map(b => b.pressed), t: performance.now() + 900, x: best }; localStorage.setItem('novaAxes', JSON.stringify(db)); sfx.ok(); updCal('¡Bien! Suelta el joystick y luego muévelo hacia ABAJO…'); return; }
+  if (best === cal.x) return;
+  c.y = best; c.iy = sign; localStorage.setItem('novaAxes', JSON.stringify(db)); cal = null; sfx.buy(); updCal(); toast('🎮', 'Joystick derecho calibrado', 'Ya mueve la cámara en todos los juegos.'); lock = performance.now() + 600;
+}
+$('sPadReset').onclick = () => { const p = findPad(); if (p) { delete cfg.pads[p.id]; try { const db = JSON.parse(localStorage.getItem('novaAxes') || '{}'); delete db[p.id]; localStorage.setItem('novaAxes', JSON.stringify(db)); } catch (e) {} } store(); updSettings(); toast('🎮', 'Botones restablecidos', ''); };
+$('sLab').onclick = () => { cfg.labels = { auto: 'num', num: 'ps', ps: 'auto' }[cfg.labels]; store(); updSettings(); };
+$('sSnd').onclick = () => { cfg.snd = !cfg.snd; store(); updSettings(); };
+$('sMus').onclick = () => { cfg.mus = !cfg.mus; store(); updSettings(); musicLevel(); };
+$('sFull').onclick = () => { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch (e) {} };
+$('sCol').onclick = () => { cfg.col = (cfg.col + 1) % COLS.length; store(); updSettings(); meUpd(); };
+$('sName').onclick = () => { const n = prompt('Nombre del jugador:', cfg.name); if (n && n.trim()) { cfg.name = n.trim().slice(0, 16); if (who !== 'Invitado') who = cfg.name; store(); updSettings(); meUpd(); } };
+$('tabHome').onclick = goHome; $('tabLib').onclick = () => { openPanel('lib', renderLib); }; $('tabStore').onclick = openStore; $('tabClassic').onclick = () => openClassics();
+$('icoSet').onclick = openSettings; $('icoTro').onclick = () => { const g = items()[rowSel].g || owned()[0]; openTrophies(g); };
+$('icoOff').onclick = () => { if (location.protocol === 'file:' || location.port === '47821') { sfx.back(); if (running) closeGame(true); setTimeout(() => { try { window.close(); } catch (e) {} }, 300); return; } sfx.back(); if (running) closeGame(true); show('boot'); $('boot').classList.remove('go'); setTimeout(() => $('boot').classList.add('go'), 400); };
+$('bPlay').onclick = () => { const it = items()[rowSel]; if (it.type === 'game') launch(it.g); };
+$('bCtl').onclick = () => { const it = items()[rowSel]; if (it.type === 'game') openControls(it.g); };
+$('bDel').onclick = () => { const it = items()[rowSel]; if (it.type === 'game') askDel(it.g); };
+$('bMore').onclick = () => { const it = items()[rowSel]; if (it.type === 'game') openTrophies(it.g); };
+
+
+// ================== MI MÚSICA ==================
+let playKind = null, SONGS = [], queue = [], curSong = null, curUrl = null;
+const player = new Audio(); player.preload = 'auto';
+if (cfg.musHome == null) cfg.musHome = true; if (cfg.musGame == null) cfg.musGame = true; if (!cfg.gvol) cfg.gvol = 'bajo'; if (cfg.myVol == null) cfg.myVol = 0.8;
+let dbP = null;
+function idb() { if (!dbP) dbP = new Promise((res, rej) => { const r = indexedDB.open('novaMusica', 1); r.onupgradeneeded = () => r.result.createObjectStore('songs', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); return dbP; }
+async function loadSongs() { try { const db = await idb(); SONGS = await new Promise(res => { const out = [], c = db.transaction('songs').objectStore('songs').openCursor(); c.onsuccess = e => { const k = e.target.result; if (k) { out.push(k.value); k.continue(); } else res(out); }; c.onerror = () => res(out); }); SONGS.sort((a, b) => a.t - b.t); } catch (e) { SONGS = []; } renderMusic(); }
+async function putSong(sg) { const db = await idb(); await new Promise(r => { const tx = db.transaction('songs', 'readwrite'); tx.objectStore('songs').put(sg); tx.oncomplete = r; tx.onerror = r; }); }
+async function delSong(id) { const db = await idb(); await new Promise(r => { const tx = db.transaction('songs', 'readwrite'); tx.objectStore('songs').delete(id); tx.oncomplete = r; tx.onerror = r; }); }
+const listFor = k => SONGS.filter(s => k === 'home' ? s.home : s.game);
+function wantKind() {
+  if (screen === 'boot' || screen === 'user') return null;
+  if (running && (screen === 'game' || screen === 'quick' || screen === 'loading' || screen === 'ctls')) return cfg.musGame && listFor('game').length ? 'game' : null;
+  return cfg.musHome && listFor('home').length ? 'home' : null;
+}
+function gameVol() { return playKind === 'game' ? ({ bajo: 0.25, apagado: 0, normal: 1 })[cfg.gvol] : 1; }
+function applyGameVol() {
+  const v = running && running.id === 'turbo' && playKind === 'game' && cfg.gvol !== 'apagado' ? 1 : gameVol();
+  try { localStorage.setItem('novaGameVol', String(v)); localStorage.setItem('novaNoGameMusic', playKind === 'game' ? '1' : '0'); } catch (e) {}
+  try { const w = frameWin(); if (w && w.__novaSetVol) w.__novaSetVol(v); } catch (e) {}
+}
+function syncMusic() {
+  const k = wantKind();
+  if (k !== playKind) {
+    playKind = k; applyGameVol(); musicLevel();
+    if (!k) { player.pause(); return; }
+    queue = []; nextSong(true);
+  }
+}
+function nextSong(quiet) {
+  const list = playKind ? listFor(playKind) : listFor('home'); if (!list.length) return;
+  if (!queue.length) { queue = list.slice().sort(() => Math.random() - 0.5); if (curSong && queue.length > 1 && queue[0].id === curSong.id) queue.push(queue.shift()); }
+  curSong = queue.shift(); if (curUrl) URL.revokeObjectURL(curUrl); curUrl = URL.createObjectURL(curSong.blob);
+  player.src = curUrl; player.volume = cfg.myVol; player.play().catch(() => {});
+  if (!quiet || screen !== 'game') toast('🎵', curSong.name, playKind === 'game' ? 'Tu música en el juego' : 'Tu música');
+  renderMusicNow();
+}
+player.onended = () => { if (playKind) nextSong(); };
+function renderMusicNow() { const n = $('mNow'); if (n) n.textContent = curSong && !player.paused ? 'Suena: ' + curSong.name.slice(0, 40) : ''; }
+function renderMusic() {
+  $('mHome').querySelector('.v').textContent = cfg.musHome ? 'Sí' : 'No'; $('mGame').querySelector('.v').textContent = cfg.musGame ? 'Sí' : 'No';
+  $('mGVol').querySelector('.v').textContent = { bajo: 'Bajito (se oyen los efectos)', apagado: 'Apagado', normal: 'Normal' }[cfg.gvol] + ' · en Turbo Total se quita solo su música';
+  $('mVol').querySelector('.v').textContent = Math.round(cfg.myVol * 100) + ' %';
+  $('mList').innerHTML = SONGS.length ? SONGS.map(sg => `<div class="srow" style="gap:10px"><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🎵 ${sg.name.replace(/</g, '&lt;')}</span>
+    <button class="big" style="height:38px;padding:0 16px;font-size:14px" data-mp="${sg.id}">▶ Probar</button>
+    <button class="big" style="height:38px;padding:0 16px;font-size:14px;${sg.home ? 'background:#3d8bff' : ''}" data-mh="${sg.id}">Inicio ${sg.home ? '✓' : '✗'}</button>
+    <button class="big" style="height:38px;padding:0 16px;font-size:14px;${sg.game ? 'background:#3d8bff' : ''}" data-mg="${sg.id}">Juegos ${sg.game ? '✓' : '✗'}</button>
+    <button class="big" style="height:38px;padding:0 14px;font-size:14px" data-md="${sg.id}">🗑</button></div>`).join('') : '<p style="color:var(--dim)">Todavía no has subido ninguna canción.</p>';
+  const by = id => SONGS.find(x => x.id === id);
+  $('mList').querySelectorAll('[data-mp]').forEach(b => b.onclick = () => { const sg = by(b.dataset.mp); playKind = playKind || 'home'; queue = [sg]; nextSong(); });
+  $('mList').querySelectorAll('[data-mh]').forEach(b => b.onclick = async () => { const sg = by(b.dataset.mh); sg.home = !sg.home; await putSong(sg); renderMusic(); refocus(b.dataset.mh, 'mh'); });
+  $('mList').querySelectorAll('[data-mg]').forEach(b => b.onclick = async () => { const sg = by(b.dataset.mg); sg.game = !sg.game; await putSong(sg); renderMusic(); refocus(b.dataset.mg, 'mg'); });
+  $('mList').querySelectorAll('[data-md]').forEach(b => b.onclick = async () => { const sg = by(b.dataset.md); if (!confirm('¿Borrar «' + sg.name + '»?')) return; await delSong(sg.id); if (curSong && curSong.id === sg.id) { player.pause(); curSong = null; playKind = null; } await loadSongs(); });
+  renderMusicNow();
+}
+function refocus(id, k) { const el = $('mList').querySelector(`[data-${k}="${id}"]`); if (el && screen === 'musp') setF(el); }
+$('mUp').onclick = () => $('mFile').click();
+$('mFile').onchange = async e => {
+  const files = [...e.target.files]; if (!files.length) return; toast('🎵', 'Guardando ' + files.length + (files.length > 1 ? ' canciones…' : ' canción…'), '');
+  for (const f of files) { await putSong({ id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: f.name.replace(/\.[a-z0-9]+$/i, '').replace(/[_]+/g, ' '), blob: f, home: true, game: true, t: Date.now() }); }
+  e.target.value = ''; await loadSongs(); toast('🎵', '¡Canciones guardadas!', 'Ya suenan en el inicio y en los juegos.'); playKind = null; syncMusic();
+};
+$('mHome').onclick = () => { cfg.musHome = !cfg.musHome; store(); renderMusic(); };
+$('mGame').onclick = () => { cfg.musGame = !cfg.musGame; store(); renderMusic(); };
+$('mGVol').onclick = () => { cfg.gvol = { bajo: 'apagado', apagado: 'normal', normal: 'bajo' }[cfg.gvol]; store(); renderMusic(); applyGameVol(); };
+$('mVol').onclick = () => { cfg.myVol = cfg.myVol >= 1 ? 0.2 : Math.round((cfg.myVol + 0.2) * 10) / 10; player.volume = cfg.myVol; store(); renderMusic(); };
+$('mNext').onclick = () => { if (!playKind) { playKind = wantKind() || 'home'; } nextSong(); };
+$('icoMus').onclick = () => { openPanel('musp', renderMusic); setF($('mUp')); };
+$('qSong').onclick = () => { if (playKind === 'game') nextSong(); else toast('🎵', 'Sin música propia', 'Sube canciones en «Mi música» (🎵 arriba en el inicio).'); };
+setInterval(syncMusic, 400); loadSongs();
+
+// ================== JUGAR ==================
+let quickOpen = false, playStart = 0;
+function launch(g) {
+  if (g.nativeLaunch) { g.nativeLaunch(); return; }
+  if (running && running.id === g.id) { resumeGame(); return; }
+  if (running) closeGame(true);
+  sfx.intro(); const L = $('launch'); L.classList.remove('on');
+  L.innerHTML = `<div class="lbg" style="background-image:url('${g.cover}')"></div><div class="lring"></div><div class="lring r2"></div><div class="lring r3"></div><div class="llogo">NOVA</div><div class="lline"></div>
+    <div class="lcard"><div class="lcover" style="background-image:url('${g.tile}')"></div><div class="t" style="color:${g.tcol}">${g.title}</div><small>PREPARANDO EL JUEGO</small><div class="lbar"><u></u></div></div>`;
+  void L.offsetWidth; L.classList.add('on'); const launchT = performance.now();
+  cfg.last[g.id] = Date.now(); store();
+  running = g; document.body.classList.add('playing'); for (const s of PANELS) $(s).classList.remove('on'); screen = 'loading';
+  frame = document.createElement('iframe'); frame.id = 'frame'; frame.allow = 'gamepad; autoplay'; frame.src = g.file; $('gameWrap').appendChild(frame);
+  frame.onload = () => {
+    try { const w = frameWin(); origGet = w.__novaRealPads || w.navigator.getGamepads.bind(w.navigator); if (!w.__novaBridge) w.navigator.getGamepads = padOverride(w, origGet);
+      const hookSub = () => { for (const f of w.document.querySelectorAll('iframe')) { try { const cw = f.contentWindow; if (cw && !cw.__novaHooked && !cw.__novaBridge) { cw.__novaHooked = true; cw.navigator.getGamepads = padOverride(cw, cw.navigator.getGamepads.bind(cw.navigator)); } } catch (e) {} } }; hookSub(); clearInterval(window.__novaHk); window.__novaHk = setInterval(hookSub, 1000);
+      w.addEventListener('keydown', e => { if (e.code === 'Tab' || e.code === 'Home') { e.preventDefault(); openQuick(); } }, true);
+      w.addEventListener('mousemove', showExit);
+    } catch (e) { origGet = null; }
+    if (!g.selfPad) sendAdapt(g);
+    setTimeout(() => { $('launch').classList.remove('on'); $('gameWrap').classList.add('on'); screen = 'game'; musicLevel(); focusGame(); const p = pad || findPad(); toast('🎮', g.short, numScheme() ? 'Para salir pulsa el cuadradito ■ del centro del mando (o Tab).' : `Para salir pulsa ${isStd(p) ? 'SELECT o el botón PS' : 'SELECT'} (o la tecla Tab).`); showExit(); }, Math.max(900, 3600 - (performance.now() - launchT)));
+  };
+}
+let exitT = 0;
+function exitLabel() { const n = numScheme(); $('exitK').textContent = n ? '■' : 'SELECT'; $('exitTxt').textContent = n ? 'Pulsa el cuadradito para salir' : 'Salir · menú NOVA'; }
+function showExit() { exitLabel(); document.body.classList.add('showExit'); clearTimeout(exitT); exitT = setTimeout(() => document.body.classList.remove('showExit'), 2500); }
+addEventListener('mousemove', () => { if (screen === 'game') showExit(); });
+$('exitBtn').onclick = () => openQuick();
+function focusGame() { try { frame.focus(); frameWin().focus(); } catch (e) {} }
+function muteGamePad(on) { try { frame.contentWindow.postMessage({ nova: 'mute', on: !!on }, '*'); } catch (e) {} try { const w = frameWin(); w.__novaMuted = !!on; if (on) { if (!w.__realGet) w.__realGet = w.navigator.getGamepads; w.navigator.getGamepads = () => []; } else if (w.__realGet) { w.navigator.getGamepads = w.__realGet; w.__realGet = null; } } catch (e) {} }
+function openQuick(silent) {
+  if (!running) return; quickOpen = true; muteGamePad(true); window.focus();
+  try { const d = frameWin().document; if (d.pointerLockElement) d.exitPointerLock(); } catch (e) {}
+  $('qTitle').textContent = running.title + ' · MENÚ DE NOVA'; $('gameWrap').classList.add('on');
+  $('quick').classList.add('on'); screen = 'quick'; setF($('qBack')); if (!silent) sfx.ok(); lock = performance.now() + 300;
+}
+function closeQuick() { quickOpen = false; $('quick').classList.remove('on'); muteGamePad(false); if (running) { screen = 'game'; $('gameWrap').classList.add('on'); document.body.classList.add('playing'); focusGame(); } lock = performance.now() + 300; }
+function resumeGame() { for (const s of PANELS) $(s).classList.remove('on'); $('gameWrap').classList.add('on'); document.body.classList.add('playing'); closeQuick(); musicLevel(); }
+$('qBack').onclick = closeQuick;
+$('qCtl').onclick = () => openControls(running, true);
+$('qHome').onclick = () => { quickOpen = false; $('quick').classList.remove('on'); $('gameWrap').classList.remove('on'); document.body.classList.remove('playing'); muteGamePad(true); goHome(); toast('⏸', running.short + ' sigue abierto', 'Elige el juego y pulsa «Volver al juego».'); };
+$('qClose').onclick = () => { closeGame(); goHome(); };
+function closeGame(silent) {
+  quickOpen = false; $('quick').classList.remove('on'); $('gameWrap').classList.remove('on'); document.body.classList.remove('playing', 'showExit');
+  if (frame) { try { frame.src = 'about:blank'; } catch (e) {} frame.remove(); } frame = null; origGet = null;
+  if (!silent && running) toast('👋', 'Has salido de ' + running.short, 'Tu progreso está guardado.'); running = null; musicLevel(); checkTrophies();
+}
+
+// ================== ARRANQUE Y BUCLE ==================
+function bootPress() {
+  if (screen !== 'boot') return; audio(); sfx.boot();
+  if (location.protocol === 'file:') try { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
+  $('boot').classList.remove('on'); screen = 'user'; setTimeout(() => { show('user'); renderUser(); }, 500);
+}
+// ===== Modo «solo mando» o «teclado y ratón» =====
+const ALLOW = '#inBtn, #mUp, #mFile, #mgUp, #mgFile';
+function inputUpd() {
+  try { localStorage.setItem('novaInput', cfg.input); } catch (e) {}
+  document.body.classList.toggle('mando', cfg.input === 'mando');
+  $('inBtn').innerHTML = cfg.input === 'mando' ? '🎮 <b>Solo mando</b> · clic aquí para jugar con teclado y ratón' : '⌨️🖱️ <b>Teclado y ratón</b> · clic aquí para volver a solo mando';
+}
+$('inBtn').onclick = e => { e.stopPropagation(); cfg.input = cfg.input === 'mando' ? 'teclado' : 'mando'; store(); inputUpd(); audio(); sfx.ok();
+  toast(cfg.input === 'mando' ? '🎮' : '⌨️', cfg.input === 'mando' ? 'Modo solo mando' : 'Modo teclado y ratón', cfg.input === 'mando' ? 'El teclado y el ratón quedan bloqueados.' : 'Flechas e Intro para moverte, clic para elegir. En los juegos: sus teclas de siempre. Tab abre el menú de NOVA.');
+  if (cfg.input === 'teclado' && screen === 'boot') bootPress(); };
+let lockMsgT = 0;
+for (const t of ['keydown', 'keyup', 'keypress', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'wheel', 'pointerdown', 'pointerup', 'touchstart'])
+  addEventListener(t, e => {
+    if (!e.isTrusted || cfg.input !== 'mando') return;
+    if (e.target && e.target.closest && e.target.closest(ALLOW)) return;
+    if (t === 'keydown' || t === 'mousedown') { audio(); if (performance.now() > lockMsgT) { lockMsgT = performance.now() + 6000; toast('🎮', 'Modo solo mando', 'Usa el mando. Para teclado y ratón, haz clic abajo a la izquierda.'); } }
+    e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
+  }, { capture: true, passive: false });
+inputUpd();
+addEventListener('click', () => { audio(); if (screen === 'boot') bootPress(); }, true);
+addEventListener('keydown', e => {
+  audio(); if (screen === 'boot') { bootPress(); return; }
+  const k = e.key;
+  if ((k === 'Tab' || k === 'Home') && running) { e.preventDefault(); if (screen === 'quick') closeQuick(); else if (screen === 'game') openQuick(); else resumeGame(); return; }
+  if (screen === 'game') return;
+  if (k === 'ArrowLeft') move(-1, 0); else if (k === 'ArrowRight') move(1, 0); else if (k === 'ArrowUp') move(0, -1); else if (k === 'ArrowDown') move(0, 1);
+  else if (k === 'Enter' || k === ' ') { e.preventDefault(); accept(); } else if (k === 'Escape' || k === 'Backspace') back();
+  if (k.startsWith('Arrow') || k === 'Tab') e.preventDefault();
+});
+let lastT = performance.now(), troT = 0;
+function tick() {
+  requestAnimationFrame(tick);
+  const nowT = performance.now(), dt = Math.min(0.1, (nowT - lastT) / 1000); lastT = nowT;
+  if (screen === 'game' && running) { cfg.time[running.id] = (cfg.time[running.id] || 0) + dt; }
+  troT -= dt; if (troT <= 0 && screen !== 'boot' && screen !== 'user') { troT = 3; checkTrophies(); store(); }
+  readPad();
+  if (!pad || performance.now() < lock || capture || cal) return;
+  if (screen === 'boot') { if (hit('any')) bootPress(); return; }
+  if (hit('menu') && running) { if (screen === 'game') openQuick(); else if (screen === 'quick') closeQuick(); else if (screen === 'ctls' && ctlFromGame) back(); else resumeGame(); lock = performance.now() + 400; return; }
+  if (screen === 'game' || screen === 'loading') return;
+  const dx = cur.left ? -1 : cur.right ? 1 : 0, dy = cur.up ? -1 : cur.down ? 1 : 0, fresh = hit('left') || hit('right') || hit('up') || hit('down');
+  rep -= dt; if ((dx || dy) && (fresh || rep <= 0)) { move(dx, dy); rep = fresh ? 0.38 : 0.14; }
+  if (hit('ok')) accept();
+  if (hit('back')) back();
+}
+let toastT = 0;
+function toast(i, b, s, tro) { toastQ.push([i, b, s, tro]); if (!toastBusy) nextToast(); }
+function nextToast() {
+  const n = toastQ.shift(); const t = $('toast'); if (!n) { toastBusy = false; t.classList.remove('on'); return; }
+  toastBusy = true; t.querySelector('.i').textContent = n[0]; t.querySelector('b').textContent = n[1]; t.querySelector('small').textContent = n[2] || ''; t.classList.toggle('tro', !!n[3]); t.classList.add('on');
+  if (n[3]) sfx.trophy();
+  clearTimeout(toastT); toastT = setTimeout(() => { t.classList.remove('on'); setTimeout(nextToast, 450); }, 3000);
+}
+function clock() { const d = new Date(); $('clock').textContent = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); }
+setInterval(clock, 5000); clock(); updWallet();
+for (const g of CATALOG) for (const u of [g.cover, g.tile]) if (u) { const im = new Image(); im.src = u; }
+setTimeout(() => $('boot').classList.add('go'), 200);
+tick();
+if (location.hash === '#debug') window.__nova = { get screen() { return screen; }, get running() { return running; }, openQuick, closeQuick, move, accept, back, cfg, get frame() { return frame; }, openStore, openControls, CATALOG, launch: id => launch(CATALOG.find(g => g.id === id)) };
+}
+</script>
+</body>
+</html>
