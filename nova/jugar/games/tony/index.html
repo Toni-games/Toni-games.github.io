@@ -3344,7 +3344,7 @@ const G = { mode: 'loading', paused: false, time: 17 * 60 + 20, money: 0, story:
 const OPTS = { q: 1, sens: 1, invY: false, retro: false, touch: 'auto', vol: { master: 0.9, music: 0.75, sfx: 0.85, amb: 0.6 } };
 const TC_LITE = !!window.NOVA_LITE;   // versión básica de NOVA (Windows XP): calidad mínima
 try { const o = JSON.parse(localStorage.getItem('tonycity_opts') || 'null'); if (o) Object.assign(OPTS, o); } catch (e) { }
-if (TC_LITE) { OPTS.q = 0; OPTS.retro = true; }   // XP: calidad baja y resolución retro
+if (TC_LITE) { OPTS.q = 0; OPTS.retro = false; }   // XP: calidad baja y resolución retro
 function saveOpts() { try { localStorage.setItem('tonycity_opts', JSON.stringify(OPTS)); } catch (e) { } }
 let camShakeV = 0; function camShake(a) { camShakeV = Math.min(1.2, camShakeV + a); }
 // ---------------- entrada ----------------
