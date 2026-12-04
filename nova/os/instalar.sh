@@ -15,6 +15,7 @@ paso 2 "Instalando la pantalla y el sonido"
 apt-get install -y --no-install-recommends xserver-xorg-core xserver-xorg-input-libinput xserver-xorg-video-fbdev \
   xinit x11-xserver-utils unclutter feh libgl1-mesa-dri mesa-utils python3 unzip wget ca-certificates \
   pulseaudio alsa-utils fonts-dejavu-core fonts-noto-color-emoji dbus-x11 zram-tools plymouth plymouth-themes
+apt-get install -y --no-install-recommends fonts-symbola || true   # símbolos de la interfaz (⏻, ⛶...) que no traen las otras fuentes
 paso 3 "Instalando el navegador de la consola"
 apt-get install -y --no-install-recommends chromium || apt-get install -y --no-install-recommends firefox-esr
 paso 4 "Descargando NOVA"
