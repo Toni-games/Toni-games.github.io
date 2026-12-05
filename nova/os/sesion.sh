@@ -10,7 +10,7 @@ for c in Master PCM Speaker Headphone; do amixer -q sset "$c" 90% unmute 2>/dev/
 # Resolución interna más baja (640x376): la tarjeta gráfica la amplía a toda la pantalla gratis,
 # y Chromium dibuja 2,5 veces menos píxeles. La consola se sigue viendo con el mismo tamaño.
 ESCALA=1
-if [ ! -f ~/.nova-res-alta ]; then
+if [ -f ~/.nova-res-baja ]; then   # desactivado por defecto: en algunos portátiles deja la pantalla en negro
   OUT=$(xrandr 2>/dev/null | awk '/ connected/{print $1; exit}')
   if [ -n "$OUT" ]; then
     ML=$(cvt 640 376 60 2>/dev/null | awk '/Modeline/{for(i=3;i<=NF;i++) printf "%s ", $i}')
