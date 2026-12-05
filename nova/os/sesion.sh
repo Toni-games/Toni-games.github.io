@@ -1,5 +1,6 @@
 #!/bin/bash
-# NOVA OS: lo que se ejecuta al arrancar la pantalla (sin escritorio, solo la consola)
+# NOVA OS: sesión gráfica (sin escritorio, solo la consola)
+LOG=~/.nova-chromium.log
 xset s off; xset -dpms; xset s noblank
 xsetroot -solid '#05070f' 2>/dev/null
 command -v feh >/dev/null && { feh -F -Z --hide-pointer -B black /opt/nova/logo.png & LOGO=$!; }
@@ -9,17 +10,33 @@ for c in Master PCM Speaker Headphone; do amixer -q sset "$c" 90% unmute 2>/dev/
 DIR="http://127.0.0.1:8080/index.html?lite=1&os=1"
 for i in $(seq 1 40); do wget -q -T 1 -t 1 -O /dev/null http://127.0.0.1:8080/index.html && break; sleep 0.5; done
 ( sleep 120; [ -n "$LOGO" ] && kill $LOGO 2>/dev/null ) &
+# Vigilante: si se acaba la memoria (1 GB), cierra Chromium antes de que se congele todo el portátil
+( while sleep 2; do
+    a=$(awk '/MemAvailable/{m=$2} /SwapFree/{s=$2} END{print int((m+s)/1024)}' /proc/meminfo)
+    if [ "$a" -lt 90 ]; then echo "$(date +%T) poca memoria (${a} MB): cierro Chromium" >> "$LOG"; pkill -9 -f /usr/lib/chromium; sleep 15; fi
+  done ) &
+BASE="--kiosk --start-fullscreen --noerrdialogs --disable-infobars --no-first-run --no-default-browser-check --test-type
+ --disable-session-crashed-bubble --password-store=basic --autoplay-policy=no-user-gesture-required --disable-gpu
+ --disable-extensions --disable-background-networking --disable-component-update --disable-sync --disable-default-apps
+ --disable-features=Translate,MediaRouter,OptimizationHints,AutofillServerCommunication --renderer-process-limit=1
+ --disk-cache-size=16777216 --js-flags=--max-old-space-size=160 --check-for-update-interval=31536000"
+MODOS=("" "--no-zygote --no-sandbox" "--single-process --no-sandbox")
+fallos=0
 while true; do
+  m=$(( fallos < 2 ? fallos : 2 )); [ $fallos -ge 2 ] && m=$(( fallos >= 4 ? 2 : 1 ))
   if command -v chromium >/dev/null; then
     rm -f ~/.config/chromium/Singleton* 2>/dev/null
     sed -i 's/"exited_cleanly":false/"exited_cleanly":true/; s/"exit_type":"[^"]*"/"exit_type":"Normal"/' ~/.config/chromium/Default/Preferences 2>/dev/null
-    chromium --kiosk --start-fullscreen --noerrdialogs --disable-infobars --no-first-run --no-default-browser-check \
-      --disable-session-crashed-bubble --disable-translate --password-store=basic --disable-features=Translate,MediaRouter \
-      --autoplay-policy=no-user-gesture-required --disable-gpu \
-      --renderer-process-limit=2 --disk-cache-size=33554432 --check-for-update-interval=31536000 "$DIR" 2>&1 | tail -n 40 > ~/.nova-chromium.log
+    echo "$(date +%T) abro Chromium (modo $m) memoria: $(free -m | awk '/Mem/{print $7}') MB" >> "$LOG"
+    t0=$(date +%s); chromium $BASE ${MODOS[$m]} "$DIR" >> "$LOG" 2>&1; rc=$?
   else
-    firefox-esr --kiosk "$DIR"
+    t0=$(date +%s); firefox-esr --kiosk "$DIR" >> "$LOG" 2>&1; rc=$?
   fi
+  dur=$(( $(date +%s) - t0 ))
+  echo "$(date +%T) se ha cerrado tras ${dur}s (codigo $rc)" >> "$LOG"
   [ -n "$LOGO" ] && kill $LOGO 2>/dev/null; LOGO=
-  sleep 1
+  if [ $dur -lt 90 ]; then fallos=$((fallos+1)); else fallos=0; fi
+  tail -n 400 "$LOG" > "$LOG.t" 2>/dev/null && mv "$LOG.t" "$LOG"
+  [ $fallos -ge 6 ] && exit 1     # tras 6 fallos seguidos se cierra para que se vea el error en pantalla
+  sleep 2
 done
