@@ -149,8 +149,9 @@
       ac = new (window.AudioContext || window.webkitAudioContext)();
       const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.connect(ac.destination);
       master = ac.createGain(); master.gain.value = 0.6; master.connect(comp);
+      if (!window.NOVA_LITE) { // la reverb gasta mucho procesador: en ordenadores lentos se quita
       const len = ac.sampleRate * 1.8, ir = ac.createBuffer(2, len, ac.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.5); }
-      const conv = ac.createConvolver(); conv.buffer = ir; const send = ac.createGain(); send.gain.value = 0.22; master.connect(send); send.connect(conv); conv.connect(comp);
+      const conv = ac.createConvolver(); conv.buffer = ir; const send = ac.createGain(); send.gain.value = 0.22; master.connect(send); send.connect(conv); conv.connect(comp); }
       musG = ac.createGain(); musG.gain.value = 0.2; musG.connect(master); K.ac = ac; K.master = master;
     } catch (e) {}
   };

@@ -4,7 +4,12 @@
   const vol = () => { try { const v = parseFloat(localStorage.getItem('novaGameVol')); return isNaN(v) ? 1 : v; } catch (e) { return 1; } };
   const gains = [];
   const Base = window.AudioContext || window.webkitAudioContext; if (!Base) return;
+  let liteA = /[?&]lite=1/.test(location.search);
+  try { if (!liteA && window.top !== window) liteA = /[?&]lite=1/.test(window.top.location.search); } catch (e) {}
+  try { if (!liteA) liteA = localStorage.getItem('novaLite') === '1'; } catch (e) {}
   class NovaCtx extends Base {
+    // En ordenadores lentos: búfer de sonido más grande para que la música no se corte
+    constructor(o) { super(liteA ? Object.assign({ latencyHint: 'playback' }, o || {}) : o); }
     get destination() {
       if (!this.__ng) { const real = super.destination; this.__ng = this.createGain(); this.__ng.gain.value = vol(); this.__ng.connect(real); gains.push(this.__ng); }
       return this.__ng;

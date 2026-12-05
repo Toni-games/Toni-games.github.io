@@ -5,6 +5,9 @@ xset s off; xset -dpms; xset s noblank
 xsetroot -solid '#05070f' 2>/dev/null
 command -v feh >/dev/null && { feh -F -Z --hide-pointer -B black /opt/nova/logo.png & LOGO=$!; }
 unclutter -idle 2 -root &
+# sonido sin cortes en un procesador lento: búfer más grande y prioridad alta
+mkdir -p ~/.config/pulse; printf 'default-fragments = 6\ndefault-fragment-size-msec = 25\nhigh-priority = yes\nnice-level = -11\nrealtime-scheduling = yes\nresample-method = trivial\n' > ~/.config/pulse/daemon.conf
+pulseaudio -k 2>/dev/null; sleep 0.5
 pulseaudio --start --exit-idle-time=-1 2>/dev/null
 for c in Master PCM Speaker Headphone; do amixer -q sset "$c" 90% unmute 2>/dev/null; done
 # Resolución interna más baja (640x376): la tarjeta gráfica la amplía a toda la pantalla gratis,
@@ -31,7 +34,7 @@ for i in $(seq 1 40); do wget -q -T 1 -t 1 -O /dev/null http://127.0.0.1:8080/in
 BASE="--kiosk --start-fullscreen --noerrdialogs --disable-infobars --no-first-run --no-default-browser-check --test-type
  --disable-session-crashed-bubble --password-store=basic --autoplay-policy=no-user-gesture-required --disable-gpu
  --disable-extensions --disable-background-networking --disable-component-update --disable-sync --disable-default-apps
- --disable-features=Translate,MediaRouter,OptimizationHints,AutofillServerCommunication --renderer-process-limit=1 --num-raster-threads=2 --disable-smooth-scrolling
+ --disable-features=Translate,MediaRouter,OptimizationHints,AutofillServerCommunication --renderer-process-limit=1 --num-raster-threads=2 --disable-smooth-scrolling --audio-buffer-size=2048
  --disk-cache-size=16777216 --js-flags=--max-old-space-size=160 --check-for-update-interval=31536000"
 MODOS=("" "--no-zygote --no-sandbox" "--single-process --no-sandbox")
 fallos=0

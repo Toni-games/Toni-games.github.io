@@ -10,7 +10,7 @@ const bodyRots = SKINS.map(([a, b]) => R.rots(R.spr([
 ], { h: '#0b0b16', s: '#e8b796', a, b, g: '#333c57' }), 32));
 const treeS = R.spr([
   '.....gggggg.....', '...gggllggggg...', '..gglllggggggg..', '.ggllgggggggdgg.', '.gllggggggggdgg.', 'gglggggggggggddg', 'ggggggggggggddgg', 'gggggggggggdddgg', 'gggggggggdddddgg', '.ggggggdddddddg.', '.gggggddddddddg.', '..gggddddddddg..', '...gdddddddgg...', '.....gggggg.....'
-], { g: '#38b764', l: '#a7f070', d: '#257179' });
+], { g: '#1f8a55', l: '#5fcf6a', d: '#145c3f' });
 const rockS = R.spr(['....ssss....', '..sslllsss..', '.slllssssss.', 'slllsssssdds', 'sllssssssdds', 'ssssssssddds', '.ssssssdddd.', '..ssdddddd..'], { s: '#94b0c2', l: '#c2d3e0', d: '#566c86' });
 const chestS = R.spr(['.yyyyyyyyyy.', 'yooooooooooy', 'yoyyyyyyyyoy', 'yyyywwyyyyyy', 'yoooowooooooy'.slice(0, 12), 'yooooooooooy', '.yyyyyyyyyy.'], { y: '#ffcd75', o: '#ef7d57', w: '#f4f4f4' });
 const wallS = R.spr(['bbbbbbbbbbbbbbbb', 'bttttttbttttttbb', 'btttttbttttttbtb', 'bbbbbbbbbbbbbbbb', 'bttbttttttbtttbb', 'bttbtttttbttttbb', 'bbbbbbbbbbbbbbbb', 'btttttbttttttbtb', 'bttttbttttttbttb', 'bbbbbbbbbbbbbbbb', 'bttbttttttbtttbb', 'bttbtttttbttttbb', 'bbbbbbbbbbbbbbbb', 'btttttbttttttbtb', 'bttttbttttttbttb', 'bbbbbbbbbbbbbbbb'], { b: '#7a4a2a', t: '#c79a6b' });
@@ -295,13 +295,13 @@ function draw() {
     if (!e.me) { R.bar(e.x - 7 - cx, e.y - 11 - cy, 14, 3, e.hp / 100, '#38b764'); if (e.sh > 0) R.rect(e.x - 6 - cx, e.y - 12 - cy, 12 * e.sh / 100, 1, '#41a6f6'); }
   }
   g.fillStyle = '#ffcd75'; for (const b of bullets) { const x = b.x - cx, y = b.y - cy; if (x > -4 && x < R.W + 4 && y > -4 && y < R.H + 4) { g.fillStyle = b.col; g.fillRect(x - 1, y - 1, 2, 2); } }
-  for (const t of trees) if (vis(t.x, t.y, 12)) R.drawC(treeS, t.x - cx, t.y - cy - 2);
+  for (const t of trees) if (vis(t.x, t.y, 12)) { R.disc(t.x - cx + 3, t.y - cy + 3, 7, 'rgba(0,0,0,.28)'); const under = ents.some(e => e.alive && Math.abs(e.x - t.x) < 11 && Math.abs(e.y - t.y) < 11); if (under) R.ctx.globalAlpha = 0.45; R.drawC(treeS, t.x - cx, t.y - cy - 2); R.ctx.globalAlpha = 1; }
   R.drawParts(cx, cy);
   // gente en el aire (planeando)
   for (const e of ents) if (e.alive && e.air > 0 && vis(e.x, e.y, 20)) { const s = 1 + e.air * 0.3; R.rect(e.x - 9 * s - cx, e.y - 12 * s - cy, 18 * s, 4, SKINS[e.skin][1]); R.line(e.x - 8 * s - cx, e.y - 9 * s - cy, e.x - cx, e.y - cy, '#fff'); R.line(e.x + 8 * s - cx, e.y - 9 * s - cy, e.x - cx, e.y - cy, '#fff'); R.drawRot(bodyRots[e.skin], e.a, e.x - cx, e.y - cy); }
   if (bus) { R.drawC(busS, bus.x - cx, bus.y - cy - 10); R.rect(bus.x - 6 - cx, bus.y - 22 - cy, 12, 2, '#fff'); }
   // tormenta: todo lo de fuera del círculo, morado
-  g.fillStyle = 'rgba(120,40,200,.35)'; g.beginPath(); g.rect(0, 0, R.W, R.H); g.arc(storm.x - cx, storm.y - cy, Math.max(1, storm.r), 0, 6.283, true); g.fill();
+  g.fillStyle = 'rgba(120,40,200,.35)'; g.beginPath(); g.rect(0, 0, R.W, R.H); g.moveTo(storm.x - cx + Math.max(1, storm.r), storm.y - cy); g.arc(storm.x - cx, storm.y - cy, Math.max(1, storm.r), 0, 6.283); g.fill('evenodd');
   R.ring(storm.x - cx, storm.y - cy, storm.r, '#c9a0ff', 2);
   hud();
 }
@@ -322,14 +322,14 @@ function hud() {
   R.text('ELIM ' + me.kills, R.W - 52, 63, '#ffcd75', { shadow: true });
   const tt = Math.max(0, Math.ceil(storm.t)); R.text((storm.shrinking ? 'CIERRE ' : 'TORMENTA ') + Math.floor(tt / 60) + ':' + String(tt % 60).padStart(2, '0'), 4, 4, storm.shrinking ? '#ff77a8' : '#c9a0ff', { shadow: true });
   FEED.forEach((f, i) => R.text(f.t, 4, 14 + i * 7, i ? '#c2d3e0' : '#fff', { shadow: true }));
-  if (state === 'bus' && me.inBus) R.text('PULSA ✕ PARA SALTAR', R.W / 2, R.H - 40, R.frame % 40 < 28 ? '#ffcd75' : '#fff', { align: 'center', scale: 2, shadow: true });
+  if (state === 'bus' && me.inBus) R.text('PULSA ✕ PARA SALTAR', R.W / 2, R.H - 58, R.frame % 40 < 28 ? '#ffcd75' : '#fff', { align: 'center', scale: 2, shadow: true });
   // ayuda contextual
   if (me.alive && !me.air && !me.inBus && state === 'play') {
     for (const c of chests) if (!c.open && Math.hypot(c.x - me.x, c.y - me.y) < 18) { R.text('○ ABRIR COFRE', R.W / 2, R.H / 2 + 14, '#ffcd75', { align: 'center', shadow: true }); break; }
     for (const it of items) if (it.t === 'w' && Math.hypot(it.x - me.x, it.y - me.y) < 16) { R.text('○ COGER ' + WEAP[it.w.k].n + ' ' + RAR[it.w.r][0], R.W / 2, R.H / 2 + 14, RAR[it.w.r][1], { align: 'center', shadow: true }); break; }
     if (Math.hypot(me.x - storm.x, me.y - storm.y) > storm.r && R.frame % 40 < 25) R.text('¡ESTAS EN LA TORMENTA!', R.W / 2, 30, '#ff77a8', { align: 'center', scale: 2, shadow: true });
   }
-  if (me.air > 0) R.text('PLANEANDO... ELIGE DONDE CAER', R.W / 2, R.H - 40, '#fff', { align: 'center', shadow: true });
+  if (me.air > 0) R.text('PLANEANDO... ELIGE DONDE CAER', R.W / 2, R.H - 50, '#fff', { align: 'center', shadow: true });
 }
 
 // ---------- Menú principal ----------
