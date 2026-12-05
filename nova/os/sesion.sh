@@ -7,6 +7,19 @@ command -v feh >/dev/null && { feh -F -Z --hide-pointer -B black /opt/nova/logo.
 unclutter -idle 2 -root &
 pulseaudio --start --exit-idle-time=-1 2>/dev/null
 for c in Master PCM Speaker Headphone; do amixer -q sset "$c" 90% unmute 2>/dev/null; done
+# Resolución interna más baja (640x376): la tarjeta gráfica la amplía a toda la pantalla gratis,
+# y Chromium dibuja 2,5 veces menos píxeles. La consola se sigue viendo con el mismo tamaño.
+ESCALA=1
+if [ ! -f ~/.nova-res-alta ]; then
+  OUT=$(xrandr 2>/dev/null | awk '/ connected/{print $1; exit}')
+  if [ -n "$OUT" ]; then
+    ML=$(cvt 640 376 60 2>/dev/null | awk '/Modeline/{for(i=3;i<=NF;i++) printf "%s ", $i}')
+    [ -n "$ML" ] || ML="19.00 640 656 720 784 376 379 383 393 -hsync +vsync"
+    xrandr --newmode nova640 $ML 2>/dev/null; xrandr --addmode "$OUT" nova640 2>/dev/null
+    xrandr --output "$OUT" --set "scaling mode" "Full" 2>/dev/null
+    if xrandr --output "$OUT" --mode nova640 2>/dev/null; then ESCALA=0.625; echo "$(date +%T) resolucion interna 640x376" >> "$LOG"; fi
+  fi
+fi
 DIR="http://127.0.0.1:8080/index.html?lite=1&os=1"
 for i in $(seq 1 40); do wget -q -T 1 -t 1 -O /dev/null http://127.0.0.1:8080/index.html && break; sleep 0.5; done
 ( sleep 120; [ -n "$LOGO" ] && kill $LOGO 2>/dev/null ) &
@@ -18,7 +31,7 @@ for i in $(seq 1 40); do wget -q -T 1 -t 1 -O /dev/null http://127.0.0.1:8080/in
 BASE="--kiosk --start-fullscreen --noerrdialogs --disable-infobars --no-first-run --no-default-browser-check --test-type
  --disable-session-crashed-bubble --password-store=basic --autoplay-policy=no-user-gesture-required --disable-gpu
  --disable-extensions --disable-background-networking --disable-component-update --disable-sync --disable-default-apps
- --disable-features=Translate,MediaRouter,OptimizationHints,AutofillServerCommunication --renderer-process-limit=1
+ --disable-features=Translate,MediaRouter,OptimizationHints,AutofillServerCommunication --renderer-process-limit=1 --num-raster-threads=2 --disable-smooth-scrolling
  --disk-cache-size=16777216 --js-flags=--max-old-space-size=160 --check-for-update-interval=31536000"
 MODOS=("" "--no-zygote --no-sandbox" "--single-process --no-sandbox")
 fallos=0
@@ -28,7 +41,7 @@ while true; do
     rm -f ~/.config/chromium/Singleton* 2>/dev/null
     sed -i 's/"exited_cleanly":false/"exited_cleanly":true/; s/"exit_type":"[^"]*"/"exit_type":"Normal"/' ~/.config/chromium/Default/Preferences 2>/dev/null
     echo "$(date +%T) abro Chromium (modo $m) memoria: $(free -m | awk '/Mem/{print $7}') MB" >> "$LOG"
-    t0=$(date +%s); chromium $BASE ${MODOS[$m]} "$DIR" >> "$LOG" 2>&1; rc=$?
+    t0=$(date +%s); chromium $BASE --force-device-scale-factor=$ESCALA ${MODOS[$m]} "$DIR" >> "$LOG" 2>&1; rc=$?
   else
     t0=$(date +%s); firefox-esr --kiosk "$DIR" >> "$LOG" 2>&1; rc=$?
   fi
