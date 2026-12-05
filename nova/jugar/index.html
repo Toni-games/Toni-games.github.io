@@ -571,6 +571,40 @@ if (NOVA_LITE) CATALOG.splice(CATALOG.indexOf(GTA), 1);   // en Windows XP no se
 { const t = CATALOG.find(g => g.id === 'tony'); if (t) { t.classic = false; t.title = 'TONY CITY'; CATALOG.splice(CATALOG.indexOf(t), 1); CATALOG.splice(1, 0, t); } }
 // TURBO TOTAL (el juego de coches) también vuelve a los juegos principales, justo detrás de Tony City
 { const t = CATALOG.find(g => g.id === 'turbo'); if (t) { t.classic = false; CATALOG.splice(CATALOG.indexOf(t), 1); CATALOG.splice(2, 0, t); } }
+// ===== NOVA RETRO: juegos 2D pixel art, ligeros (van fluidos en el portátil con NOVA OS) =====
+const RETRO = [
+  NG('rciudad', 'TONY CITY PIXEL', 'Tony City Pixel', '#ffcd75', 'Mundo abierto · Retro 2D', 'Tony City vista desde arriba, en pixel art: anda por la ciudad, coge cualquier coche, haz misiones de reparto, carreras y robos, y escapa de la policía cuando suban las estrellas.',
+    [[['LS'], 'Andar / girar'], [['✕', 'R2'], 'Acelerar · a pie: golpe'], [['○', 'L2'], 'Frenar / atrás'], [['□', 'R1'], 'Freno de mano · a pie: correr'], [['△'], 'Entrar / salir del coche'], [['START'], 'Pausa']], 'rciudadSave',
+    s => [['🚗', 'Primer coche', 'Haz una misión.', (s.missions || 0) > 0], ['💼', 'Currante', 'Haz 10 misiones.', (s.missions || 0) >= 10], ['💰', 'Rico', 'Junta $10.000.', (s.money || 0) >= 10000]],
+    s => [{ h: 'Tu dinero', html: `<div class="big2">$${s.money || 0}</div><div class="lst" style="margin-top:6px">Misiones <b>${s.missions || 0}</b></div>` }]),
+  NG('risla', 'ISLA PIXEL', 'Isla Pixel', '#ffb020', 'Battle royale · Retro 2D', '20 jugadores saltan del autobús sobre una isla pixelada. Abre cofres, coge armas de rareza común a legendaria, tala árboles, levanta paredes y sé el último en pie mientras la tormenta se cierra.',
+    [[['LS'], 'Moverse'], [['RS'], 'Apuntar (suelto = apuntado automático)'], [['R2', '✕'], 'Disparar'], [['R1'], 'Pico: talar'], [['□'], 'Poner pared'], [['○'], 'Abrir cofre / coger'], [['L1'], 'Cambiar de arma'], [['START'], 'Pausa']], 'rislaSave',
+    s => [['🪂', 'Al agua patos', 'Juega una partida.', (s.games || 0) > 0], ['🔟', 'Top 10', 'Queda entre los 10 primeros.', (s.best || 99) <= 10], ['💀', 'Cazador', 'Elimina a 25 rivales en total.', (s.kills || 0) >= 25], ['🏆', 'Victoria', 'Gana una partida.', (s.wins || 0) > 0]],
+    s => [{ h: 'Estadísticas', html: `<div class="big2">${s.wins || 0} 🏆</div><div class="lst" style="margin-top:6px">Mejor puesto <b>${(s.best || 99) > 20 ? '—' : '#' + s.best}</b><br>Eliminaciones <b>${s.kills || 0}</b></div>` }]),
+  NG('rturbo', 'TURBO PIXEL', 'Turbo Pixel', '#ef7d57', 'Carreras · Retro 2D', 'Carreras vistas desde arriba contra 5 rivales en 3 circuitos: derrapa para cargar el miniturbo, pisa las placas de impulso y gana las 3 vueltas.',
+    [[['✕', 'R2'], 'Acelerar'], [['○', 'L2'], 'Frenar'], [['LS'], 'Girar'], [['□', 'R1'], 'Derrapar (miniturbo)'], [['START'], 'Pausa']], 'rturboSave',
+    s => [['🏁', 'Primera carrera', 'Termina una carrera.', (s.races || 0) > 0], ['🏆', 'Ganador', 'Gana una carrera.', (s.wins || 0) > 0], ['💨', 'Derrapador', 'Haz 100 derrapes.', (s.drifts || 0) >= 100]],
+    s => [{ h: 'Carreras', html: `<div class="big2">${s.wins || 0} 🏆</div><div class="lst" style="margin-top:6px">Carreras <b>${s.races || 0}</b><br>Derrapes <b>${s.drifts || 0}</b></div>` }]),
+  NG('raventura', 'AVENTURA PIXEL', 'Aventura Pixel', '#a7f070', 'Plataformas · Retro 2D', 'Plataformas clásico en 5 mundos: salta, haz doble salto y embestida, pisa a los bichos, coge monedas, rompe bloques ? y llega a la bandera.',
+    [[['LS', '✚'], 'Moverse'], [['✕'], 'Saltar · doble salto'], [['□', 'R1'], 'Embestida'], [['START'], 'Pausa']], 'raventuraSave',
+    s => [['🍄', 'En marcha', 'Supera el mundo 1.', (s.world || 1) >= 2], ['🪙', 'Ahorrador', 'Junta 300 monedas.', (s.coins || 0) >= 300], ['🏰', 'Héroe', 'Supera los 5 mundos.', (s.wins || 0) > 0]],
+    s => [{ h: 'Progreso', html: `<div class="big2">Mundo ${s.world || 1}</div><div class="lst" style="margin-top:6px">Monedas <b>${s.coins || 0}</b></div>` }]),
+  NG('rgalaxia', 'GALAXIA PIXEL', 'Galaxia Pixel', '#41a6f6', 'Shooter · Retro 2D', 'Matamarcianos horizontal: sube tu arma hasta el nivel 5, guarda las bombas para los apuros y derrota a un jefe gigante cada 6 oleadas.',
+    [[['LS', '✚'], 'Mover la nave'], [['✕', 'R2'], 'Disparar'], [['□', 'R1'], 'Bomba'], [['START'], 'Pausa']], 'rgalaxiaSave',
+    s => [['🚀', 'Despegue', 'Juega una partida.', (s.games || 0) > 0], ['🐉', 'Matajefes', 'Derrota a un jefe.', (s.boss || 0) > 0], ['⭐', 'Leyenda', 'Haz 20.000 puntos.', (s.best || 0) >= 20000]],
+    s => [{ h: 'Récord', html: `<div class="big2">${s.best || 0}</div><div class="lst" style="margin-top:6px">Jefes <b>${s.boss || 0}</b></div>` }]),
+  NG('rzombis', 'ZOMBIS PIXEL', 'Zombis Pixel', '#e83a3a', 'Supervivencia · Retro 2D', 'Oleadas de zombis en la oscuridad con tu linterna: aguanta las rondas, gana dinero y compra subfusil, escopeta, láser y botiquines entre ronda y ronda.',
+    [[['LS'], 'Moverse'], [['RS'], 'Apuntar y disparar'], [['✕', 'R2'], 'Disparar'], [['L1', 'R1'], 'Cambiar de arma'], [['START'], 'Pausa']], 'rzombisSave',
+    s => [['🧟', 'Primera noche', 'Juega una partida.', (s.games || 0) > 0], ['5️⃣', 'Superviviente', 'Llega a la ronda 5.', (s.best || 0) >= 5], ['💀', 'Exterminador', 'Elimina 500 zombis.', (s.kills || 0) >= 500]],
+    s => [{ h: 'Récord', html: `<div class="big2">Ronda ${s.best || 0}</div><div class="lst" style="margin-top:6px">Zombis <b>${s.kills || 0}</b></div>` }]),
+];
+RETRO.forEach(g => g.size = '1 MB');
+if (NOVA_LITE) {
+  // en el portátil: los juegos 3D pasan a «Clásicos»; delante van los retro 2D y Pulso
+  CATALOG.forEach(g => { if (g.id !== 'pulso') g.classic = true; });
+  const pul = CATALOG.find(g => g.id === 'pulso'); if (pul) { pul.classic = false; CATALOG.splice(CATALOG.indexOf(pul), 1); }
+  CATALOG.unshift(...RETRO, ...(pul ? [pul] : []));
+} else CATALOG.splice(3, 0, ...RETRO);
 const SOON_SLOTS = 2;
 
 // ================== GUARDADO ==================
@@ -583,6 +617,7 @@ if (!cfg.nova2b) { cfg.nova2b = true; for (const id of ['caida', 'tanques']) if 
 if (!cfg.nova2d) { cfg.nova2d = true; if (!cfg.owned.includes('policia')) cfg.owned.push('policia'); }
 if (!cfg.turboMain) { cfg.turboMain = true; if (!cfg.owned.includes('turbo')) cfg.owned.push('turbo'); }
 if (!cfg.tonyMain) { cfg.tonyMain = true; if (!cfg.owned.includes('tony')) cfg.owned.push('tony'); }
+if (!cfg.retro1) { cfg.retro1 = true; for (const id of ['rciudad', 'risla', 'rturbo', 'raventura', 'rgalaxia', 'rzombis', 'pulso']) if (!cfg.owned.includes(id)) cfg.owned.push(id); }
 if (!cfg.novaGames5) { cfg.novaGames5 = true; for (const id of ['orbita', 'torre', 'gol', 'descenso', 'choque']) if (!cfg.owned.includes(id)) cfg.owned.push(id); }
 const store = () => { try { localStorage.setItem('novaConsola', JSON.stringify(cfg)); } catch (e) {} };
 const COLS = ['linear-gradient(135deg,#3d8bff,#7a4dff)', 'linear-gradient(135deg,#ff5a1f,#ffcc00)', 'linear-gradient(135deg,#2fd06a,#1fb6ff)', 'linear-gradient(135deg,#ff2bd6,#8a5cff)', 'linear-gradient(135deg,#444,#999)'];
