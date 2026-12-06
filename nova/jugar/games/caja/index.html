@@ -623,6 +623,7 @@ function render(){
   if(flash>.01){ctx.fillStyle=`rgba(255,245,225,${flash*.4})`;ctx.fillRect(0,0,CW,CH);flash*=.82}
   if(shake>.3){boxEl.style.transform=`translate(${(R()-.5)*shake}px,${(R()-.5)*shake}px)`;shake*=.85}else if(shake){shake=0;boxEl.style.transform=''}
   ctx.drawImage(vig,0,0);
+  if(p2on){const c2=COL[p2cur]||[255,120,160];ctx.strokeStyle='rgba(255,120,170,.95)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(TX((p2x|0)+.5),TY((p2y|0)+.5),Math.max(1.5,brush)*Z,0,6.283);ctx.stroke();ctx.fillStyle=`rgb(${c2[0]},${c2[1]},${c2[2]})`;ctx.font='800 14px Nunito,sans-serif';ctx.fillText('J2',TX(p2x)+brush*Z+4,TY(p2y)-4)}
   if(mx>-50){const cc=COL[cur]||[255,255,255];ctx.strokeStyle=`rgba(${cc[0]},${cc[1]},${cc[2]},.8)`;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(TX(mx+.5),TY(my+.5),Math.max(1.5,brush)*Z,0,6.283);ctx.stroke()}
 }
 // ---------- sonido ----------
@@ -938,7 +939,14 @@ function loop(){frame++;padTick();if(frame%5===0)updHud();
 // ---------- mando (NOVA) ----------
 const PADLIST=CATS.flatMap(([c,ts])=>c==='Descubiertos'?ts.filter(t=>BOOK.has(LOCKED[t])):ts);
 let padPrev={},padOn=false,pcx=W/2,pcy=H/2;
-function padTick(){
+// ---------- jugador 2 online (segundo pincel, rosa) ----------
+window.__novaP2Aware=true;let p2x=W/2,p2y=H/3,p2cur=WATER,p2prev={},p2on=false,p2lx=-1,p2ly=-1;
+function p2Tick(){const s=window.__novaP2;if(!s||performance.now()-s.__t>3000){p2on=false;return}p2on=true;const b=s.b||{},hit=k=>b[k]&&!p2prev[k];
+  p2x=Math.max(0,Math.min(W-1,p2x+(s.lx||0)*(1.6+brush*.08)));p2y=Math.max(0,Math.min(H-1,p2y+(s.ly||0)*(1.6+brush*.08)));const x=p2x|0,y=p2y|0;
+  if(hit('r1')||hit('l1')){let k=PADLIST.indexOf(p2cur);k=(k+(hit('r1')?1:-1)+PADLIST.length)%PADLIST.length;p2cur=PADLIST[k];toast('J2: '+NAMES[p2cur])}
+  if(b.a&&p2cur!==RAYO){const c0=cur;cur=p2cur;if(p2lx<0){p2lx=x;p2ly=y}const d=Math.max(Math.abs(x-p2lx),Math.abs(y-p2ly),1);for(let k=1;k<=d;k++)paint(Math.round(p2lx+(x-p2lx)*k/d),Math.round(p2ly+(y-p2ly)*k/d));cur=c0;p2lx=x;p2ly=y}else{p2lx=-1;if(hit('a')&&p2cur===RAYO)bolt(x,y)}
+  p2prev=Object.assign({},b)}
+function padTick(){p2Tick();
   const gp=[...(navigator.getGamepads?navigator.getGamepads():[])].find(p=>p&&p.connected);if(!gp)return;
   const B=i=>!!(gp.buttons[i]&&gp.buttons[i].pressed),hit=i=>B(i)&&!padPrev[i];
   const ax=Math.abs(gp.axes[0])>.15?gp.axes[0]:0,ay=Math.abs(gp.axes[1])>.15?gp.axes[1]:0;

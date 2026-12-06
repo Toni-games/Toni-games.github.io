@@ -17,6 +17,8 @@
   }
   window.AudioContext = NovaCtx; if (window.webkitAudioContext) window.webkitAudioContext = NovaCtx;
   const media = () => document.querySelectorAll('audio,video');
+  // Multijugador: copia del sonido del juego para mandarlo al amigo
+  window.__novaAudioStream = () => { for (const g of gains) { try { const d = g.context.createMediaStreamDestination(); g.connect(d); return d.stream; } catch (e) {} } return null; };
   window.__novaSetVol = v => { for (const g of gains) try { g.gain.setTargetAtTime(v, g.context.currentTime, 0.1); } catch (e) {} for (const m of media()) { if (m.__nb == null) m.__nb = m.volume; m.volume = Math.max(0, Math.min(1, m.__nb * v)); } };
   setInterval(() => { const v = vol(); for (const m of media()) { if (m.__nb == null) { m.__nb = m.volume; } if (Math.abs(m.volume - m.__nb * v) > 0.02) m.volume = Math.max(0, Math.min(1, m.__nb * v)); } }, 1000);
 })();

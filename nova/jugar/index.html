@@ -1415,7 +1415,8 @@ async function usbPoll() {
 if (NOVA_OS) { usbPoll(); setInterval(usbPoll, 3000); }
 // ===== MULTIJUGADOR ONLINE (código de 4 números) =====
 // El anfitrión juega en su consola y le manda la imagen y el sonido al invitado; el invitado le manda lo que pulsa.
-const MP_GAMES = ['rtenis', 'rgol', 'rbombas'];
+const MP_GAMES = ['rtenis', 'rgol', 'rbombas', 'rserpiente', 'rcometas', 'caja'];   // con un personaje para cada uno
+const MP_ALL = () => { const ok = new Set([...RETRO.map(g => g.id), 'pulso', 'gravedad', 'laberinto']); return CATALOG.filter(g => ok.has(g.id) && cfg.owned.includes(g.id)); };   // todos los 2D: los demás, cooperativos (mando compartido)
 const MP = { role: null, peer: null, conn: null, call: null, code: '', game: null, typed: '', ping: 0, iv: 0 };
 const MP_PREFIX = 'novaconsola-tg-';
 function mpOpts() { const o = { debug: 0, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] } };
@@ -1430,8 +1431,8 @@ function mpMain() {
   $('mpHost').onclick = mpPickGame; $('mpJoin').onclick = () => { MP.typed = ''; mpKeypad(); };
 }
 function mpPickGame() {
-  const list = MP_GAMES.map(id => CATALOG.find(g => g.id === id)).filter(Boolean);
-  mpBox(`<p style="margin:6px 0 12px">Elige el juego:</p><div class="grid" style="grid-template-columns:repeat(3,1fr)">${list.map(g => `<button class="gcard" data-g="${g.id}"><div class="art" style="background-image:url('${g.tile}')"></div><p>${g.short}</p></button>`).join('')}</div><button class="srow" id="mpBack" style="margin-top:12px">Volver</button>`);
+  const list = MP_ALL().sort((a, b) => MP_GAMES.includes(b.id) - MP_GAMES.includes(a.id));
+  mpBox(`<p style="margin:6px 0 12px">Elige el juego. <b style="color:#a7f070">⚔ 2 jugadores</b>: cada uno lleva su personaje · <b style="color:#7fd0ff">🤝 Cooperativo</b>: los dos manejáis el mismo.</p><div class="grid" style="grid-template-columns:repeat(4,1fr)">${list.map(g => `<button class="gcard" data-g="${g.id}"><div class="art" style="background-image:url('${g.tile}')"></div><p>${g.short}</p><small style="color:${MP_GAMES.includes(g.id) ? '#a7f070' : '#7fd0ff'}">${MP_GAMES.includes(g.id) ? '⚔ 2 jugadores' : '🤝 Cooperativo'}</small></button>`).join('')}</div><button class="srow" id="mpBack" style="margin-top:12px">Volver</button>`);
   $('mpBox').querySelectorAll('[data-g]').forEach(b => b.onclick = () => mpHost(CATALOG.find(g => g.id === b.dataset.g))); $('mpBack').onclick = mpMain;
 }
 async function mpHost(g) {
@@ -1444,17 +1445,33 @@ async function mpHost(g) {
   peer.on('connection', conn => {
     if (MP.conn) { conn.on('open', () => { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 500); }); return; }
     MP.conn = conn;
-    conn.on('data', d => { if (!d) return; if (d.t === 'in') { try { frameWin().K.p2.set(d.s); } catch (e) {} } else if (d.t === 'ping') conn.send({ t: 'pong', x: d.x }); });
+    conn.on('data', d => { if (!d) return; if (d.t === 'in') mpInput(d.s); else if (d.t === 'ping') conn.send({ t: 'pong', x: d.x }); });
     conn.on('open', () => { sfx.trophy(); toast('🌐', '¡Tu amigo se ha unido!', 'Empieza la partida'); launch(Object.assign({}, MP.game, { file: MP.game.file + '?online=1' })); mpStreamWhenReady(); });
     conn.on('close', () => { if (MP.role === 'host') { toast('🌐', 'Tu amigo se ha desconectado', 'La partida sigue; puedes salir con el menú de NOVA.'); MP.conn = null; } });
   });
 }
+// lo que pulsa el amigo: a los juegos NOVA se lo pasamos al jugador 2; a los demás, como teclas
+const MP_KEYS = { left: ['ArrowLeft', 'ArrowLeft'], right: ['ArrowRight', 'ArrowRight'], up: ['ArrowUp', 'ArrowUp'], down: ['ArrowDown', 'ArrowDown'], a: [' ', 'Space'], x: ['e', 'KeyE'], y: ['q', 'KeyQ'], b: ['Backspace', 'Backspace'], start: ['Escape', 'Escape'], r1: ['f', 'KeyF'], l1: ['Shift', 'ShiftLeft'] };
+let mpHeld = {};
+function mpInput(snap) {
+  let w = null; try { w = frameWin(); } catch (e) {} if (!w) return;
+  if (w.K && w.K.p2) { w.K.p2.on = true; w.K.p2.merge = !MP_GAMES.includes(MP.game.id); w.K.p2.set(snap); return; }
+  w.__novaP2 = Object.assign({}, snap, { __t: performance.now() });   // juegos que saben usarlo (Caja de Arena: segundo pincel)
+  if (w.__novaP2Aware) return;
+  const b = Object.assign({}, snap.b || {}); if (snap.lx < -0.5) b.left = 1; if (snap.lx > 0.5) b.right = 1; if (snap.ly < -0.5) b.up = 1; if (snap.ly > 0.5) b.down = 1;
+  for (const k in MP_KEYS) { const on = !!b[k]; if (on === !!mpHeld[k]) continue; mpHeld[k] = on; const [key, code] = MP_KEYS[k];
+    const ev = () => new w.KeyboardEvent(on ? 'keydown' : 'keyup', { key, code, bubbles: true, cancelable: true });
+    try { (w.document.activeElement || w.document.body).dispatchEvent(ev()); w.dispatchEvent(ev()); } catch (e) {} }
+}
+function mpCanvas(w) { if (w.R && w.R.canvas) return w.R.canvas; let best = null, ba = 0; for (const c of w.document.querySelectorAll('canvas')) { const a = c.width * c.height; if (a > ba && c.offsetParent !== null) { ba = a; best = c; } } return best; }
 function mpStreamWhenReady(n) {
   n = n || 0; let w = null; try { w = frameWin(); } catch (e) {}
-  if (!w || !w.R || !w.R.canvas || !MP.conn) { if (n < 60 && MP.role === 'host') setTimeout(() => mpStreamWhenReady(n + 1), 250); return; }
-  const st = w.R.canvas.captureStream(30), au = w.K.audioStream && w.K.audioStream(); if (au) au.getAudioTracks().forEach(t => st.addTrack(t));
+  const cv = w && w.document && w.document.readyState !== 'loading' ? mpCanvas(w) : null;
+  if (!cv || !MP.conn) { if (n < 80 && MP.role === 'host') setTimeout(() => mpStreamWhenReady(n + 1), 250); return; }
+  if (w.K && w.K.p2) { w.K.p2.on = true; w.K.p2.merge = !MP_GAMES.includes(MP.game.id); }
+  const st = cv.captureStream(30), au = w.__novaAudioStream && w.__novaAudioStream(); if (au) au.getAudioTracks().forEach(t => st.addTrack(t));
   try { MP.call && MP.call.close(); } catch (e) {} MP.call = MP.peer.call(MP.conn.peer, st);
-  if (!au) setTimeout(() => { try { const a2 = frameWin().K.audioStream(); if (a2 && MP.call) { const st2 = w.R.canvas.captureStream(30); a2.getAudioTracks().forEach(t => st2.addTrack(t)); MP.call.close(); MP.call = MP.peer.call(MP.conn.peer, st2); } } catch (e) {} }, 4000);
+  if (!au) setTimeout(() => { try { const a2 = frameWin().__novaAudioStream(); if (a2 && MP.call) { const st2 = cv.captureStream(30); a2.getAudioTracks().forEach(t => st2.addTrack(t)); MP.call.close(); MP.call = MP.peer.call(MP.conn.peer, st2); } } catch (e) {} }, 4000);
 }
 function mpWaitView() {
   if (MP.role === 'host') mpBox(`<div style="text-align:center"><p style="opacity:.7;margin:4px">Dile a tu amigo este código:</p><div style="font-size:84px;font-weight:900;letter-spacing:18px;color:#ffcd57">${MP.code}</div><p>Juego: <b>${MP.game.short}</b></p><p style="opacity:.7">Esperando a que se una… (en su NOVA: 🌐 Multijugador → Unirse)</p><button class="srow" id="mpCancel">Cancelar</button></div>`);

@@ -107,6 +107,8 @@
     }
     const lm = Math.hypot(lx, ly); if (lm > 1) { lx /= lm; ly /= lm; }
     const rm = Math.hypot(rx, ry); if (rm > 1) { rx /= rm; ry /= rm; }
+    // Multijugador cooperativo: en los juegos de un solo personaje, el amigo también lo maneja (mando compartido)
+    const P = K.p2; if (P && P.merge && P.connected) { lx = Math.max(-1, Math.min(1, lx + P.lx)); ly = Math.max(-1, Math.min(1, ly + P.ly)); for (const k in P.btn) if (P.btn[k]) b[k] = true; }
     I.lx = lx; I.ly = ly; I.rx = rx; I.ry = ry; I.btn = b;
     if (Object.values(b).some(Boolean)) K.audioInit();
     if (K.menuOpen) menuTick();
