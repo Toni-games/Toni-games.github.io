@@ -1361,7 +1361,7 @@ const UPD = { preg: false, saltada: null, prevScreen: null, prevF: null, iv: nul
 const updApi = a => fetch('/__nova/update/' + a, { cache: 'no-store' }).then(r => r.json());
 function updShow(html) { $('updBox').innerHTML = html; $('upd').classList.add('on'); if (screen !== 'upd') { UPD.prevScreen = screen; UPD.prevF = focusEl; } screen = 'upd'; }
 function updHide() { $('upd').classList.remove('on'); screen = UPD.prevScreen || 'home'; if (UPD.prevF) setF(UPD.prevF); UPD.preg = false; }
-function updLater() { UPD.saltada = UPD.remota; sfx.back(); updHide(); }
+function updLater() { if (typeof PNT !== 'undefined' && PNT.asking) { PNT.no.add(PNT.asking.id); PNT.asking = null; } UPD.saltada = UPD.remota; sfx.back(); updHide(); }
 async function updCheck() {
   if (!NOVA_OS || screen !== 'home' || UPD.busy) return;
   let e; try { e = await updApi('buscar'); } catch (x) { return; }
@@ -1508,6 +1508,41 @@ async function mpJoin(code) {
     conn.on('close', () => { if (MP.role === 'guest') { try { frameWin().__setStatus('🌐 La partida ha terminado', 'Tu amigo ha salido. Pulsa el botón del menú de NOVA para salir.'); } catch (e) {} mpEnd(); } });
   });
 }
+// ===== NOVA PANTALLA: la consola se ve también en la pantalla de un ordenador de casa =====
+const PNT = { pcs: {}, stream: null, asking: null, no: new Set() };
+async function pntStream() {
+  if (PNT.stream && PNT.stream.active) return PNT.stream;
+  PNT.stream = await navigator.mediaDevices.getDisplayMedia({ video: { width: { ideal: 640 }, height: { ideal: 375 }, frameRate: { ideal: 20, max: 24 } }, audio: true, preferCurrentTab: true, selfBrowserSurface: 'include', systemAudio: 'exclude' });
+  return PNT.stream;
+}
+const pntIce = p => new Promise(res => { if (p.iceGatheringState === 'complete') return res(); const t = setTimeout(res, 3000); p.addEventListener('icegatheringstatechange', () => { if (p.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); });
+async function pntStart(r) {
+  let st; try { st = await pntStream(); } catch (e) { toast('🖥️', 'NOVA Pantalla', 'Reinicia el portátil una vez para activarla (' + (e.name || 'error') + ').'); PNT.no.add(r.id); return; }
+  const pc = new RTCPeerConnection({ iceServers: [] }); PNT.pcs[r.id] = { pc, ip: r.ip };
+  for (const t of st.getTracks()) { const sn = pc.addTrack(t, st); if (t.kind === 'video') { try { const pr = sn.getParameters(); pr.encodings = [{ maxBitrate: 1500000, maxFramerate: 20 }]; sn.setParameters(pr); } catch (e) {} } }
+  pc.onconnectionstatechange = () => { if (pc.connectionState === 'connected') toast('🖥️', 'NOVA Pantalla', 'Ya se ve en ' + r.ip); if (['failed', 'closed'].includes(pc.connectionState)) pntDrop(r.id); };
+  await pc.setLocalDescription(await pc.createOffer()); await pntIce(pc);
+  await fetch('/__nova/pantalla/oferta?id=' + r.id, { method: 'POST', body: JSON.stringify({ sdp: pc.localDescription }) });
+}
+function pntDrop(id) { const x = PNT.pcs[id]; if (x) try { x.pc.close(); } catch (e) {} delete PNT.pcs[id]; if (!Object.keys(PNT.pcs).length && PNT.stream) { PNT.stream.getTracks().forEach(t => t.stop()); PNT.stream = null; } }
+async function pntPoll() {
+  let l; try { l = await (await fetch('/__nova/pantalla/estado', { cache: 'no-store' })).json(); } catch (e) { return; }
+  const ids = new Set(l.map(r => r.id)); for (const id in PNT.pcs) if (!ids.has(id)) pntDrop(id);
+  for (const r of l) {
+    const x = PNT.pcs[r.id];
+    if (x && r.answer && !x.answered) { x.answered = true; try { await x.pc.setRemoteDescription(r.answer); } catch (e) {} continue; }
+    if (x || PNT.no.has(r.id) || r.oferta) continue;
+    cfg.pantallas = cfg.pantallas || [];
+    if (cfg.pantallas.includes(r.ip)) { pntStart(r); continue; }
+    if (PNT.asking || screen === 'boot' || screen === 'user' || screen === 'upd') continue;
+    PNT.asking = r; sfx.ok(); UPD.preg = true; UPD.remota = null;
+    updShow(`<div style="font-size:54px">🖥️</div><h3>¿Mostrar la consola en otro ordenador?</h3><small>El ordenador <b>${r.ip}</b> de tu casa tiene abierto NOVA Pantalla y quiere ver lo que sale aquí.</small><div class="yn"><button id="pntSi">Mostrar</button><button id="pntNo">No</button></div>`);
+    $('pntSi').onclick = () => { cfg.pantallas.push(r.ip); store(); PNT.asking = null; updHide(); pntStart(r); };
+    $('pntNo').onclick = () => { PNT.no.add(r.id); PNT.asking = null; updHide(); };
+    setF($('pntSi'));
+  }
+}
+if (NOVA_OS) setInterval(pntPoll, 2000);
 let lastT = performance.now(), troT = 0, tickOdd = false;
 function tick() {
   requestAnimationFrame(tick);

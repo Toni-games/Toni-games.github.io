@@ -181,7 +181,27 @@ ACCIONES = {
 # ---------------- servidor para tu wifi (solo mientras NOVA Connect está activado) ----------------
 PANEL = APP + '/connect.html'
 
+# ---------- NOVA Pantalla: ver la consola en la pantalla de otro ordenador de casa ----------
+PANT = {}   # id -> {ip, nombre, t, offer, answer}
+def pant_limpiar():
+    for k in [k for k, v in PANT.items() if time.time() - v['t'] > 120]: PANT.pop(k, None)
+
 class LAN(http.server.BaseHTTPRequestHandler):
+    def cuerpo(self):
+        n = min(int(self.headers.get('Content-Length') or 0), 200000)
+        try: return json.loads(self.rfile.read(n) or b'{}')
+        except Exception: return {}
+    def do_OPTIONS(self):
+        self.send_response(204); self.send_header('Access-Control-Allow-Origin', '*'); self.send_header('Access-Control-Allow-Headers', 'Content-Type'); self.send_header('Access-Control-Allow-Methods', 'GET, POST'); self.end_headers()
+    def do_POST(self):
+        u = urllib.parse.urlparse(self.path); q = urllib.parse.parse_qs(u.query); pid = q.get('id', [''])[0][:40]
+        if u.path == '/pantalla/pedir':
+            d = self.cuerpo(); pant_limpiar()
+            if pid: PANT[pid] = {'ip': self.client_address[0], 'nombre': str(d.get('nombre', ''))[:40], 't': time.time(), 'offer': None, 'answer': None}
+            return self.enviar(200, '{"ok":true}')
+        if u.path == '/pantalla/respuesta' and pid in PANT:
+            PANT[pid]['answer'] = self.cuerpo().get('sdp'); PANT[pid]['t'] = time.time(); return self.enviar(200, '{"ok":true}')
+        self.enviar(404, '{}')
     def log_message(self, *a): pass
     def enviar(self, code, body, tipo='application/json; charset=utf-8'):
         b = body.encode() if isinstance(body, str) else body
@@ -191,6 +211,12 @@ class LAN(http.server.BaseHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path); q = urllib.parse.parse_qs(u.query)
         if u.path == '/hola': return self.enviar(200, json.dumps({'nova': True, 'nombre': socket.gethostname()}))
         if u.path in ('/', '/index.html'): return self.enviar(200, leer(PANEL) or 'NOVA Connect', 'text/html; charset=utf-8')
+        if u.path == '/pantalla': return self.enviar(200, leer(APP + '/pantalla.html') or 'NOVA Pantalla', 'text/html; charset=utf-8')
+        if u.path == '/pantalla/oferta':
+            pid = q.get('id', [''])[0]; v = PANT.get(pid)
+            if v: v['t'] = time.time()
+            return self.enviar(200, json.dumps({'offer': v and v['offer'], 'existe': bool(v)}))
+        if not CON['on']: return self.enviar(403, '{"error":"NOVA Connect está desactivado"}')
         if q.get('pin', [''])[0] != CON['pin']:
             time.sleep(1); return self.enviar(403, '{"error":"PIN incorrecto"}')
         CON['clientes'][self.client_address[0]] = time.time()
@@ -215,16 +241,20 @@ class LAN(http.server.BaseHTTPRequestHandler):
 class S(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True; allow_reuse_address = True
 
+def lan_arrancar():
+    for i in range(30):
+        try:
+            srv = S(('0.0.0.0', CONNECT_PORT), LAN); CON['srv'] = srv
+            threading.Thread(target=srv.serve_forever, daemon=True).start(); return
+        except Exception: time.sleep(2)
+threading.Thread(target=lan_arrancar, daemon=True).start()
+
 def connect_on():
     if CON['on']: return
-    CON['pin'] = '%04d' % random.randint(0, 9999); CON['clientes'] = {}
-    srv = S(('0.0.0.0', CONNECT_PORT), LAN); CON['srv'] = srv; CON['on'] = True
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    CON['pin'] = '%04d' % random.randint(0, 9999); CON['clientes'] = {}; CON['on'] = True
 
 def connect_off():
-    if not CON['on']: return
-    CON['on'] = False; srv = CON['srv']; CON['srv'] = None
-    threading.Thread(target=lambda: (srv.shutdown(), srv.server_close()), daemon=True).start()
+    CON['on'] = False
 
 def connect_estado():
     vivos = [ip for ip, t in CON['clientes'].items() if time.time() - t < 6]
@@ -410,6 +440,13 @@ class H(http.server.SimpleHTTPRequestHandler):
         b = json.dumps(o).encode(); self.send_response(200); self.send_header('Content-Type', 'application/json')
         self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
     def do_POST(self):
+        if self.path.startswith('/__nova/pantalla/oferta'):
+            pid = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get('id', [''])[0]
+            try:
+                n = min(int(self.headers.get('Content-Length') or 0), 200000); d = json.loads(self.rfile.read(n) or b'{}')
+                if pid in PANT: PANT[pid]['offer'] = d.get('sdp'); PANT[pid]['answer'] = None
+            except Exception: pass
+            self.send_response(204); self.end_headers(); return
         if self.path.startswith('/__nova/fps'):
             try:
                 n = min(int(self.headers.get('Content-Length') or 0), 2000)
@@ -421,6 +458,8 @@ class H(http.server.SimpleHTTPRequestHandler):
         if self.path.startswith('/juegos-usb/') and self.juego_usb_html(): return
         if self.path.startswith('/__nova/usb'):
             return self.json({'estado': USB['estado'], 'msg': USB['msg'], 'n': USB['n'], 'nuevos': USB['nuevos'], 'juegos': juegos_usb()})
+        if self.path.startswith('/__nova/pantalla/estado'):
+            pant_limpiar(); return self.json([{'id': k, 'ip': v['ip'], 'nombre': v['nombre'], 'oferta': bool(v['offer']), 'answer': v['answer']} for k, v in PANT.items()])
         if self.path.startswith('/__nova/opciones'): return self.json(OPC)
         if self.path.startswith('/__nova/update/'):
             a = self.path[15:].split('?')[0]

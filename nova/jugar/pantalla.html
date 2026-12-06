@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NOVA Pantalla</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:system-ui,Segoe UI,Arial,sans-serif;color:#fff;cursor:none}
+video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+#st{position:fixed;inset:0;display:grid;place-items:center;text-align:center;background:radial-gradient(ellipse at 50% 30%,#16336a,#050a16 70%);cursor:default}
+#st h1{font-size:56px;letter-spacing:14px;font-weight:300;margin:0}#st p{font-size:20px;opacity:.85;margin:16px 0 0}#st small{display:block;opacity:.55;margin-top:10px;font-size:15px}
+#tip{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:rgba(0,0,0,.6);padding:8px 16px;border-radius:99px;font-size:14px;opacity:0;transition:opacity .4s}
+#tip.on{opacity:1}
+</style></head><body>
+<video id="v" autoplay playsinline></video>
+<div id="st"><div><h1>NOVA</h1><p id="msg">Buscando la consola…</p><small id="sub">Deja esta ventana abierta. La consola te pedirá permiso la primera vez.</small></div></div>
+<div id="tip">Pulsa F para pantalla completa · clic para activar el sonido</div>
+<script>
+// Pantalla del ordenador: pide a la consola NOVA que le mande su imagen (por la red de casa, sin internet)
+const id = Math.random().toString(36).slice(2, 10), v = document.getElementById('v'), st = document.getElementById('st'), msg = document.getElementById('msg'), sub = document.getElementById('sub'), tip = document.getElementById('tip');
+let pc = null, busy = false, lastPedir = 0;
+const nombre = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || 'Ordenador';
+const show = (m, s) => { st.style.display = 'grid'; msg.textContent = m; if (s != null) sub.textContent = s; };
+async function pedir() { lastPedir = Date.now(); try { await fetch('/pantalla/pedir?id=' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nombre }) }); } catch (e) {} }
+const iceListo = p => new Promise(res => { if (p.iceGatheringState === 'complete') return res(); const t = setTimeout(res, 3000); p.addEventListener('icegatheringstatechange', () => { if (p.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); });
+async function conectar(offer) {
+  busy = true; if (pc) try { pc.close(); } catch (e) {}
+  pc = new RTCPeerConnection({ iceServers: [] });
+  pc.ontrack = e => { v.srcObject = e.streams[0]; v.muted = false; v.play().catch(() => { v.muted = true; v.play(); tip.classList.add('on'); }); setTimeout(() => tip.classList.remove('on'), 6000); };
+  pc.onconnectionstatechange = () => { if (['failed', 'disconnected', 'closed'].includes(pc.connectionState)) { show('Se ha perdido la conexión con la consola', 'Volviendo a conectar…'); busy = false; pedir(); } };
+  await pc.setRemoteDescription(offer); await pc.setLocalDescription(await pc.createAnswer()); await iceListo(pc);
+  await fetch('/pantalla/respuesta?id=' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sdp: pc.localDescription }) });
+  if (v.readyState < 2) show('Conectando…', '');
+}
+v.addEventListener('playing', () => { st.style.display = 'none'; });
+let lastOffer = '';
+async function bucle() {
+  try {
+    if (!busy || (pc && pc.connectionState !== 'connected' && Date.now() - lastPedir > 15000)) {
+      if (Date.now() - lastPedir > 15000) await pedir();
+      const r = await (await fetch('/pantalla/oferta?id=' + id, { cache: 'no-store' })).json();
+      if (!r.existe) await pedir();
+      else if (r.offer && r.offer.sdp !== lastOffer) { lastOffer = r.offer.sdp; await conectar(r.offer); }
+      else if (!busy) show('Esperando a la consola…', 'En el portátil, acepta «Mostrar en este ordenador» con el mando.');
+    }
+  } catch (e) { show('No encuentro la consola', '¿Está encendida y en el mismo wifi?'); }
+  setTimeout(bucle, 1200);
+}
+pedir().then(bucle);
+addEventListener('keydown', e => { if (e.key === 'f' || e.key === 'F') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); } });
+addEventListener('click', () => { v.muted = false; v.play().catch(() => {}); tip.classList.remove('on'); if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); });
+</script>
+</body></html>
