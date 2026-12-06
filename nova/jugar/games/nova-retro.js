@@ -4,7 +4,7 @@
 (function () {
   const R = window.R = {};
   R.W = 320; R.H = 180;
-  R.t = 0; R.frame = 0; R.paused = false;
+  R.t = 0; R.frame = 0; R.paused = false; R.lite = !!(window.NOVA_LITE || /[?&]lite=1/.test(location.search));
   R.PAL = { black: '#0b0b16', ink: '#1a1c2c', navy: '#29366f', blue: '#3b5dc9', sky: '#41a6f6', cyan: '#73eff7', white: '#f4f4f4', grey: '#94b0c2', slate: '#566c86', dark: '#333c57',
     purple: '#5d275d', red: '#b13e53', orange: '#ef7d57', yellow: '#ffcd75', lime: '#a7f070', green: '#38b764', teal: '#257179', brown: '#7a4a2a', tan: '#c79a6b', pink: '#ff77a8' };
 
@@ -16,14 +16,14 @@
     document.head.appendChild(st);
     const c = R.canvas = document.createElement('canvas'); c.id = 'rc'; c.width = R.W; c.height = R.H; document.body.appendChild(c);
     R.ctx = c.getContext('2d', { alpha: false }); R.ctx.imageSmoothingEnabled = false;
-    const fit = () => { let s = Math.min(innerWidth / R.W, innerHeight / R.H); const w = Math.floor(R.W * s), h = Math.floor(R.H * s); c.style.width = w + 'px'; c.style.height = h + 'px'; c.style.left = ((innerWidth - w) >> 1) + 'px'; c.style.top = ((innerHeight - h) >> 1) + 'px'; };
+    const fit = () => { let s = Math.min(innerWidth / R.W, innerHeight / R.H); if (R.lite && s >= 2) s = Math.floor(s); const w = Math.floor(R.W * s), h = Math.floor(R.H * s); c.style.width = w + 'px'; c.style.height = h + 'px'; c.style.left = ((innerWidth - w) >> 1) + 'px'; c.style.top = ((innerHeight - h) >> 1) + 'px'; };
     addEventListener('resize', fit); fit();
     R.showFps = /[?&]fps=1/.test(location.search); try { if (localStorage.getItem('novaFps') === '1') R.showFps = true; } catch (e) {}
     return R.ctx;
   };
 
   // ---------- Bucle a 60 pasos por segundo ----------
-  R.fps = 60; R.half = false;
+  R.fps = 60; R.half = R.lite;
 
   // Si el ordenador no llega a 60, dibuja a 30 fijos (más suave que 40 a trompicones); el juego sigue calculando a 60.
   // SELECT muestra/oculta el contador: FPS · ms de cálculo · ms de dibujo · modo 30/60.
@@ -48,9 +48,10 @@
         // NOVA Connect: manda los FPS al portátil para verlos desde otro ordenador
         if (location.port === '8080' && navigator.sendBeacon && (R.frame & 1) === 0) try { navigator.sendBeacon('/__nova/fps', JSON.stringify({ juego: document.title, fps: R.drawFps, msU: msU, msD: msD, half: R.half })); } catch (e) {}
         // decide el modo: lento 2 s seguidos -> 30; con mucho margen 4 s -> 60
-        if (!R.half) { slow = R.fps < 50 && msU + msD > 11 ? slow + 1 : 0; if (slow >= 2) { R.half = true; slow = 0; } }
+        if (R.lite) R.half = true;
+        else if (!R.half) { slow = R.fps < 50 && msU + msD > 11 ? slow + 1 : 0; if (slow >= 2) { R.half = true; slow = 0; } }
         else { fast = (msU + msD) < 6 || R.drawFps < 24 ? fast + 1 : 0; if (fast >= 4) { R.half = false; fast = 0; } } }
-      odd = !odd; if (R.half && odd) return;
+      odd = !odd; if ((R.half || R.dbgHalf) && odd) return; if (R.dbgNoDraw) return;
       R.ctx.setTransform(1, 0, 0, 1, 0, 0);
       draw(); dc++;
       msD = msD * 0.9 + (performance.now() - t1) * 0.1;

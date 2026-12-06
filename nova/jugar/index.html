@@ -1226,6 +1226,12 @@ function launch(g) {
   running = g; document.body.classList.add('playing'); for (const s of PANELS) $(s).classList.remove('on'); screen = 'loading';
   frame = document.createElement('iframe'); frame.id = 'frame'; frame.allow = 'gamepad; autoplay'; frame.src = g.file + (NOVA_LITE ? (g.file.includes('?') ? '&' : '?') + 'lite=1' : ''); $('gameWrap').appendChild(frame);
   frame.onload = () => {
+    try { const w = frameWin();
+      // el juego se "duerme" (no dibuja ni calcula) cuando no se ve: menú de NOVA, inicio con el juego abierto…
+      const pend = [], oraf = w.requestAnimationFrame.bind(w); w.__novaSleep = false;
+      w.requestAnimationFrame = cb => { if (w.__novaSleep) { pend.push(cb); return 0; } return oraf(cb); };
+      w.__novaWake = () => { w.__novaSleep = false; for (const cb of pend.splice(0)) oraf(cb); };
+    } catch (e) {}
     try { const w = frameWin(); origGet = w.__novaRealPads || w.navigator.getGamepads.bind(w.navigator); if (!w.__novaBridge) w.navigator.getGamepads = padOverride(w, origGet);
       const hookSub = () => { for (const f of w.document.querySelectorAll('iframe')) { try { const cw = f.contentWindow; if (cw && !cw.__novaHooked && !cw.__novaBridge) { cw.__novaHooked = true; cw.navigator.getGamepads = padOverride(cw, cw.navigator.getGamepads.bind(cw.navigator)); } } catch (e) {} } }; hookSub(); clearInterval(window.__novaHk); window.__novaHk = setInterval(hookSub, 1000);
       w.addEventListener('keydown', e => { if (e.code === 'Tab' || e.code === 'Home') { e.preventDefault(); openQuick(); } }, true);
@@ -1326,12 +1332,14 @@ async function updStart() {
 function updReload() { fetch('/index.html', { cache: 'no-store' }).then(r => { if (r.ok) location.reload(); else throw 0; }).catch(() => setTimeout(updReload, 1500)); }
 if (NOVA_OS) { setTimeout(updCheck, 20000); setInterval(updCheck, 30 * 60000); }
 fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(v => { v = (v || '').trim(); if (/^\d+$/.test(v)) $('verTag').textContent = (NOVA_OS ? 'NOVA OS' : 'NOVA') + ' · versión ' + v; }).catch(() => {});
-let lastT = performance.now(), troT = 0;
+let lastT = performance.now(), troT = 0, tickOdd = false;
 function tick() {
   requestAnimationFrame(tick);
+  if (NOVA_LITE && (tickOdd = !tickOdd)) return;   // en el portátil la consola se revisa 30 veces por segundo (sobra)
   const nowT = performance.now(), dt = Math.min(0.1, (nowT - lastT) / 1000); lastT = nowT;
   if (screen === 'game' && running) { cfg.time[running.id] = (cfg.time[running.id] || 0) + dt; }
   const inGame = screen === 'game' && running;
+  if (running && frame) { try { const w = frameWin(), dorm = !(inGame || screen === 'loading'); if (w && w.__novaWake && !!w.__novaSleep !== dorm) { if (dorm) { w.__novaSleep = true; if (w.__novaSetVol) w.__novaSetVol(0); } else { w.__novaWake(); applyGameVol(); } } } catch (e) {} }
   if (NOVA_LITE && ac) { if (inGame && !playKind && ac.state === 'running') ac.suspend(); else if (!inGame && ac.state === 'suspended') ac.resume(); }
   troT -= dt; if (troT <= 0 && screen !== 'boot' && screen !== 'user') { troT = inGame && NOVA_LITE ? 30 : 3; checkTrophies(); store(); }
   readPad();

@@ -88,7 +88,7 @@
   try { if (!lite) lite = localStorage.getItem('novaLite') === '1'; } catch (e) {}
   window.NOVA_LITE = lite; if (!lite) return;
   // CSS: desenfoques y sombras de la interfaz son muy lentos sin tarjeta gráfica
-  const css = () => { try { const st = document.createElement('style'); st.textContent = '*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;filter:none!important;box-shadow:none!important;text-shadow:none!important}'; (document.head || document.documentElement).appendChild(st); } catch (e) {} };
+  const css = () => { try { const st = document.createElement('style'); st.textContent = '*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;filter:none!important;box-shadow:none!important;text-shadow:none!important}canvas{image-rendering:pixelated!important}'; (document.head || document.documentElement).appendChild(st); } catch (e) {} };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', css); else css();
   // 2D: los juegos que usan devicePixelRatio dibujan a la mitad de resolución (4 veces menos píxeles)
   try { Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get() { return 0.5; } }); } catch (e) {}
