@@ -79,7 +79,7 @@
     // Teclado
     const kx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), ky = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
     let lx = kx, ly = ky, rx = (keys.KeyL ? 1 : 0) - (keys.KeyJ ? 1 : 0), ry = (keys.KeyK ? 1 : 0) - (keys.KeyI ? 1 : 0);
-    b.a = keys.Space || keys.Enter; b.b = keys.Backspace || keys.KeyX; b.x = keys.KeyE; b.y = keys.KeyQ; b.l1 = keys.ShiftLeft || keys.ShiftRight; b.r1 = keys.KeyR || keys.KeyF; b.l2 = keys.KeyC; b.r2 = keys.KeyV; b.start = keys.Escape || keys.KeyP;
+    b.a = keys.Space || keys.Enter; b.b = keys.Backspace || keys.KeyX; b.x = keys.KeyE; b.y = keys.KeyQ; b.l1 = keys.ShiftLeft || keys.ShiftRight; b.r1 = keys.KeyR || keys.KeyF; b.l2 = keys.KeyC; b.r2 = keys.KeyV; b.start = keys.Escape || keys.KeyP; b.select = keys.KeyT;
     b.up = keys.ArrowUp || keys.KeyW; b.dup = keys.KeyB; b.ddown = keys.KeyH; b.dleft = keys.KeyG; b.dright = keys.KeyT; b.down = keys.ArrowDown || keys.KeyS; b.left = keys.ArrowLeft || keys.KeyA; b.right = keys.ArrowRight || keys.KeyD;
     I.l2v = b.l2 ? 1 : 0; I.r2v = b.r2 ? 1 : 0;
     // Mando
@@ -94,7 +94,7 @@
       if (window.NovaPad) r = NovaPad.right(p); else if (std) r = { x: dz(ax[2] || 0, 0.2), y: dz(ax[3] || 0, 0.2) };
       if (Math.abs(plx) + Math.abs(ply) + Math.abs(r.x) + Math.abs(r.y) > 0.3) I.usingPad = true;
       lx += plx; ly += ply; rx += r.x; ry += r.y;
-      for (const k of ['a', 'b', 'x', 'y', 'l1', 'r1', 'l2', 'r2', 'start', 'l3', 'r3']) { const v = B(k); b[k] = b[k] || v; if (v) I.usingPad = true; }
+      for (const k of ['a', 'b', 'x', 'y', 'l1', 'r1', 'l2', 'r2', 'select', 'start', 'l3', 'r3']) { const v = B(k); b[k] = b[k] || v; if (v) I.usingPad = true; }
       const nm = novaBtns(p), pi = i => i != null && i >= 0 && !!(p.buttons[i] && p.buttons[i].pressed);
       if (nm) { if (pi(nm.ok)) { b.a = true; I.usingPad = true; } if (pi(nm.back)) { b.b = true; I.usingPad = true; } }
       // En los menús vale cualquier botón de la cara (menos el de atrás) para aceptar

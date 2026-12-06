@@ -72,7 +72,7 @@ function newCar(kind) {
   if (dir % 2 === 0) { c.x = p; c.y = laneCenter(dir, 0, b * BLK * TS); } else { c.y = p; c.x = laneCenter(dir, b * BLK * TS, 0); }
   return c;
 }
-function newPed() { let x, y; do { x = Math.random() * MW | 0; y = Math.random() * MH | 0; } while (T(x, y) !== 1); return { x: x * TS + 8, y: y * TS + 8, dir: Math.random() * 4 | 0, t: 0, down: 0, col: Math.random() * pedRots.length | 0, flee: 0 }; }
+function newPed() { let x, y; do { x = Math.random() * MW | 0; y = Math.random() * MH | 0; } while (T(x, y) !== 1); return { x: x * TS + 8, y: y * TS + 8, dir: Math.random() * 4 | 0, t: 0, down: 0, col: Math.random() * pedRots.length | 0, flee: 0, a: 0 }; }
 function start() {
   buildCity(); cars = []; for (let i = 0; i < 26; i++) cars.push(newCar()); peds = []; for (let i = 0; i < 40; i++) peds.push(newPed()); cops = [];
   me = { x: (6 * BLK + 6) * TS - 20, y: (6 * BLK + 2) * TS, a: 0, inCar: null, hp: 100, punch: 0 }; myCar = null;

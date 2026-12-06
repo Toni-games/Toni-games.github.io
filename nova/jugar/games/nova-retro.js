@@ -12,26 +12,29 @@
   R.init = function (o) {
     o = o || {}; R.W = o.w || 320; R.H = o.h || 180;
     const st = document.createElement('style');
-    st.textContent = `html,body{background:${o.border || '#05060c'}!important}#rc{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);image-rendering:pixelated;image-rendering:crisp-edges;background:#000}`;
+    st.textContent = `html,body{background:${o.border || '#05060c'}!important}#rc{position:fixed;image-rendering:pixelated;image-rendering:crisp-edges;background:#000}`;
     document.head.appendChild(st);
     const c = R.canvas = document.createElement('canvas'); c.id = 'rc'; c.width = R.W; c.height = R.H; document.body.appendChild(c);
     R.ctx = c.getContext('2d', { alpha: false }); R.ctx.imageSmoothingEnabled = false;
-    const fit = () => { const s = Math.min(innerWidth / R.W, innerHeight / R.H); c.style.width = Math.floor(R.W * s) + 'px'; c.style.height = Math.floor(R.H * s) + 'px'; };
+    const fit = () => { const s = Math.min(innerWidth / R.W, innerHeight / R.H); const w = Math.floor(R.W * s), h = Math.floor(R.H * s); c.style.width = w + 'px'; c.style.height = h + 'px'; c.style.left = ((innerWidth - w) >> 1) + 'px'; c.style.top = ((innerHeight - h) >> 1) + 'px'; };
     addEventListener('resize', fit); fit();
-    R.showFps = /[?&]fps=1/.test(location.search);
+    R.showFps = /[?&]fps=1/.test(location.search); try { if (localStorage.getItem('novaFps') === '1') R.showFps = true; } catch (e) {}
     return R.ctx;
   };
 
   // ---------- Bucle a 60 pasos por segundo ----------
-  R.fps = 60;
+  R.fps = 60; R.half = false;
+  // Si el ordenador no llega a 60, dibuja a 30 fijos (más suave que 40 a trompicones); el juego sigue calculando a 60.
+  // SELECT muestra/oculta el contador: FPS · ms de cálculo · ms de dibujo · modo 30/60.
   R.loop = function (update, draw) {
-    const STEP = 1 / 60; let acc = 0, last = performance.now(), fc = 0, ft = 0;
+    const STEP = 1 / 60; let acc = 0, last = performance.now(), fc = 0, ft = 0, odd = false, slow = 0, fast = 0, msU = 0, msD = 0, dc = 0;
     function f(now) {
       requestAnimationFrame(f);
       let d = (now - last) / 1000; last = now; if (d > 0.25) d = 0.25; acc += d;
-      let n = 0;
+      let n = 0; const t0 = performance.now();
       while (acc >= STEP && n < 4) {
         K.pollInput();
+        if (K.hit('select')) { R.showFps = !R.showFps; try { localStorage.setItem('novaFps', R.showFps ? '1' : '0'); } catch (e) {} }
         if (!K.menuOpen && !R.paused) {
           if (K.hit('start') && R.onPause) { K.sfx('back'); R.onPause(); }
           else { update(STEP); R.t += STEP; R.frame++; }
@@ -39,10 +42,16 @@
         R.updParts(STEP); acc -= STEP; n++;
       }
       if (n === 4) acc = 0;
+      const t1 = performance.now(); msU = msU * 0.9 + (t1 - t0) * 0.1;
+      fc++; ft += d; if (ft >= 1) { R.fps = fc / ft; R.drawFps = dc / ft; fc = 0; ft = 0; dc = 0;
+        // decide el modo: lento 2 s seguidos -> 30; con mucho margen 4 s -> 60
+        if (!R.half) { slow = R.fps < 50 && msU + msD > 11 ? slow + 1 : 0; if (slow >= 2) { R.half = true; slow = 0; } }
+        else { fast = (msU + msD) < 6 || R.drawFps < 24 ? fast + 1 : 0; if (fast >= 4) { R.half = false; fast = 0; } } }
+      odd = !odd; if (R.half && odd) return;
       R.ctx.setTransform(1, 0, 0, 1, 0, 0);
-      draw();
-      fc++; ft += d; if (ft >= 1) { R.fps = fc / ft; fc = 0; ft = 0; }
-      if (R.showFps) R.text(Math.round(R.fps) + ' FPS', R.W - 2, 2, '#ff0', { align: 'right', shadow: true });
+      draw(); dc++;
+      msD = msD * 0.9 + (performance.now() - t1) * 0.1;
+      if (R.showFps) { const v = Math.round(R.drawFps || R.fps); R.rect(R.W - 74, 1, 73, 7, 'rgba(0,0,0,.7)'); R.text(v + 'FPS ' + msU.toFixed(1) + '+' + msD.toFixed(1) + 'MS', R.W - 2, 2, v >= 28 ? '#a7f070' : '#ff0', { align: 'right' }); }
     }
     requestAnimationFrame(f);
   };
@@ -112,7 +121,7 @@
     }
     out.n = n; return out;
   };
-  R.rotIdx = (rots, ang) => ((Math.round(ang / (Math.PI * 2) * rots.n) % rots.n) + rots.n) % rots.n;
+  R.rotIdx = (rots, ang) => ((((Math.round(ang / (Math.PI * 2) * rots.n) % rots.n) + rots.n) % rots.n) || 0);
   R.drawRot = (rots, ang, x, y) => { const f = rots[R.rotIdx(rots, ang)]; R.ctx.drawImage(f, Math.round(x - f.width / 2), Math.round(y - f.height / 2)); };
   R.draw = (c, x, y, flip) => R.ctx.drawImage(c, Math.round(x), Math.round(y));
   R.drawC = (c, x, y) => R.ctx.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height / 2));

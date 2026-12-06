@@ -26,3 +26,15 @@ if ! grep -q StartLimitIntervalSec /etc/systemd/system/getty@tty1.service.d/nova
   printf '[Unit]\nStartLimitIntervalSec=0\n[Service]\nExecStart=\nExecStart=-/sbin/agetty --autologin %s --noclear --noissue --skip-login %%I $TERM\nRestart=always\nRestartSec=2\n' "$U" > /etc/systemd/system/getty@tty1.service.d/nova.conf
   systemctl daemon-reload
 fi
+
+# --- Rendimiento (portátil con 1 GB y Atom) ---
+# 1) Memoria comprimida (zram): evita que el disco duro se ponga a trabajar cuando falta RAM (eso da tirones enormes)
+if ! grep -q zram /proc/swaps 2>/dev/null && modprobe zram 2>/dev/null; then
+  D=$(zramctl -f -s 512M 2>/dev/null) && mkswap "$D" >/dev/null 2>&1 && swapon -p 100 "$D" 2>/dev/null
+fi
+sysctl -q -w vm.swappiness=100 vm.vfs_cache_pressure=200 2>/dev/null
+# 2) El procesador siempre a tope (sin ahorro de energía que lo frena mientras juegas)
+for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do [ -w "$g" ] && echo performance > "$g" 2>/dev/null; done
+# 3) Fuera tareas de Debian que se ponen a trabajar solas en segundo plano (actualizaciones, índices…)
+systemctl disable --now apt-daily.timer apt-daily-upgrade.timer man-db.timer e2scrub_all.timer fstrim.timer unattended-upgrades.service cups.service cups-browsed.service avahi-daemon.service ModemManager.service bluetooth.service >/dev/null 2>&1
+true
