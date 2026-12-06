@@ -6,7 +6,8 @@ const COL = [{ c: '#3b5dc9', s: '#f4f4f4', n: 'NOVA' }, { c: '#b13e53', s: '#1a1
 const mkSpr = (shirt, shorts) => [0, 1].map(f => R.spr(['..kkk..', '.kssk..', '.kccck.', 'kccccck', '.kcccck', '.kdddk.', f ? '.kk.kk.' : '..kkk..'], { k: '#0b0b16', s: '#e8b796', c: shirt, d: shorts }));
 const SPR = [mkSpr(COL[0].c, COL[0].s), mkSpr(COL[1].c, COL[1].s)], GK = [mkSpr('#ffcd75', '#1a1c2c'), mkSpr('#a7f070', '#1a1c2c')];
 const SPRF = SPR.map(t => t.map(R.flip)), GKF = GK.map(t => t.map(R.flip));
-let pl, ball, me, score, clock, state, kick, msgT, charge, diff = 1;
+let pl, ball, me, me2, score, clock, state, kick, msgT, charges = [-1, -1], diff = 1, two = false;
+const P2 = K.p2;
 const pitch = R.buffer(R.W, R.H, g => {
   for (let i = 0; i < 10; i++) { g.fillStyle = i % 2 ? '#38b764' : '#32a85a'; g.fillRect(FX + i * FW / 10, FY, FW / 10, FH); }
   g.fillStyle = '#257179'; g.fillRect(0, 0, R.W, FY); g.fillRect(0, FY + FH, R.W, R.H); g.fillRect(0, 0, FX, R.H); g.fillRect(FX + FW, 0, R.W, R.H);
@@ -25,9 +26,9 @@ function setup(kickTeam) {
   });
   ball = { x: FX + FW / 2, y: FY + FH / 2, vx: 0, vy: 0, z: 0, vz: 0, owner: null, last: null };
   const k = pl.find(p => p.t === kickTeam && !p.gk && p.hy === 0.5); k.x = ball.x - (kickTeam ? -6 : 6); k.y = ball.y; ball.owner = k;
-  me = pl.find(p => p.t === 0 && p.hy === 0.5 && !p.gk); kick = 0.8; charge = -1;
+  me = pl.find(p => p.t === 0 && p.hy === 0.5 && !p.gk); me2 = pl.find(p => p.t === 1 && p.hy === 0.5 && !p.gk); kick = 0.8; charges = [-1, -1];
 }
-function start(d) { diff = d == null ? diff : d; score = [0, 0]; clock = 150; state = 'play'; setup(0); R.clearParts(); R.music([[262, 330, 392], [294, 370, 440], [330, 415, 494], [294, 370, 440]], 140, 'square'); K.msg('¡A JUGAR!', '✕ pasar · □ chutar (mantén) · R1 correr', 1800); }
+function start(d, dos) { diff = d == null ? diff : d; if (dos !== undefined) two = !!dos; COL[0].n = two ? 'J1' : 'NOVA'; COL[1].n = two ? 'J2' : 'RIVAL'; score = [0, 0]; clock = 150; state = 'play'; setup(0); R.clearParts(); R.music([[262, 330, 392], [294, 370, 440], [330, 415, 494], [294, 370, 440]], 140, 'square'); K.msg('¡A JUGAR!', '✕ pasar · □ chutar (mantén) · R1 correr', 1800); }
 const goalX = t => t === 0 ? FX + FW + 4 : FX - 4;
 const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 function kickBall(p, tx, ty, sp, lift) {
@@ -52,26 +53,30 @@ function update(dt) {
   if (state !== 'play') return;
   if (kick > 0) { kick -= dt; }
   else { clock -= dt; if (clock <= 0) return endMatch(); }
-  const I = K.input;
-  // cambiar de jugador: el más cercano al balón
-  if (K.hit('l1') || K.hit('y') || (ball.owner && ball.owner.t === 0 && ball.owner !== me)) { if (ball.owner && ball.owner.t === 0) me = ball.owner; else { let b = null, bd = 1e9; for (const p of pl) if (p.t === 0 && !p.gk) { const d = dist2(p, ball); if (d < bd) { bd = d; b = p; } } if (b !== me && K.hit('l1') | K.hit('y')) K.sfx('move'); me = b; } }
-  // si el balón va suelto y no lo tiene nadie de los míos, controlo al más cercano automáticamente
-  if (!ball.owner && ball.last && ball.last.t === 0 && Math.hypot(ball.vx, ball.vy) < 60) { let b = me, bd = dist2(me, ball); for (const p of pl) if (p.t === 0 && !p.gk && dist2(p, ball) < bd * 0.6) { b = p; bd = dist2(p, ball); } me = b; }
+  const I = K.input, IN = [{ lx: I.lx, ly: I.ly, hit: K.hit, held: K.held }, { lx: P2.lx, ly: P2.ly, hit: P2.hit, held: P2.held }];
+  const CT = two ? [0, 1] : [0];
+  for (const t of CT) {   // cada mando controla al jugador de su equipo más cercano al balón
+    const c = IN[t], cur = t ? me2 : me; let n = cur;
+    if (ball.owner && ball.owner.t === t) n = ball.owner;
+    else if (c.hit('l1') || c.hit('y') || (!ball.owner && ball.last && ball.last.t === t && Math.hypot(ball.vx, ball.vy) < 60)) { let bd = 1e9; for (const p of pl) if (p.t === t && !p.gk) { const d = dist2(p, ball); if (d < bd) { bd = d; n = p; } } if (n !== cur && (c.hit('l1') || c.hit('y'))) K.sfx('move'); }
+    if (t) me2 = n; else me = n;
+  }
   for (const p of pl) {
     p.cool -= dt; p.stun -= dt; p.slide -= dt;
     if (p.stun > 0) { p.vx *= 0.9; p.vy *= 0.9; continue; }
     if (p.slide > 0) continue;
-    const sp = (p.gk ? 52 : 50) * (p.t === 1 ? 0.88 + diff * 0.1 : 1);
-    if (p === me && kick <= 0) {
-      const run = K.held('r1') ? 1.4 : 1; p.vx = I.lx * sp * run; p.vy = I.ly * sp * run;
-      if (Math.hypot(I.lx, I.ly) > 0.2) { p.dx = I.lx; p.dy = I.ly; }
+    const sp = (p.gk ? 52 : 50) * (p.t === 1 && !two ? 0.88 + diff * 0.1 : 1);
+    const ctl = p === me ? 0 : (two && p === me2) ? 1 : -1;
+    if (ctl >= 0 && kick <= 0) {
+      const c = IN[ctl], run = c.held('r1') ? 1.4 : 1; p.vx = c.lx * sp * run; p.vy = c.ly * sp * run;
+      if (Math.hypot(c.lx, c.ly) > 0.2) { p.dx = c.lx; p.dy = c.ly; }
       if (ball.owner === p) {
-        if (K.hit('a')) { const q = passTarget(p, p.dx, p.dy); if (q) kickBall(p, q.x + q.vx * 0.3, q.y + q.vy * 0.3, 190); }
-        if (K.held('x')) charge = Math.min(1, (charge < 0 ? 0 : charge) + dt * 1.4);
-        else if (charge >= 0) { shoot(p, charge, I.ly); charge = -1; }
+        if (c.hit('a')) { const q = passTarget(p, p.dx, p.dy); if (q) kickBall(p, q.x + q.vx * 0.3, q.y + q.vy * 0.3, 190); }
+        if (c.held('x')) charges[ctl] = Math.min(1, (charges[ctl] < 0 ? 0 : charges[ctl]) + dt * 1.4);
+        else if (charges[ctl] >= 0) { shoot(p, charges[ctl], c.ly); charges[ctl] = -1; }
       } else {
-        charge = -1;
-        if (K.hit('a') || K.hit('x')) { p.slide = 0.35; const m = Math.hypot(p.dx, p.dy) || 1; p.vx = p.dx / m * 120; p.vy = p.dy / m * 120; K.sfx('swing'); }
+        charges[ctl] = -1;
+        if (c.hit('a') || c.hit('x')) { p.slide = 0.35; const m = Math.hypot(p.dx, p.dy) || 1; p.vx = p.dx / m * 120; p.vy = p.dy / m * 120; K.sfx('swing'); }
       }
       continue;
     }
@@ -106,7 +111,7 @@ function update(dt) {
     else { const gk = pl.find(p => p.gk && p.t === (left ? 0 : 1)); ball.x = gk.x; ball.y = gk.y; ball.vx = ball.vy = 0; ball.z = 0; ball.owner = gk; gk.cool = 0; }
   }
   // robar el balón al pasar cerca (los rivales; tú usas ✕ para entrar)
-  if (ball.owner) for (const p of pl) if (p.t !== ball.owner.t && p !== me && !p.gk && p.stun <= 0 && dist2(p, ball.owner) < 30 && Math.random() < dt * (0.9 + diff * 0.7)) { ball.owner.stun = 0.4; ball.owner = p; ball.last = p; p.cool = 0.2; K.sfx('swing'); break; }
+  if (ball.owner) for (const p of pl) if (p.t !== ball.owner.t && p !== me && !(two && p === me2) && !p.gk && p.stun <= 0 && dist2(p, ball.owner) < 30 && Math.random() < dt * (0.9 + diff * 0.7)) { ball.owner.stun = 0.4; ball.owner = p; ball.last = p; p.cool = 0.2; K.sfx('swing'); break; }
 }
 function ai(p, sp, dt) {
   const own = ball.owner, mine = own && own.t === p.t, goalDir = p.t === 0 ? 1 : -1;
@@ -124,7 +129,7 @@ function ai(p, sp, dt) {
     move(p, p.x + goalDir * 30, K.clamp(ty, FY + 10, FY + FH - 10), sp * 0.9, dt); return;
   }
   // el más cercano de su equipo va a por el balón
-  let near = null, nd = 1e9; for (const q of pl) if (q.t === p.t && !q.gk && q !== me) { const d = dist2(q, ball); if (d < nd) { nd = d; near = q; } }
+  let near = null, nd = 1e9; for (const q of pl) if (q.t === p.t && !q.gk && q !== me && !(two && q === me2)) { const d = dist2(q, ball); if (d < nd) { nd = d; near = q; } }
   if (!mine && near === p) { move(p, ball.x + ball.vx * 0.15, ball.y + ball.vy * 0.15, sp, dt); return; }
   // posición: se mueve con el balón
   const shift = (ball.x - (FX + FW / 2)) * 0.55 + (mine ? goalDir * 40 : -goalDir * 10);
@@ -138,7 +143,7 @@ function goal(team) {
 }
 function endMatch() {
   state = 'end'; S.games++; const w = score[0] > score[1]; if (w) S.wins++; K.save(SAVE, S); K.stopMusic(); K.sfx(w ? 'win' : 'lose');
-  K.menu({ title: w ? '¡VICTORIA!' : score[0] === score[1] ? 'EMPATE' : 'DERROTA', color: w ? '#a7f070' : '#ff77a8', html: `<b style="font-size:28px">${COL[0].n} ${score[0]} - ${score[1]} ${COL[1].n}</b><br>Partidos ganados: ${S.wins}`, items: [{ t: 'Revancha', fn: () => start() }, { t: 'Menú', fn: title }] });
+  K.menu({ title: two ? (score[0] === score[1] ? 'EMPATE' : `¡GANA ${score[0] > score[1] ? 'J1' : 'J2'}!`) : w ? '¡VICTORIA!' : score[0] === score[1] ? 'EMPATE' : 'DERROTA', color: w ? '#a7f070' : '#ff77a8', html: `<b style="font-size:28px">${COL[0].n} ${score[0]} - ${score[1]} ${COL[1].n}</b><br>Partidos ganados: ${S.wins}`, items: [{ t: 'Revancha', fn: () => start() }, { t: 'Menú', fn: title }] });
 }
 function draw() {
   const sh = R.shakeOff(); R.clear('#257179'); R.draw(pitch, sh.x, sh.y);
@@ -150,19 +155,20 @@ function draw() {
     else R.draw(fr, p.x - 3 + sh.x, p.y - 5 + sh.y - (p.stun > 0 ? 0 : 0));
     if (p.stun > 0) R.text('★', p.x + sh.x, p.y - 12 + sh.y, '#ffcd75', { align: 'center' });
   }
-  if (me) { R.text('▼', me.x + sh.x, me.y - 13 + sh.y + Math.sin(R.t * 8), '#ffcd75', { align: 'center' }); }
+  if (me) { R.text('▼', me.x + sh.x, me.y - 13 + sh.y + Math.sin(R.t * 8), '#9cc0ff', { align: 'center' }); }
+  if (two && me2) { R.text('▼', me2.x + sh.x, me2.y - 13 + sh.y + Math.sin(R.t * 8), '#ff9cb0', { align: 'center' }); }
   R.rect(ball.x - 1 + sh.x, ball.y + 1 + sh.y, 3, 2, 'rgba(0,0,0,.35)'); R.disc(ball.x + sh.x, ball.y - ball.z * 0.4 + sh.y, 2, '#fff');
   R.drawParts(-sh.x, -sh.y);
   // marcador
   R.rect(R.W / 2 - 52, 2, 104, 11, 'rgba(0,0,0,.55)');
   R.text(`${COL[0].n} ${score[0]}`, R.W / 2 - 8, 5, '#9cc0ff', { align: 'right' }); R.text(`${score[1]} ${COL[1].n}`, R.W / 2 + 8, 5, '#ff9cb0');
   const c = Math.max(0, Math.ceil(clock)); R.text(`${c / 60 | 0}:${String(c % 60).padStart(2, '0')}`, R.W - 4, 5, c < 20 ? '#ff77a8' : '#fff', { align: 'right', shadow: true });
-  if (charge >= 0) R.bar(me.x - 8, me.y - 19, 16, 4, charge, charge > 0.8 ? '#ef7d57' : '#ffcd75');
+  [me, me2].forEach((m, k) => { if (m && charges[k] >= 0) R.bar(m.x - 8, m.y - 19, 16, 4, charges[k], charges[k] > 0.8 ? '#ef7d57' : '#ffcd75'); });
 }
 function title() {
   state = 'menu'; K.stopMusic();
   K.menu({ title: 'GOL PIXEL', color: '#a7f070', sub: 'Fútbol 4 contra 4: pasa, regatea y chuta a puerta.', html: `Ganados <b>${S.wins}</b> · Goles <b>${S.goals}</b>`,
-    items: [{ t: 'Partido fácil', fn: () => start(0) }, { t: 'Partido normal', fn: () => start(1) }, { t: 'Partido difícil', fn: () => start(2) },
+    items: [...(P2.on ? [{ t: '🌐 Partido online (2 jugadores)', fn: () => start(1, true) }] : []), { t: 'Partido fácil', fn: () => start(0, false) }, { t: 'Partido normal', fn: () => start(1) }, { t: 'Partido difícil', fn: () => start(2) },
       { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml([['LS', 'Mover'], ['✕', 'Pasar · sin balón: entrada'], ['□', 'Chutar (mantén para más fuerza)'], ['R1', 'Correr'], ['L1 △', 'Cambiar de jugador'], ['START', 'Pausa']]), items: [{ t: 'Volver', fn: title }], back: title }) }] });
 }
 R.pauseMenu('PAUSA', '#a7f070', () => start(), [{ t: 'Menú', fn: title }]);

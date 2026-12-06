@@ -39,6 +39,7 @@
         if (!K.menuOpen && !R.paused) {
           if (K.hit('start') && R.onPause) { K.sfx('back'); R.onPause(); }
           else { update(STEP); R.t += STEP; R.frame++; }
+          if (K.p2) K.p2.step();
         }
         R.updParts(STEP); acc -= STEP; n++;
       }

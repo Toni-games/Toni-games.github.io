@@ -8,7 +8,8 @@ const guy = c => R.spr(['..kkkk..', '.kwwwwk.', 'kwkwwkwk', 'kwwwwwwk', '.kcccck
 const GUY = COLS.map(guy);
 const BOMB = [0, 1].map(f => R.spr(['....y...', '...k....', '..kkkk..', '.kkwkkk.', '.kwkkkk.', '.kkkkkk.', '..kkkk..', '........'], { k: '#1a1c2c', w: '#94b0c2', y: f ? '#ffcd75' : '#ef7d57' }));
 const PW = { b: ['💣', '#ef7d57'], r: ['🔥', '#ffcd75'], s: ['👟', '#73eff7'] };
-let map, bombs, fires, pups, ents, state, wins, round, endT;
+let map, bombs, fires, pups, ents, state, wins, round, endT, two = false;
+const P2 = K.p2;
 const at = (x, y) => (x < 0 || y < 0 || x >= GW || y >= GH) ? 1 : map[y * GW + x];
 const bombAt = (x, y) => bombs.find(b => b.x === x && b.y === y);
 const solid = (x, y) => at(x, y) !== 0 || !!bombAt(x, y);
@@ -21,11 +22,11 @@ function newRound() {
   const corners = [[1, 1], [GW - 2, GH - 2], [GW - 2, 1], [1, GH - 2]];
   for (const [cx, cy] of corners) for (const [ox, oy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = cx + ox, y = cy + oy; if (at(x, y) === 2) map[y * GW + x] = 0; }
   bombs = []; fires = []; pups = [];
-  ents = corners.map(([x, y], i) => ({ i, x, y, px: x, py: y, tx: x, ty: y, alive: true, bombs: 1, range: 2, speed: 3.6, ai: i > 0, wander: 0, think: 0, dir: 1 }));
+  ents = corners.map(([x, y], i) => ({ i, x, y, px: x, py: y, tx: x, ty: y, alive: true, bombs: 1, range: 2, speed: 3.6, ai: i > 0 && !(two && i === 1), wander: 0, think: 0, dir: 1 }));
   state = 'play'; endT = 0; R.clearParts();
   K.msg('RONDA ' + round, 'Gana quien quede en pie', 1400);
 }
-function start() { wins = [0, 0, 0, 0]; round = 1; newRound(); R.music([[196, 247, 294], [220, 277, 330], [175, 220, 262], [196, 247, 294]], 150, 'square'); }
+function start(dos) { if (dos !== undefined) two = !!dos; NAMES[1] = two ? 'J2' : 'ROJO'; NAMES[0] = two ? 'J1' : 'TÚ'; wins = [0, 0, 0, 0]; round = 1; newRound(); R.music([[196, 247, 294], [220, 277, 330], [175, 220, 262], [196, 247, 294]], 150, 'square'); }
 // ---- bombas y fuego ----
 function placeBomb(e) {
   if (bombs.filter(b => b.o === e).length >= e.bombs || bombAt(e.tx, e.ty)) return false;
@@ -100,8 +101,9 @@ function update(dt) {
     if (!e.alive) continue;
     let want = -1;
     if (!e.ai) {
-      if (Math.abs(I.lx) > 0.4 || Math.abs(I.ly) > 0.4) want = Math.abs(I.lx) > Math.abs(I.ly) ? (I.lx > 0 ? 0 : 2) : (I.ly > 0 ? 1 : 3);
-      if (K.hit('a') || K.hit('x')) placeBomb(e);
+      const C = e.i === 1 ? P2 : { lx: I.lx, ly: I.ly, hit: K.hit };
+      if (Math.abs(C.lx) > 0.4 || Math.abs(C.ly) > 0.4) want = Math.abs(C.lx) > Math.abs(C.ly) ? (C.lx > 0 ? 0 : 2) : (C.ly > 0 ? 1 : 3);
+      if (C.hit('a') || C.hit('x')) placeBomb(e);
     } else {
       e.think -= dt; if (e.px === e.tx && e.py === e.ty && e.think <= 0) { e.next = aiThink(e); e.think = 0.05; }
       want = e.next != null ? e.next : -1; if (e.px === e.tx && e.py === e.ty) e.next = -1, want = want;
@@ -119,7 +121,7 @@ function update(dt) {
     const w = alive.length === 1 ? alive[0] : alive.length ? R.pick(alive) : null; if (w) wins[w.i]++;
     S.rounds++; K.save(SAVE, S);
     if (w && wins[w.i] >= 2) { state = 'over'; S.games++; if (w.i === 0) S.wins++; K.save(SAVE, S); K.stopMusic(); K.sfx(w.i === 0 ? 'win' : 'lose');
-      setTimeout(() => K.menu({ title: w.i === 0 ? '¡HAS GANADO!' : `GANA ${NAMES[w.i]}`, color: w.i === 0 ? '#a7f070' : COLS[w.i], html: `Victorias: ${wins.map((v, i) => NAMES[i] + ' ' + v).join(' · ')}<br>Partidas ganadas en total: <b>${S.wins}</b>`, items: [{ t: 'Otra partida', fn: start }, { t: 'Menú', fn: title }] }), 900); return; }
+      setTimeout(() => K.menu({ title: w.i === 0 ? '¡HAS GANADO!' : `GANA ${NAMES[w.i]}`, color: w.i === 0 ? '#a7f070' : COLS[w.i], html: `Victorias: ${wins.map((v, i) => NAMES[i] + ' ' + v).join(' · ')}<br>Partidas ganadas en total: <b>${S.wins}</b>`, items: [{ t: 'Otra partida', fn: () => start() }, { t: 'Menú', fn: title }] }), 900); return; }
     state = 'pause'; K.msg(w ? (w.i === 0 ? '¡RONDA PARA TI!' : `Ronda para ${NAMES[w.i]}`) : 'EMPATE', wins.map((v, i) => NAMES[i] + ' ' + v).join(' · '), 1600);
     setTimeout(() => { round++; newRound(); }, 1800);
   }
@@ -145,8 +147,8 @@ function draw() {
 function title() {
   state = 'menu'; K.stopMusic();
   K.menu({ title: 'BOMBAS PIXEL', color: '#ef7d57', sub: 'Pon bombas, rompe ladrillos, coge mejoras y sé el último en pie contra 3 robots.', html: `Partidas ganadas <b>${S.wins}</b>`,
-    items: [{ t: 'Jugar', fn: start }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml([['LS ✚', 'Moverse'], ['✕ □', 'Poner bomba'], ['START', 'Pausa']]) + '<br>Mejoras: <b>B</b> más bombas · <b>+</b> más alcance · <b>S</b> más velocidad', items: [{ t: 'Volver', fn: title }], back: title }) }] });
+    items: [...(P2.on ? [{ t: '🌐 Partida online (2 jugadores)', fn: () => start(true) }] : []), { t: 'Jugar', fn: () => start(false) }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml([['LS ✚', 'Moverse'], ['✕ □', 'Poner bomba'], ['START', 'Pausa']]) + '<br>Mejoras: <b>B</b> más bombas · <b>+</b> más alcance · <b>S</b> más velocidad', items: [{ t: 'Volver', fn: title }], back: title }) }] });
 }
-R.pauseMenu('PAUSA', '#ef7d57', start, [{ t: 'Menú', fn: title }]);
+R.pauseMenu('PAUSA', '#ef7d57', () => start(), [{ t: 'Menú', fn: title }]);
 wins = [0, 0, 0, 0]; round = 1; newRound(); state = 'menu';
 R.loop(update, draw); title();

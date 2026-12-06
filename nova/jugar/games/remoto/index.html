@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="../nova-audio.js"></script>
+<title>NOVA Multijugador</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:system-ui,sans-serif;color:#fff}
+video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;background:#000}
+#st{position:fixed;inset:0;display:grid;place-items:center;text-align:center;font-size:22px;font-weight:800;background:#05070f}
+#st small{display:block;font-size:15px;font-weight:600;opacity:.7;margin-top:8px}
+#lat{position:fixed;right:10px;top:8px;font:700 12px monospace;color:#a7f070;background:rgba(0,0,0,.5);padding:2px 6px;border-radius:6px}
+</style></head><body>
+<video id="v" autoplay playsinline></video>
+<div id="st">🌐 Conectando con la partida de tu amigo…<small>Juegas como JUGADOR 2</small></div>
+<div id="lat"></div>
+<script src="../nova-kit.js"></script>
+<script>
+// Pantalla del invitado: ve la partida del anfitrión en vídeo y le manda lo que pulsa
+const v = document.getElementById('v'), st = document.getElementById('st'), lat = document.getElementById('lat');
+window.__setStream = s => { v.srcObject = s; v.muted = false; const p = v.play(); if (p) p.catch(() => { v.muted = true; v.play(); }); st.style.display = 'none'; };
+window.__setStatus = (t, sub) => { st.style.display = 'grid'; st.innerHTML = t + (sub ? `<small>${sub}</small>` : ''); };
+window.__setLat = ms => { lat.textContent = ms == null ? '' : ms + ' ms'; };
+let lastS = '', lastT = 0;
+function tick(now) {
+  requestAnimationFrame(tick); K.pollInput();
+  const snap = K.snapshot(), s = JSON.stringify(snap);
+  if ((s !== lastS && now - lastT > 16) || now - lastT > 150) { lastS = s; lastT = now; try { parent.__novaNetSend && parent.__novaNetSend(snap); } catch (e) {} }
+}
+requestAnimationFrame(tick);
+</script>
+</body></html>

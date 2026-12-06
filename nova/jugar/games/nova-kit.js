@@ -79,7 +79,7 @@
     // Teclado
     const kx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), ky = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
     let lx = kx, ly = ky, rx = (keys.KeyL ? 1 : 0) - (keys.KeyJ ? 1 : 0), ry = (keys.KeyK ? 1 : 0) - (keys.KeyI ? 1 : 0);
-    b.a = keys.Space || keys.Enter; b.b = keys.Backspace || keys.KeyX; b.x = keys.KeyE; b.y = keys.KeyQ; b.l1 = keys.ShiftLeft || keys.ShiftRight; b.r1 = keys.KeyR || keys.KeyF; b.l2 = keys.KeyC; b.r2 = keys.KeyV; b.start = keys.Escape || keys.KeyP; b.select = keys.KeyT;
+    b.a = keys.Space || keys.Enter; b.b = keys.Backspace || keys.KeyX; b.x = keys.KeyE; b.y = keys.KeyQ; b.l1 = keys.ShiftLeft || keys.ShiftRight; b.r1 = keys.KeyR || keys.KeyF; b.l2 = keys.KeyC; b.r2 = keys.KeyV; b.start = keys.Escape || keys.KeyP; b.select = keys.KeyM;
     b.up = keys.ArrowUp || keys.KeyW; b.dup = keys.KeyB; b.ddown = keys.KeyH; b.dleft = keys.KeyG; b.dright = keys.KeyT; b.down = keys.ArrowDown || keys.KeyS; b.left = keys.ArrowLeft || keys.KeyA; b.right = keys.ArrowRight || keys.KeyD;
     I.l2v = b.l2 ? 1 : 0; I.r2v = b.r2 ? 1 : 0;
     // Mando
@@ -114,6 +114,13 @@
   };
   K.hit = n => !!I.btn[n] && !I.prev[n];
   K.held = n => !!I.btn[n];
+  // ---- Jugador 2 por internet (NOVA Multijugador): la consola le pasa aquí lo que pulsa el amigo ----
+  const P2 = K.p2 = { on: /[?&]online=1/.test(location.search), lx: 0, ly: 0, btn: {}, prev: {}, seen: 0,
+    set(s) { if (!s) return; P2.lx = s.lx || 0; P2.ly = s.ly || 0; P2.btn = s.b || {}; P2.seen = performance.now(); },
+    held: n => !!P2.btn[n], hit: n => !!P2.btn[n] && !P2.prev[n], step() { P2.prev = Object.assign({}, P2.btn); },
+    get connected() { return performance.now() - P2.seen < 3000; } };
+  K.snapshot = () => ({ lx: +I.lx.toFixed(2), ly: +I.ly.toFixed(2), b: Object.fromEntries(Object.entries(I.btn).filter(([k, v]) => v && typeof v !== 'object').map(([k]) => [k, 1])) });
+  K.audioStream = () => { try { if (!K.ac) return null; const d = K.ac.createMediaStreamDestination(); K.master.connect(d); return d.stream; } catch (e) { return null; } };
   K.rumble = (ms, s, w) => { try { const p = I.padRef; if (p && p.vibrationActuator) p.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: s || 0.5, weakMagnitude: w || 0.5 }); } catch (e) {} };
 
   // ---------------- Menús ----------------
