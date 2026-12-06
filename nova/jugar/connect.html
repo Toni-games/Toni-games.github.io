@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NOVA Connect</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#070b16;color:#e8eeff;font:15px/1.45 system-ui,Segoe UI,Arial,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:14px 22px;background:linear-gradient(90deg,#10204a,#2a1450);border-bottom:1px solid #26305a}
+header b{font-size:20px;letter-spacing:.5px}header .dot{width:11px;height:11px;border-radius:50%;background:#555}header .dot.on{background:#3ddc84;box-shadow:0 0 10px #3ddc84}
+header small{color:#9fb0d8;margin-left:auto}
+main{padding:18px 22px;max-width:1200px;margin:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.c{background:#101833;border:1px solid #222c52;border-radius:12px;padding:12px 14px}.c h3{margin:0 0 6px;font-size:12px;color:#8ea0cc;text-transform:uppercase;letter-spacing:1px}
+.big{font-size:30px;font-weight:800}.sub{color:#9fb0d8;font-size:13px}
+.bar{height:8px;background:#1d2647;border-radius:5px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:#3d8bff}
+.bad{color:#ff6b6b}.ok{color:#3ddc84}.warn{color:#ffcd57}
+pre{white-space:pre-wrap;word-break:break-all;background:#050812;border:1px solid #1d2647;border-radius:8px;padding:10px;font:12px/1.4 Consolas,monospace;max-height:260px;overflow:auto;margin:6px 0 0}
+details{margin-top:12px}summary{cursor:pointer;font-weight:700;color:#bcd}
+button{background:#2a3c78;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-weight:700;cursor:pointer;margin:4px 6px 4px 0}button:hover{background:#3d55a8}button.r{background:#7a2236}
+#pinBox{max-width:360px;margin:12vh auto;text-align:center}#pinBox input{font-size:34px;width:180px;text-align:center;letter-spacing:10px;padding:8px;border-radius:10px;border:2px solid #2a3c78;background:#0c1330;color:#fff}
+.hid{display:none}
+</style></head><body>
+<header><span class="dot" id="dot"></span><b>NOVA Connect</b><small id="info">Conectando…</small></header>
+<main>
+  <div id="pinBox"><h2>Escribe el PIN</h2><p class="sub">Lo ves en el portátil, en la app <b>NOVA Connect</b> de la consola.</p>
+    <input id="pin" maxlength="4" inputmode="numeric" autofocus><br><br><button onclick="entrar()">Entrar</button><p id="pinErr" class="bad"></p></div>
+  <div id="panel" class="hid">
+    <div class="grid">
+      <div class="c"><h3>Procesador</h3><div class="big" id="cpu">–</div><div class="bar"><i id="cpuB"></i></div><div class="sub" id="cpuS"></div></div>
+      <div class="c"><h3>Memoria</h3><div class="big" id="mem">–</div><div class="bar"><i id="memB"></i></div><div class="sub" id="memS"></div></div>
+      <div class="c"><h3>Juego abierto</h3><div class="big" id="fps">–</div><div class="sub" id="fpsS">Abre un juego retro para ver sus FPS</div></div>
+      <div class="c"><h3>Temperatura</h3><div class="big" id="tmp">–</div><div class="sub" id="gov"></div></div>
+      <div class="c"><h3>Batería</h3><div class="big" id="bat">–</div><div class="sub" id="batS"></div></div>
+      <div class="c"><h3>Sistema</h3><div class="big" id="ver">–</div><div class="sub" id="up"></div></div>
+    </div>
+    <details open><summary>Lo que más gasta ahora mismo</summary><pre id="ps"></pre></details>
+    <details><summary>Registro de Chromium (la consola)</summary><pre id="lc"></pre></details>
+    <details><summary>Avisos del sistema</summary><pre id="ls"></pre></details>
+    <details><summary>Pantalla (Xorg)</summary><pre id="lx"></pre></details>
+    <details><summary>Núcleo (dmesg)</summary><pre id="ld"></pre></details>
+    <p style="margin-top:18px">
+      <button onclick="copiar()">📋 Copiar informe completo</button>
+      <button onclick="accion('reiniciar-consola','¿Reiniciar la consola? (se cierra el juego)')">🔄 Reiniciar consola</button>
+      <button onclick="accion('actualizar','¿Buscar actualización ahora?')">⬇️ Buscar actualización</button>
+      <button class="r" onclick="accion('reiniciar','¿Reiniciar el portátil?')">⏻ Reiniciar portátil</button>
+    </p>
+    <p class="sub" id="msg">Para que Claude lo vea: pulsa «Copiar informe completo» con un juego abierto y pégalo en el chat.</p>
+  </div>
+</main>
+<script>
+let PIN = localStorage.getItem('novaConnectPin') || '', last = null, hist = [];
+const $ = id => document.getElementById(id);
+async function pedir(p) { const r = await fetch(p + (p.includes('?') ? '&' : '?') + 'pin=' + PIN, { cache: 'no-store' }); if (r.status === 403) throw 'pin'; return r.json(); }
+function entrar() { PIN = $('pin').value.trim(); localStorage.setItem('novaConnectPin', PIN); tick(); }
+$('pin').addEventListener('keydown', e => { if (e.key === 'Enter') entrar(); });
+function col(v, a, b) { return v >= b ? 'bad' : v >= a ? 'warn' : 'ok'; }
+async function tick() {
+  try {
+    const d = await pedir('/datos'); last = d; $('pinBox').classList.add('hid'); $('panel').classList.remove('hid'); $('dot').classList.add('on');
+    $('info').textContent = 'Conectado · ' + location.host + ' · ' + d.hora;
+    const c = d.cpu == null ? '…' : d.cpu; $('cpu').textContent = c + '%'; $('cpu').className = 'big ' + col(d.cpu, 70, 92); $('cpuB').style.width = (d.cpu || 0) + '%';
+    $('cpuS').textContent = 'Carga ' + d.carga.join(' / ') + ' · ' + (d.mhz || []).map(m => Math.round(m) + ' MHz').join(', ');
+    const m = d.memoria, used = m.total - m.libre, pc = Math.round(used / m.total * 100);
+    $('mem').textContent = used + ' / ' + m.total + ' MB'; $('mem').className = 'big ' + col(pc, 75, 90); $('memB').style.width = pc + '%';
+    $('memS').textContent = 'Libre ' + m.libre + ' MB · intercambio usado ' + m.swap_usada + ' MB' + (d.zram ? ' (zram ✔)' : ' (sin zram)');
+    if (d.juego) { $('fps').textContent = Math.round(d.juego.fps) + ' FPS'; $('fps').className = 'big ' + (d.juego.fps < 25 ? 'bad' : d.juego.fps < 45 ? 'warn' : 'ok'); $('fpsS').textContent = (d.juego.juego || '') + ' · cálculo ' + (+d.juego.msU).toFixed(1) + ' ms + dibujo ' + (+d.juego.msD).toFixed(1) + ' ms' + (d.juego.half ? ' · modo 30' : ''); }
+    else { $('fps').textContent = '–'; $('fps').className = 'big'; $('fpsS').textContent = 'Abre un juego retro para ver sus FPS'; }
+    const t = d.temperaturas.length ? Math.max(...d.temperaturas) : null; $('tmp').textContent = t == null ? '–' : t + ' °C'; $('tmp').className = 'big ' + (t == null ? '' : col(t, 75, 88)); $('gov').textContent = 'Modo CPU: ' + (d.gobernador || '?');
+    $('bat').textContent = d.bateria ? d.bateria.carga + '%' : 'Sin batería'; $('batS').textContent = d.bateria ? d.bateria.estado : '';
+    $('ver').textContent = 'NOVA ' + (d.version || '?'); $('up').textContent = 'Encendido hace ' + d.encendido_min + ' min · ' + (d.disco[0] || '');
+    $('ps').textContent = d.procesos.join('\n'); $('lc').textContent = d.log_chromium || '(vacío)'; $('ls').textContent = d.sistema || '(nada)'; $('lx').textContent = d.xorg_errores || '(sin errores)'; $('ld').textContent = d.dmesg;
+    hist.push({ h: d.hora, cpu: d.cpu, mem: used, fps: d.juego && Math.round(d.juego.fps), juego: d.juego && d.juego.juego, top: d.procesos.slice(1, 4).join(' | ') }); if (hist.length > 60) hist.shift();
+  } catch (e) {
+    $('dot').classList.remove('on');
+    if (e === 'pin') { $('panel').classList.add('hid'); $('pinBox').classList.remove('hid'); $('pinErr').textContent = PIN ? 'PIN incorrecto' : ''; return; }
+    $('info').textContent = 'Sin conexión con el portátil… (¿sigue activado NOVA Connect?)';
+  }
+  setTimeout(tick, 2000);
+}
+function copiar() {
+  if (!last) return; const txt = 'INFORME NOVA CONNECT\n' + JSON.stringify({ ahora: last, ultimos_2_minutos: hist }, null, 1);
+  const ok = () => { $('msg').textContent = '✔ Copiado. Pégalo en el chat de Claude (Ctrl+V).'; };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(ok);
+  else { const a = document.createElement('textarea'); a.value = txt; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); ok(); }
+}
+async function accion(a, q) { if (!confirm(q)) return; try { await pedir('/accion?a=' + a); $('msg').textContent = 'Hecho: ' + a; } catch (e) { $('msg').textContent = 'No se pudo.'; } }
+if (PIN) tick(); else $('info').textContent = 'Escribe el PIN';
+</script></body></html>

@@ -44,6 +44,8 @@
       if (n === 4) acc = 0;
       const t1 = performance.now(); msU = msU * 0.9 + (t1 - t0) * 0.1;
       fc++; ft += d; if (ft >= 1) { R.fps = fc / ft; R.drawFps = dc / ft; fc = 0; ft = 0; dc = 0;
+        // NOVA Connect: manda los FPS al portátil para verlos desde otro ordenador
+        if (location.port === '8080' && navigator.sendBeacon && (R.frame & 1) === 0) try { navigator.sendBeacon('/__nova/fps', JSON.stringify({ juego: document.title, fps: R.drawFps, msU: msU, msD: msD, half: R.half })); } catch (e) {}
         // decide el modo: lento 2 s seguidos -> 30; con mucho margen 4 s -> 60
         if (!R.half) { slow = R.fps < 50 && msU + msD > 11 ? slow + 1 : 0; if (slow >= 2) { R.half = true; slow = 0; } }
         else { fast = (msU + msD) < 6 || R.drawFps < 24 ? fast + 1 : 0; if (fast >= 4) { R.half = false; fast = 0; } } }

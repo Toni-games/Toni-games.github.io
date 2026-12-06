@@ -275,6 +275,15 @@ html.lite *, html.lite *::before, html.lite *::after { backdrop-filter: none !im
 <div id="myg" class="scr panel"><h1>📁 Mis juegos HTML</h1><p class="hint">Sube cualquier juego hecho en un solo archivo .html y juégalo en NOVA. El mando funciona como teclado y ratón: joystick izquierdo = WASD, joystick derecho = ratón, ✕ = Espacio, R2 = clic, L2 = clic derecho, □ = E, ▶ = Escape. Para subir archivos usa el ratón.</p>
   <div class="set"><button class="srow" id="mgUp"><span>＋ Subir juegos HTML</span><span class="v">›</span></button><input type="file" id="mgFile" accept=".html,.htm,text/html" multiple hidden></div>
   <div class="grid" id="mgGrid" style="margin-top:22px"></div></div>
+<div id="conn" class="scr panel"><h1>NOVA Connect</h1><p class="hint">Mira los datos de este portátil desde otro ordenador de tu wifi, sin cables.</p>
+<div id="connBox" style="display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap;margin-top:10px">
+<div style="flex:1;min-width:320px"><div id="connEst" style="font-size:22px;font-weight:800;margin-bottom:12px">Desactivado</div>
+<button class="srow" id="connBtn" style="font-size:20px;padding:14px 26px">Activar</button>
+<div id="connVer" style="margin-top:14px;opacity:.8"></div></div>
+<div id="connDatos" style="flex:1;min-width:320px;background:rgba(255,255,255,.06);border-radius:16px;padding:18px 22px;display:none">
+<div style="opacity:.7">En el otro ordenador abre el navegador y escribe:</div><div id="connUrl" style="font-size:34px;font-weight:900;color:#7fd0ff;margin:6px 0 14px"></div>
+<div style="opacity:.7">PIN</div><div id="connPin" style="font-size:54px;font-weight:900;letter-spacing:12px;color:#ffcd57"></div>
+<div style="opacity:.6;margin-top:10px;font-size:14px">O abre el programa «NOVA Connect» en Windows y te encuentra solo. Se apaga al reiniciar el portátil.</div></div></div></div>
 <div id="lib" class="scr panel"><h1>Biblioteca</h1><p class="hint">Tus juegos instalados. Consigue más en la Tienda.</p><div class="grid" id="libGrid"></div></div>
 
 <div id="store" class="scr panel"><h1>Tienda NOVA</h1><p class="hint">Tienes gemas 💎 infinitas: consigue todos los juegos que quieras.</p><button id="storeHero"></button><div class="grid" id="storeGrid"></div></div>
@@ -754,15 +763,15 @@ function symOf(p, i) { const t = isStd(p) ? SYM_STD : SYM_GEN; const k = Object.
 
 // ================== NAVEGACIÓN ==================
 let screen = 'boot', running = null, rowSel = 0, zone = 'row', lock = 0, rep = 0, focusEl = null, backTo = [];
-const PANELS = ['boot', 'user', 'home', 'lib', 'store', 'sdet', 'tros', 'ctls', 'sets', 'musp', 'clas', 'myg'];
-const items = () => [...owned().filter(g => !g.classic).map(g => ({ type: 'game', g })), { type: 'shop' }, { type: 'mine' }, { type: 'classic' }, { type: 'lib' }, { type: 'set' }];
+const PANELS = ['boot', 'user', 'home', 'conn', 'lib', 'store', 'sdet', 'tros', 'ctls', 'sets', 'musp', 'clas', 'myg'];
+const items = () => [...owned().filter(g => !g.classic).map(g => ({ type: 'game', g })), { type: 'shop' }, { type: 'mine' }, { type: 'classic' }, { type: 'lib' }, ...(NOVA_OS ? [{ type: 'conn' }] : []), { type: 'set' }];
 function show(id) { for (const s of PANELS) $(s).classList.toggle('on', s === id); screen = id; musicLevel(); document.querySelectorAll('#top .tab').forEach(t => t.classList.remove('sel')); }
 function openPanel(id, render) { if (screen !== id && PANELS.includes(screen) && screen !== 'boot' && screen !== 'user') backTo.push(screen); show(id); render && render(); }
 function setF(el) { document.querySelectorAll('.f').forEach(e => e.classList.remove('f')); focusEl = el; if (el) { el.classList.add('f'); el.scrollIntoView && el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }
 function zoneEls() {
   const q = s => [...document.querySelectorAll(s)].filter(e => e.offsetParent);
   if (screen === 'home') return zone === 'top' ? q('[data-nav="top"]') : zone === 'row' ? q('#row .tile') : zone === 'act' ? q('[data-nav="act"]') : q('#cards .card');
-  if (screen === 'user') return q('.av'); if (screen === 'lib') return q('#libGrid .gcard'); if (screen === 'clas') return q('#clasGrid .gcard'); if (screen === 'myg') return q('#mgUp, #mgGrid button'); if (screen === 'store') return q('#storeHero,#storeGrid .gcard');
+  if (screen === 'user') return q('.av'); if (screen === 'lib') return q('#libGrid .gcard'); if (screen === 'conn') return q('#connBtn'); if (screen === 'clas') return q('#clasGrid .gcard'); if (screen === 'myg') return q('#mgUp, #mgGrid button'); if (screen === 'store') return q('#storeHero,#storeGrid .gcard');
   if (screen === 'sdet') return q('#sdBtns button'); if (screen === 'tros') return q('.tr'); if (screen === 'sets') return q('#sets button.srow'); if (screen === 'musp') return q('#musp button');
   if (screen === 'quick') return q('.qo'); if (screen === 'dl') return q('#dl button'); if (screen === 'ctls') return [];
   return [];
@@ -794,7 +803,16 @@ function back() {
   if (PANELS.includes(screen) && !['home', 'boot', 'user'].includes(screen)) { sfx.back(); const b = backTo.pop(); if (b && b !== 'home') { show(b); refreshPanel(b); } else goHome(); return; }
   if (screen === 'home' && zone !== 'row') { sfx.back(); zone = 'row'; renderRow(); }
 }
-function refreshPanel(id) { if (id === 'lib') renderLib(); if (id === 'store') renderStore(); if (id === 'sdet' && sdGame) renderDetail(sdGame); }
+let connSt = { on: false };
+function connPaint() {
+  const o = connSt.on; $('connEst').textContent = o ? '🟢 Activado' : '⚪ Desactivado'; $('connBtn').textContent = o ? 'Desactivar' : 'Activar';
+  $('connDatos').style.display = o ? 'block' : 'none'; $('connUrl').textContent = (connSt.ip || '¿sin wifi?') + ':' + (connSt.puerto || 8765); $('connPin').textContent = connSt.pin || '';
+  $('connVer').textContent = o ? (connSt.viendo && connSt.viendo.length ? '👀 Te está mirando: ' + connSt.viendo.join(', ') : 'Esperando a que se conecte otro ordenador…') : (connSt.error ? 'Error: ' + connSt.error : 'Actívalo y luego abre la dirección en el otro ordenador.');
+}
+async function connCall(a) { try { connSt = await (await fetch('/__nova/connect/' + a, { cache: 'no-store' })).json(); } catch (e) { connSt = { on: false, error: 'esta versión de NOVA OS aún no lo tiene; reinicia el portátil' }; } connPaint(); }
+function connRefresh() { $('connBtn').onclick = () => connCall(connSt.on ? 'off' : 'on'); connCall('estado'); setF($('connBtn')); }
+setInterval(() => { if (screen === 'conn') connCall('estado'); }, 2500);
+function refreshPanel(id) { if (id === 'conn') connRefresh(); if (id === 'lib') renderLib(); if (id === 'store') renderStore(); if (id === 'sdet' && sdGame) renderDetail(sdGame); }
 function goHome() { backTo = []; show('home'); $('tabHome').classList.add('sel'); zone = 'row'; rowSel = Math.min(rowSel, items().length - 1); renderRow(); }
 
 // ================== USUARIO E INICIO ==================
@@ -816,6 +834,7 @@ function renderRow() {
     if (it.type === 'classic') return `<button class="tile sys${sel}" style="background:linear-gradient(135deg,#5a3aa0,#1a1a3a)">🕹️<div class="name">Juegos clásicos</div></button>`;
     if (it.type === 'mine') return `<button class="tile sys${sel}" style="background:linear-gradient(135deg,#1f8a5a,#103a2a)">📁<div class="name">Mis juegos HTML</div></button>`;
     if (it.type === 'lib') return `<button class="tile sys${sel}">▦<div class="name">Biblioteca</div></button>`;
+    if (it.type === 'conn') return `<button class="tile sys${sel}" style="background:linear-gradient(135deg,#1a6a9a,#0a2040)">📡<div class="name">NOVA Connect</div></button>`;
     return `<button class="tile sys${sel}">⚙️<div class="name">Ajustes</div></button>`;
   }).join('');
   $('row').querySelectorAll('.tile').forEach((t, k) => t.onclick = () => { if (k !== rowSel) { rowSel = k; zone = 'row'; renderRow(); return; } activate(its[k]); });
@@ -842,11 +861,11 @@ function renderHero() {
     $('cards').querySelectorAll('.card').forEach(c => c.onclick = () => openTrophies(g));
   } else {
     setBg('');
-    const t = { classic: ['Juegos clásicos', 'Todos tus juegos de antes: Turbo Total, Escape del Museo, NEOVA, Tony City, Cubiverso, Picaterra y muchos más.'], mine: ['Mis juegos HTML', 'Sube tus propios juegos en HTML y juégalos en NOVA con el mando.'], shop: ['Tienda NOVA', `Consigue juegos nuevos. Tienes gemas 💎 infinitas.`], soon: ['Hueco libre', 'Aquí irá un juego nuevo. Mira la Tienda para conseguir más.'], lib: ['Biblioteca', 'Todos tus juegos instalados.'], set: ['Ajustes', 'Mando, sonido, pantalla y perfil.'] }[it.type];
+    const t = { classic: ['Juegos clásicos', 'Todos tus juegos de antes: Turbo Total, Escape del Museo, NEOVA, Tony City, Cubiverso, Picaterra y muchos más.'], mine: ['Mis juegos HTML', 'Sube tus propios juegos en HTML y juégalos en NOVA con el mando.'], shop: ['Tienda NOVA', `Consigue juegos nuevos. Tienes gemas 💎 infinitas.`], soon: ['Hueco libre', 'Aquí irá un juego nuevo. Mira la Tienda para conseguir más.'], lib: ['Biblioteca', 'Todos tus juegos instalados.'], conn: ['NOVA Connect', 'Mira el procesador, la memoria y los FPS de este portátil desde otro ordenador de tu wifi.'], set: ['Ajustes', 'Mando, sonido, pantalla y perfil.'] }[it.type];
     $('hTitle').textContent = t[0]; $('hTitle').style.cssText = ''; $('hMeta').innerHTML = ''; $('hDesc').textContent = t[1]; $('hBtns').style.display = 'none'; $('cards').innerHTML = '';
   }
 }
-function activate(it) { if (it.type === 'classic') { openClassics(); return; } if (it.type === 'mine') { openMine(); return; } if (it.type === 'game') launch(it.g); else if (it.type === 'lib') openPanel('lib', renderLib); else if (it.type === 'set') openSettings(); else if (it.type === 'shop') openStore(); else openStore(); }
+function activate(it) { if (it.type === 'classic') { openClassics(); return; } if (it.type === 'mine') { openMine(); return; } if (it.type === 'game') launch(it.g); else if (it.type === 'lib') openPanel('lib', renderLib); else if (it.type === 'conn') openPanel('conn', connRefresh); else if (it.type === 'set') openSettings(); else if (it.type === 'shop') openStore(); else openStore(); }
 
 // ================== BIBLIOTECA, TROFEOS Y CONTROLES ==================
 const gcard = (g, extra) => `<button class="gcard${g.soon ? ' soon' : ''}"><div class="art" style="${g.tile ? `background-image:url('${g.tile}')` : 'background:linear-gradient(135deg,#0a2a4a,#2a0a4a)'}">${g.tile ? `<div class="lg" style="color:${g.tcol}">${g.title}</div>` : `<div class="lg" style="color:${g.tcol};bottom:auto;font-size:30px">${g.title}</div>`}${extra || ''}</div><p>${g.short}</p>`;
