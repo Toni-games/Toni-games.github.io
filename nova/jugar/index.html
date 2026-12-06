@@ -619,6 +619,18 @@ const RETRO = [
     [[['LS'], 'Moverse'], [['RS'], 'Apuntar y disparar'], [['✕', 'R2'], 'Disparar'], [['L1', 'R1'], 'Cambiar de arma'], [['START'], 'Pausa']], 'rzombisSave',
     s => [['🧟', 'Primera noche', 'Juega una partida.', (s.games || 0) > 0], ['5️⃣', 'Superviviente', 'Llega a la ronda 5.', (s.best || 0) >= 5], ['💀', 'Exterminador', 'Elimina 500 zombis.', (s.kills || 0) >= 500]],
     s => [{ h: 'Récord', html: `<div class="big2">Ronda ${s.best || 0}</div><div class="lst" style="margin-top:6px">Zombis <b>${s.kills || 0}</b></div>` }]),
+  NG('rgol', 'GOL PIXEL', 'Gol Pixel', '#a7f070', 'Fútbol · Retro 2D', 'Fútbol 4 contra 4 visto desde arriba: pasa, regatea, haz entradas y carga el chut para marcar. Tres niveles de dificultad.',
+    [[['LS'], 'Mover'], [['✕'], 'Pasar · sin balón: entrada'], [['□'], 'Chutar (mantén)'], [['R1'], 'Correr'], [['L1', '△'], 'Cambiar de jugador'], [['START'], 'Pausa']], 'rgolSave',
+    s => [['⚽', 'Primer gol', 'Marca un gol.', (s.goals || 0) > 0], ['🏆', 'Campeón', 'Gana un partido.', (s.wins || 0) > 0], ['🔟', 'Goleador', 'Marca 10 goles.', (s.goals || 0) >= 10]],
+    s => [{ h: 'Partidos', html: `<div class="big2">${s.wins || 0} 🏆</div><div class="lst" style="margin-top:6px">Jugados <b>${s.games || 0}</b><br>Goles <b>${s.goals || 0}</b></div>` }]),
+  NG('rpunos', 'PUÑOS PIXEL', 'Puños Pixel', '#ef7d57', 'Beat em up · Retro 2D', 'Robots de chatarra han invadido la ciudad: recorre 7 zonas a puñetazos y patadas, encadena combos, come para recuperar vida y derrota al jefe Mega Chatarra.',
+    [[['LS'], 'Moverse'], [['✕'], 'Puñetazo'], [['□'], 'Patada fuerte'], [['△'], 'Saltar'], [['START'], 'Pausa']], 'rpunosSave',
+    s => [['🤖', 'Desguace', 'Derrota a 50 robots.', (s.kos || 0) >= 50], ['🏙️', 'Héroe del barrio', 'Salva la ciudad.', (s.wins || 0) > 0], ['⭐', 'Récord', 'Haz 20.000 puntos.', (s.best || 0) >= 20000]],
+    s => [{ h: 'Récord', html: `<div class="big2">${s.best || 0}</div><div class="lst" style="margin-top:6px">Robots <b>${s.kos || 0}</b></div>` }]),
+  NG('rbombas', 'BOMBAS PIXEL', 'Bombas Pixel', '#ffcd75', 'Laberinto · Retro 2D', 'Laberinto contra 3 robots: pon bombas, rompe ladrillos, consigue más bombas, alcance y velocidad, y sé el último en pie. Gana quien se lleve 2 rondas.',
+    [[['LS', '✚'], 'Moverse'], [['✕', '□'], 'Poner bomba'], [['START'], 'Pausa']], 'rbombasSave',
+    s => [['💣', 'Artificiero', 'Juega 5 rondas.', (s.rounds || 0) >= 5], ['🏆', 'Último en pie', 'Gana una partida.', (s.wins || 0) > 0], ['👑', 'Rey de las bombas', 'Gana 5 partidas.', (s.wins || 0) >= 5]],
+    s => [{ h: 'Partidas', html: `<div class="big2">${s.wins || 0} 🏆</div><div class="lst" style="margin-top:6px">Rondas <b>${s.rounds || 0}</b></div>` }]),
 ];
 RETRO.forEach(g => g.size = '1 MB');
 if (NOVA_LITE) {
@@ -640,6 +652,7 @@ if (!cfg.nova2d) { cfg.nova2d = true; if (!cfg.owned.includes('policia')) cfg.ow
 if (!cfg.turboMain) { cfg.turboMain = true; if (!cfg.owned.includes('turbo')) cfg.owned.push('turbo'); }
 if (!cfg.tonyMain) { cfg.tonyMain = true; if (!cfg.owned.includes('tony')) cfg.owned.push('tony'); }
 if (!cfg.retro1) { cfg.retro1 = true; for (const id of ['rciudad', 'risla', 'rturbo', 'raventura', 'rgalaxia', 'rzombis', 'pulso']) if (!cfg.owned.includes(id)) cfg.owned.push(id); }
+if (!cfg.retro2) { cfg.retro2 = true; for (const id of ['rgol', 'rpunos', 'rbombas']) if (!cfg.owned.includes(id)) cfg.owned.push(id); }
 if (!cfg.novaGames5) { cfg.novaGames5 = true; for (const id of ['orbita', 'torre', 'gol', 'descenso', 'choque']) if (!cfg.owned.includes(id)) cfg.owned.push(id); }
 const store = () => { try { localStorage.setItem('novaConsola', JSON.stringify(cfg)); } catch (e) {} };
 const COLS = ['linear-gradient(135deg,#3d8bff,#7a4dff)', 'linear-gradient(135deg,#ff5a1f,#ffcc00)', 'linear-gradient(135deg,#2fd06a,#1fb6ff)', 'linear-gradient(135deg,#ff2bd6,#8a5cff)', 'linear-gradient(135deg,#444,#999)'];
