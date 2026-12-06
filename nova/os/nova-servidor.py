@@ -107,6 +107,19 @@ def probar_sonido():
     r = como_usuario(['paplay', wav], 8)
     return r
 
+def pausas_nucleo():
+    # líneas del arranque del núcleo justo después de una espera larga (lo que hace que tarde en encender)
+    out, prev = [], 0.0
+    for l in cmd(['dmesg']).splitlines():
+        try: t = float(l[1:l.index(']')].strip())
+        except Exception: continue
+        if t - prev > 3: out.append('%.1f s de espera antes de: %s' % (t - prev, l))
+        prev = t
+    return out[:25]
+
+def arranque_log():
+    return '\n'.join(cmd(['dmesg']).splitlines()[:5]) + '\n...\n' + '\n'.join(l for l in cmd(['dmesg']).splitlines() if any(w in l.lower() for w in ('error', 'fail', 'timeout', 'timed out', 'firmware', 'reset', 'gave up', 'waiting')))[:4000]
+
 _lento = {'t': 0, 'd': {}}
 def datos_lentos():
     # lo que cuesta calcular (registros, arranque) solo cada 20 s para no frenar el portátil
@@ -120,6 +133,9 @@ def datos_lentos():
         'xorg_errores': '\n'.join(l for l in leer('/var/log/Xorg.0.log').splitlines() if '(EE)' in l or '(WW)' in l)[-3000:],
         'sistema': cmd(['journalctl', '-b', '-p', 'warning', '-n', '30', '--no-pager']),
         'dmesg': '\n'.join(cmd(['dmesg']).splitlines()[-20:]), 'disco': cmd(['df', '-h', '/']).splitlines()[-1:], 'sonido': sonido(),
+        'nucleo_pausas': pausas_nucleo(), 'arranque_log': arranque_log(),
+        'sonido_log': cmd(['journalctl', '-b', '--no-pager', '-n', '40', '-g', 'pulse|alsa|snd|audio|hda'], 10),
+        'chromium_audio': '\n'.join(l for l in leer(casa() + '.nova-chromium.log').splitlines() if any(w in l.lower() for w in ('audio', 'pulse', 'alsa', 'sonido')))[-2500:],
     }
     _lento['t'] = time.time(); return _lento['d']
 
