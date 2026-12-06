@@ -360,6 +360,7 @@ html.lite *, html.lite *::before, html.lite *::after { backdrop-filter: none !im
 // Modo básico (versión para Windows XP / ordenadores viejos): index.html?lite=1
 const NOVA_LITE = /[?&]lite=1/.test(location.search);
 const NOVA_OS = /[?&]os=1/.test(location.search);   // NOVA OS: el portátil arranca directamente en la consola
+let NOVA_OPC = {}; if (NOVA_OS) setInterval(() => fetch('/__nova/opciones', { cache: 'no-store' }).then(r => r.json()).then(o => NOVA_OPC = o || {}).catch(() => {}), 2000);
 if (NOVA_OS) addEventListener('load', () => setTimeout(() => fetch('/__nova/listo').catch(() => {}), 300));
 if (NOVA_LITE) { document.documentElement.classList.add('lite'); try { localStorage.setItem('novaLite', '1'); } catch (e) {} }
 else { try { localStorage.removeItem('novaLite'); } catch (e) {} }
@@ -1273,6 +1274,7 @@ function tick() {
   const nowT = performance.now(), dt = Math.min(0.1, (nowT - lastT) / 1000); lastT = nowT;
   if (screen === 'game' && running) { cfg.time[running.id] = (cfg.time[running.id] || 0) + dt; }
   const inGame = screen === 'game' && running;
+  if (NOVA_OS) { const oc = inGame && NOVA_OPC.fondo === 'ocultar' && frame; const v = oc ? 'hidden' : ''; if (document.body.style.visibility !== v) { document.body.style.visibility = v; if (frame) frame.style.visibility = oc ? 'visible' : ''; } }
   if (NOVA_LITE && ac) { if (inGame && !playKind && ac.state === 'running') ac.suspend(); else if (!inGame && ac.state === 'suspended') ac.resume(); }
   troT -= dt; if (troT <= 0 && screen !== 'boot' && screen !== 'user') { troT = inGame && NOVA_LITE ? 30 : 3; checkTrophies(); store(); }
   readPad();

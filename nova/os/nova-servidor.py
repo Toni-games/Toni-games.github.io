@@ -7,6 +7,7 @@ APP = '/opt/nova/app'
 CONNECT_PORT = 8765
 ORDENES = {'apagar': ['systemctl', 'poweroff'], 'reiniciar': ['systemctl', 'reboot']}
 LISTO = {}         # segundos desde que se enciende hasta que la consola está lista
+OPC = {}            # pruebas de rendimiento que se cambian desde NOVA Connect
 FPS = {}            # lo que mandan los juegos: {'juego': ..., 'fps': ..., 't': ...}
 CON = {'on': False, 'pin': '', 'srv': None, 'clientes': {}}
 _cpu_prev = [None]
@@ -51,6 +52,40 @@ def casa():
         if os.path.exists(h + '.bash_profile') and 'startx' in leer(h + '.bash_profile'): return h
     return (glob.glob('/home/*/') or ['/root/'])[0]
 
+_proc_prev = [None, 0]
+def procesos():
+    # % de procesador REAL desde la última vez (ps da la media desde que arrancó el programa, que engaña)
+    now = time.time(); cur = {}; info = {}
+    for d in glob.glob('/proc/[0-9]*/stat'):
+        try:
+            t = open(d).read(); r = t.rfind(')'); nombre = t[t.find('(') + 1:r]; f = t[r + 2:].split()
+            pid = d.split('/')[2]; cur[pid] = int(f[11]) + int(f[12]); info[pid] = (nombre, int(f[21]) * 4 // 1024)
+        except Exception: pass
+    prev, pt = _proc_prev; _proc_prev[0] = cur; _proc_prev[1] = now
+    hz = os.sysconf('SC_CLK_TCK'); dt = max(0.2, now - pt) if prev else None
+    filas = []
+    for pid, v in cur.items():
+        pc = round((v - prev.get(pid, v)) / hz / dt * 100, 1) if dt else 0
+        filas.append((pc, info[pid][1], pid, info[pid][0]))
+    filas.sort(reverse=True)
+    return ['  PID  %CPU   RAM(MB) PROGRAMA'] + ['%5s %5.1f %8d  %s' % (p, c, m, n) for c, m, p, n in filas[:15]]
+
+_lento = {'t': 0, 'd': {}}
+def datos_lentos():
+    # lo que cuesta calcular (registros, arranque) solo cada 20 s para no frenar el portátil
+    if time.time() - _lento['t'] < 20: return _lento['d']
+    h = casa()
+    _lento['d'] = {
+        'arranque_resumen': cmd(['systemd-analyze'], 10).strip(),
+        'arranque_lo_que_mas_tarda': cmd(['systemd-analyze', 'blame', '--no-pager'], 10).splitlines()[:15],
+        'arranque_cadena': cmd(['systemd-analyze', 'critical-chain', '--no-pager'], 10).splitlines()[:20],
+        'log_chromium': leer(h + '.nova-chromium.log', 40), 'log_x': leer(h + '.nova-x.log', 25),
+        'xorg_errores': '\n'.join(l for l in leer('/var/log/Xorg.0.log').splitlines() if '(EE)' in l or '(WW)' in l)[-3000:],
+        'sistema': cmd(['journalctl', '-b', '-p', 'warning', '-n', '30', '--no-pager']),
+        'dmesg': '\n'.join(cmd(['dmesg']).splitlines()[-20:]), 'disco': cmd(['df', '-h', '/']).splitlines()[-1:],
+    }
+    _lento['t'] = time.time(); return _lento['d']
+
 def datos():
     h = casa()
     temps = []
@@ -67,16 +102,8 @@ def datos():
         'temperaturas': temps, 'memoria': memoria(), 'zram': 'zram' in leer('/proc/swaps'),
         'bateria': bateria(), 'juego': fps,
         'arranque_consola_lista_s': LISTO.get('s'),
-        'arranque_resumen': cmd(['systemd-analyze'], 10).strip(),
-        'arranque_lo_que_mas_tarda': cmd(['systemd-analyze', 'blame', '--no-pager'], 10).splitlines()[:15],
-        'arranque_cadena': cmd(['systemd-analyze', 'critical-chain', '--no-pager'], 10).splitlines()[:20],
-        'procesos': cmd(['ps', '-eo', 'pid,pcpu,pmem,rss,comm', '--sort=-pcpu']).splitlines()[:16],
-        'disco': cmd(['df', '-h', '/']).splitlines()[-1:],
-        'log_chromium': leer(h + '.nova-chromium.log', 40),
-        'log_x': leer(h + '.nova-x.log', 25),
-        'xorg_errores': '\n'.join(l for l in leer('/var/log/Xorg.0.log').splitlines() if '(EE)' in l or '(WW)' in l)[-3000:],
-        'sistema': cmd(['journalctl', '-b', '-p', 'warning', '-n', '30', '--no-pager']),
-        'dmesg': '\n'.join(cmd(['dmesg']).splitlines()[-20:]),
+        'procesos': procesos(),
+        **datos_lentos(),
     }
 
 ACCIONES = {
@@ -104,6 +131,10 @@ class LAN(http.server.BaseHTTPRequestHandler):
             time.sleep(1); return self.enviar(403, '{"error":"PIN incorrecto"}')
         CON['clientes'][self.client_address[0]] = time.time()
         if u.path == '/datos': return self.enviar(200, json.dumps(datos()))
+        if u.path == '/opciones':
+            for k in ('escala', 'fondo', 'fps30', 'suave'):
+                if k in q: v = q[k][0][:12]; (OPC.__setitem__(k, v) if v else OPC.pop(k, None))
+            return self.enviar(200, json.dumps(OPC))
         if u.path == '/accion':
             c = ACCIONES.get(q.get('a', [''])[0])
             if not c: return self.enviar(404, '{"error":"no existe"}')
@@ -147,6 +178,7 @@ class H(http.server.SimpleHTTPRequestHandler):
             self.send_response(204); self.end_headers(); return
         self.send_response(404); self.end_headers()
     def do_GET(self):
+        if self.path.startswith('/__nova/opciones'): return self.json(OPC)
         if self.path.startswith('/__nova/listo'):
             if 's' not in LISTO:
                 try: LISTO['s'] = round(float(leer('/proc/uptime').split()[0]))
