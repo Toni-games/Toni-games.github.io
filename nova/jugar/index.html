@@ -597,6 +597,10 @@ if (NOVA_LITE) CATALOG.splice(CATALOG.indexOf(GTA), 1);   // en Windows XP no se
 { const t = CATALOG.find(g => g.id === 'turbo'); if (t) { t.classic = false; CATALOG.splice(CATALOG.indexOf(t), 1); CATALOG.splice(2, 0, t); } }
 // ===== NOVA RETRO: juegos 2D pixel art, ligeros (van fluidos en el portátil con NOVA OS) =====
 const RETRO = [
+  NG('caja', 'CAJA DE ARENA', 'Caja de Arena', '#ff7a1a', 'Laboratorio · 2D', 'Una vitrina donde la materia cae, se mezcla, arde y explota: más de 100 materiales, laboratorio de reacciones reales, recetas que descubrir, electricidad y máquinas.',
+    [[['LS', '✚'], 'Mover el pincel'], [['✕'], 'Echar material'], [['L1', 'R1'], 'Cambiar de material'], [['L2', 'R2'], 'Tamaño del pincel'], [['□'], 'Pausa de la simulación'], [['△'], 'Vaciar la caja'], [['○'], 'Cambiar la gravedad'], [['R3'], 'Vista de calor / aire']], 'caja-recetas',
+    s => { const n = Array.isArray(s) ? s.length : 0; return [['🧪', 'Químico', 'Descubre una receta.', n >= 1], ['📖', 'Recetario', 'Descubre 8 recetas.', n >= 8], ['🏆', 'Sabio', 'Descubre las 16 recetas.', n >= 16]]; },
+    s => [{ h: 'Libro de recetas', html: `<div class="big2">${Array.isArray(s) ? s.length : 0}/16</div><div class="lst" style="margin-top:6px">Recetas descubiertas</div>` }]),
   NG('rciudad', 'TONY CITY PIXEL', 'Tony City Pixel', '#ffcd75', 'Mundo abierto · Retro 2D', 'Tony City vista desde arriba, en pixel art: anda por la ciudad, coge cualquier coche, haz misiones de reparto, carreras y robos, y escapa de la policía cuando suban las estrellas.',
     [[['LS'], 'Andar / girar'], [['✕', 'R2'], 'Acelerar · a pie: golpe'], [['○', 'L2'], 'Frenar / atrás'], [['□', 'R1'], 'Freno de mano · a pie: correr'], [['△'], 'Entrar / salir del coche'], [['START'], 'Pausa']], 'rciudadSave',
     s => [['🚗', 'Primer coche', 'Haz una misión.', (s.missions || 0) > 0], ['💼', 'Currante', 'Haz 10 misiones.', (s.missions || 0) >= 10], ['💰', 'Rico', 'Junta $10.000.', (s.money || 0) >= 10000]],
@@ -700,6 +704,7 @@ if (!cfg.turboMain) { cfg.turboMain = true; if (!cfg.owned.includes('turbo')) cf
 if (!cfg.tonyMain) { cfg.tonyMain = true; if (!cfg.owned.includes('tony')) cfg.owned.push('tony'); }
 if (!cfg.retro1) { cfg.retro1 = true; for (const id of ['rciudad', 'risla', 'rturbo', 'raventura', 'rgalaxia', 'rzombis', 'pulso']) if (!cfg.owned.includes(id)) cfg.owned.push(id); }
 if (NOVA_OS && !cfg.os2d) { cfg.os2d = true; for (const id of ['gravedad', 'laberinto']) if (!cfg.owned.includes(id)) cfg.owned.push(id); }
+if (!cfg.caja1) { cfg.caja1 = true; if (!cfg.owned.includes('caja')) cfg.owned.push('caja'); }
 if (!cfg.retro3) { cfg.retro3 = true; for (const id of ['rserpiente', 'rjoyas', 'rladrillos', 'rtenis', 'rtorres', 'rminero', 'rninja', 'rpesca', 'rcometas', 'ralas']) if (!cfg.owned.includes(id)) cfg.owned.push(id); }
 if (!cfg.retro2) { cfg.retro2 = true; for (const id of ['rgol', 'rpunos', 'rbombas']) if (!cfg.owned.includes(id)) cfg.owned.push(id); }
 if (!cfg.novaGames5) { cfg.novaGames5 = true; for (const id of ['orbita', 'torre', 'gol', 'descenso', 'choque']) if (!cfg.owned.includes(id)) cfg.owned.push(id); }

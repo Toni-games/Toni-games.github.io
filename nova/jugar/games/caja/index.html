@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caja de Arena</title>
+<script src="../nova-audio.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: laboratorio nocturno, juguetón
+   IDEA: una vitrina de cristal donde la materia se mezcla, arde y explota
+   PICTURE: el simulador, enorme, con luz propia
+   COLOUR and TYPE: noche azul tinta, acento fuego; Bungee + Nunito
+   LAYOUT: título pequeño, caja, materiales, herramientas */
+:root{color-scheme:dark;--bg:#0b0d15;--panel:#151926;--line:#272d42;--ink:#eef0f7;--dim:#8a91a8;--acc:#ff7a1a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(ellipse at 50% -10%,#1d2338,var(--bg) 65%);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;min-height:100vh;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:16px max(3vw,12px) 28px}
+h1{text-align:center;font:400 clamp(24px,3.4vw,36px)/1.05 Bungee,system-ui,sans-serif;margin:0 0 12px;color:var(--acc);text-shadow:0 0 22px rgba(255,122,26,.5)}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:18px;align-items:start}
+.hud{position:absolute;left:16px;top:16px;background:rgba(10,12,20,.78);border:1px solid #333b55;border-radius:9px;padding:5px 10px;font:700 13px Nunito,sans-serif;color:#dfe4f2;pointer-events:none;white-space:nowrap}
+.hud b{color:#ffb36b;margin:0 4px}
+.box{position:relative;width:min(100%,80vh);margin:0 auto;border-radius:14px;padding:6px;background:linear-gradient(#2c3450,#121622);box-shadow:0 24px 60px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.14)}
+canvas{display:block;width:100%;aspect-ratio:1;border-radius:9px;background:#0c0e16;touch-action:none;cursor:none}
+.row{justify-content:center;display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+[hidden]{display:none!important}
+.side{background:linear-gradient(#171b29,#121521);border:2px solid var(--line);border-radius:14px;padding:12px;height:calc(min(100vw,80vh) + 12px);max-height:calc(80vh + 12px);display:flex;flex-direction:column}
+.sbar{position:relative}
+#q{width:100%;min-height:46px;border-radius:11px;border:2px solid var(--line);background:#0e111b;color:var(--ink);font:700 16px Nunito,sans-serif;padding:8px 12px 8px 40px}
+#q:focus{outline:none;border-color:var(--acc)}
+.sbar svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;stroke:var(--dim);fill:none;stroke-width:2.5}
+.cur{display:flex;align-items:center;gap:10px;margin:10px 2px 2px;color:var(--dim);font-weight:800;font-size:14px}
+.cur img{width:26px;height:26px;image-rendering:pixelated;border-radius:6px}.cur b{color:var(--ink)}
+#pal{overflow-y:auto;margin-top:6px;padding-right:4px;flex:1}
+.cat h3{font:800 13px Nunito,sans-serif;color:var(--dim);margin:12px 2px 6px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.grid button{font-size:14px;min-height:44px;padding:6px 8px 6px 6px;line-height:1.15;text-align:left}
+.none{color:var(--dim);padding:20px 4px}
+#matp{display:flex;flex-direction:column;min-height:0;flex:1}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.tabs button{justify-content:center;padding:8px}
+#lab{overflow-y:auto;flex:1;padding-right:4px}
+.hint{color:var(--dim);font-size:14px;margin:0 0 10px}
+.sel{display:flex;flex-direction:column;gap:4px;font-weight:800;font-size:13px;color:var(--dim)}
+.sel select{min-height:44px;border-radius:10px;border:2px solid var(--line);background:#0e111b;color:var(--ink);font:700 16px Nunito,sans-serif;padding:6px 10px}
+.plus{text-align:center;font:400 22px Bungee,sans-serif;color:var(--acc);margin:4px 0}
+.res{margin:12px 0;padding:12px;border-radius:12px;background:#0e111b;border:2px solid var(--line)}
+.res.boom{border-color:#ff5a2a;box-shadow:0 0 0 3px rgba(255,90,42,.18),0 0 24px rgba(255,90,42,.25)}
+.res .ic{display:flex;align-items:center;gap:8px;font:800 15px Nunito,sans-serif}
+.res .ic img{width:32px;height:32px;image-rendering:pixelated;border-radius:7px}
+.res .eq{font:700 15px/1.4 ui-monospace,Menlo,Consolas,monospace;color:#ffcf9a;margin:10px 0 6px;overflow-wrap:anywhere}
+.res p{margin:0;font-size:15px}
+.tag{display:inline-block;margin-top:8px;padding:2px 9px;border-radius:99px;font:800 12px Nunito,sans-serif;background:#3a1a12;color:#ff9a6a}
+.tag.ok{background:#14301f;color:#7fe0a0}.tag.no{background:#22273a;color:#9aa3bc}
+.go{width:100%;justify-content:center;background:#ff7a1a;border-color:#ff7a1a;color:#1a0d05}
+.go:hover{background:#ff8f3d;border-color:#ff8f3d}
+#lab h3{font:800 13px Nunito,sans-serif;color:var(--dim);margin:16px 2px 8px}
+.fam{display:flex;flex-wrap:wrap;gap:6px}
+.fam button{min-height:36px;padding:4px 10px;font-size:13px;border-radius:99px}
+#rec{overflow-y:auto;flex:1;padding-right:4px}
+.toast{position:absolute;left:50%;top:18px;transform:translate(-50%,-10px);opacity:0;transition:opacity .25s,transform .25s;background:#173022;border:2px solid #4fd17f;color:#d4ffe2;font:800 15px Nunito,sans-serif;padding:8px 14px;border-radius:12px;pointer-events:none;max-width:90%;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.chk{display:flex;align-items:center;gap:10px;font-weight:800;margin:8px 0;min-height:44px;cursor:pointer}.chk input{width:22px;height:22px;accent-color:var(--acc)}
+#rec .sel{margin-bottom:8px}#rec h3{font:800 13px Nunito,sans-serif;color:var(--dim);margin:16px 2px 8px}
+.rc{border:2px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;background:#0e111b}.rc.ok{border-color:#2e6b45}
+.rn{font-weight:800}.rh{color:var(--dim);font-size:14px;margin-top:4px}
+.ri{display:flex;align-items:center;gap:5px;margin:6px 0;flex-wrap:wrap;color:var(--dim);font-weight:800;font-size:13px}.ri img{width:24px;height:24px;image-rendering:pixelated;border-radius:5px}
+.rc .eq{font:700 14px/1.4 ui-monospace,Menlo,Consolas,monospace;color:#ffcf9a;overflow-wrap:anywhere}.rc button{min-height:38px;margin-top:8px;font-size:13px}
+.lk{display:none!important}
+.hint2{color:var(--dim);font-size:13px;margin:8px 2px 0;text-align:center}.touch{display:none}
+@media (pointer:coarse){.touch{display:block}.desk{display:none}}
+@media(max-width:600px){h1{font-size:24px}.wrap{padding:10px 8px 20px}.ctl{gap:6px}.ctl button{font-size:13px;padding:6px 9px;min-height:42px}input[type=range]{width:110px}.side{padding:10px}}
+@media(max-width:920px){.main{grid-template-columns:1fr}.side{height:auto;max-height:none}#pal{max-height:55vh}}
+button{min-height:44px;padding:8px 13px;border-radius:11px;border:2px solid var(--line);background:var(--panel);color:var(--ink);font:800 15px Nunito,sans-serif;cursor:pointer;display:flex;align-items:center;gap:8px}
+button:hover{border-color:#3d4560}
+button .sw{width:30px;height:30px;border-radius:7px;flex:none;image-rendering:pixelated;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 2px 6px rgba(0,0,0,.5)}
+button{padding-left:7px}
+button.on{border-color:var(--acc);background:#2a1c13;box-shadow:0 0 0 3px rgba(255,122,26,.22)}
+button:focus-visible{outline:3px solid #6fc3ff;outline-offset:2px}
+.ctl{align-items:center;gap:10px 14px}
+.ctl label{display:flex;align-items:center;gap:10px;color:var(--dim);font-weight:800}
+input[type=range]{width:150px;accent-color:var(--acc);height:44px}
+@media(max-width:600px){button{padding:8px 10px;font-size:14px}.sep{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Caja de Arena</h1>
+  <div class="main">
+  <div>
+  <div class="box"><canvas id="c"></canvas><div class="hud" id="hud" hidden></div><div class="toast" id="toast" role="status"></div></div>
+  <div class="row ctl">
+    <label for="size">Pincel <input type="range" id="size" min="1" max="14" value="4"></label>
+    <button id="grav">Gravedad ↓</button>
+    <button id="viewb">Vista: normal</button>
+    <button id="speedb">Velocidad: normal</button>
+    <button id="repb">Repetición</button>
+    <button id="zoomb">Zoom 1×</button>
+    <button id="snd">Sonido: sí</button>
+    <button id="pause">Pausa</button>
+    <button id="clear">Vaciar</button>
+  </div>
+  <p class="hint2 touch">Pellizca con dos dedos para hacer zoom y moverte.</p>
+  <p class="hint2 desk">Rueda del ratón: zoom · clic derecho y arrastrar: moverte.</p>
+  <p class="hint2">Mando: joystick mueve · ✕ echar · L1/R1 material · L2/R2 pincel · □ pausa · △ vaciar · ○ gravedad</p>
+  </div>
+  <aside class="side" aria-label="Materiales">
+    <div class="tabs"><button id="tabM" class="on">Materiales</button><button id="tabL">Laboratorio</button><button id="tabR">Recetas</button></div>
+    <div id="matp">
+    <div class="sbar"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input id="q" type="search" placeholder="Buscar material…" autocomplete="off"></div>
+    <div class="cur" id="curl"></div>
+    <div id="pal"></div>
+    </div>
+    <div id="lab" hidden>
+      <p class="hint">Elige dos ingredientes y mira qué pasará antes de ponerlos.</p>
+      <label class="sel">Ingrediente 1<select id="la"></select></label>
+      <div class="plus">+</div>
+      <label class="sel">Ingrediente 2<select id="lb"></select></label>
+      <div class="res" id="lres"></div>
+      <button id="ltry" class="go">Probarlo en la caja</button>
+      <h3>Experimentos famosos</h3>
+      <div class="fam" id="lfam"></div>
+    </div>
+    <div id="rec" hidden>
+      <p class="hint">Mezcla ingredientes en el caldero. Si es una receta real, la descubres y se guarda en tu libro.</p>
+      <label class="sel">Ingrediente 1<select id="r1"></select></label>
+      <label class="sel">Ingrediente 2<select id="r2"></select></label>
+      <label class="sel">Ingrediente 3 (opcional)<select id="r3"></select></label>
+      <label class="chk"><input type="checkbox" id="rh"> Calentarlo en el horno</label>
+      <button id="rmix" class="go">Mezclar en el caldero</button>
+      <div class="res" id="rres" hidden></div>
+      <h3>Libro de recetas <span id="rcount"></span></h3>
+      <div id="book"></div>
+    </div>
+  </aside>
+  </div>
+</div>
+<script>
+{
+const LITE=/[?&]lite=1/.test(location.search)||!!window.NOVA_LITE;
+const W=LITE?140:260,H=W,N=W*H,S=LITE?4:3,CW=W*S,CH=H*S;const Z=v=>Math.round(v*W/260);
+const EMPTY=0,SAND=1,WATER=2,STONE=3,WOOD=4,FIRE=5,LAVA=6,SMOKE=7,STEAM=8,PLANT=9,POWDER=10,ICE=11,METAL=12,OIL=13,ACID=14,MUD=15,GLASS=16,EMBER=17,SALT=18,SALTWATER=19,SNOW=20,OBSIDIAN=21,MMETAL=22,MGLASS=23,RUST=24,ASH=25,GAS=26,NITRO=27,THERMITE=28,TBURN=29,CEMENT=31,SEED=32,SPARK=200,ROCKET=201;
+const ERASE=210,HEAT=211,COOL=212,WIND=213,RAYO=214;
+const NT=140,DENS=Array(NT).fill(99),COND=Array(NT).fill(.2),CAP=Array(NT).fill(3),COL=Array(NT).fill([200,0,200]),SH=Array(NT).fill(.15);
+function def(t,d,c,cp,col,sh){DENS[t]=d;COND[t]=c;CAP[t]=cp;COL[t]=col;SH[t]=sh}
+def(EMPTY,0,.03,1,[0,0,0],0);def(SAND,5,.15,3,[226,190,112],.25);def(WATER,2,.35,4,[38,108,220],.06);def(STONE,99,.25,4,[112,115,126],.3);
+def(WOOD,99,.08,3,[128,82,46],.12);def(FIRE,-1,.3,1,[255,170,50],0);def(LAVA,3,.3,10,[255,90,20],0);def(SMOKE,-1,.03,1,[90,90,100],0);
+def(STEAM,-1,.05,1,[200,212,230],0);def(PLANT,99,.1,3,[56,178,72],.3);def(POWDER,5,.2,2,[58,58,66],.45);def(ICE,1.8,.4,3,[176,226,255],.1);
+def(METAL,99,1,3,[150,160,176],.06);def(OIL,1.5,.15,3,[92,62,30],.1);def(ACID,2.2,.3,4,[120,236,62],.1);def(MUD,5,.3,4,[96,70,46],.2);
+def(GLASS,99,.2,3,[170,220,235],.1);def(EMBER,99,.3,3,[220,80,25],.2);def(SALT,5,.2,3,[236,235,228],.15);def(SALTWATER,2.1,.35,4,[40,122,196],.06);
+def(SNOW,4,.1,2,[245,248,255],.08);def(OBSIDIAN,99,.2,4,[40,28,52],.15);def(MMETAL,4,.8,3,[255,150,60],.05);def(MGLASS,3.5,.3,3,[255,175,90],.05);
+def(RUST,5,.2,3,[150,72,36],.3);def(ASH,4,.1,2,[118,112,106],.25);def(GAS,-1,.05,1,[200,224,112],0);def(NITRO,2.3,.2,3,[230,220,120],.05);
+def(THERMITE,5,.2,3,[140,70,60],.35);def(TBURN,5,.5,3,[255,240,200],0);def(CEMENT,5,.2,3,[172,172,166],.2);def(SEED,5,.1,3,[150,105,50],.35);
+const STATIC=new Set([STONE,WOOD,PLANT,METAL,GLASS,EMBER,OBSIDIAN]);
+const LIQ=new Set([WATER,SALTWATER,OIL,ACID,LAVA,NITRO,MMETAL,MGLASS]);
+const ISS=new Uint8Array(NT);for(const t of STATIC)ISS[t]=1;
+const NOGLOW=new Set([FIRE,LAVA,EMBER,MMETAL,MGLASS,TBURN]);
+const PT={[FIRE]:950,[LAVA]:1400,[ICE]:-60,[SNOW]:-10};
+const MAT=[],RX=[],GASY=new Uint8Array(256),FIXED=new Uint8Array(256);let NX=33;
+function mat(n,k,d,c,cp,col,sh,o){const t=NX++;def(t,d,c,cp,col,sh);MAT[t]=Object.assign({n,k},o||{});
+  if(k==='s'){STATIC.add(t);ISS[t]=1}if(k==='f')FIXED[t]=1;if(k==='l'&&!(o&&o.a))LIQ.add(t);if(o&&o.a&&d>=0)GASY[t]=1;if(o&&o.pt!==undefined)PT[t]=o.pt;if(o&&o.ng)NOGLOW.add(t);return t}
+const ESPUMA=mat('Espuma','p',1.2,.05,2,[236,240,246],.08,{life:220,diag:.5});
+const QUESO=mat('Queso','p',3,.15,3,[240,205,90],.2,{diag:.3,burn:[300,FIRE,.05]});
+const SULFATO=mat('Sulfato de cobre','l',2.1,.35,4,[40,140,230],.06,{boil:[100,STEAM]});
+const CO2=mat('CO2','l',.5,.03,1,[200,205,215],0,{a:.22,life:250,K:6});
+const NGAS=mat('Nitrógeno','g',-1,.05,2,[190,215,255],0,{a:.25,life:150});
+const OXI=mat('Oxígeno','g',-1,.04,1,[150,195,255],0,{a:.2,life:250});
+const HELIO=mat('Helio','g',-1,.03,1,[255,190,225],0,{a:.18,life:200});
+const CLORO=mat('Cloro','l',.6,.03,1,[190,230,80],0,{a:.42,life:300,K:5});
+const FUSEB=mat('Mecha ardiendo','s',99,.05,1,[255,170,60],0,{emit:900,life:22,lifeInto:ASH,glow:[255,140,40],ng:1,fire:1});
+const MGB=mat('Magnesio ardiendo','p',5,.4,3,[255,255,255],0,{emit:2300,life:70,lifeInto:ASH,glow:[255,255,235],ng:1,fire:1,spark:.05});
+const COBRE=mat('Cobre','s',99,1,3,[200,110,60],.06,{metal:1,shine:1});
+const COBRE_L=mat('Cobre fundido','l',4.2,.8,3,[255,160,80],.05,{visc:.5,K:2,freeze:[1050,COBRE],ng:1,glow:[220,110,40]});MAT[COBRE].melt=[1085,COBRE_L];
+const ORO=mat('Oro','s',99,.9,3,[240,195,60],.06,{ar:1,shine:1});
+const ORO_L=mat('Oro fundido','l',4.5,.8,3,[255,205,90],.05,{visc:.5,K:2,freeze:[1030,ORO],ng:1,glow:[230,140,40]});MAT[ORO].melt=[1064,ORO_L];
+const PLOMO=mat('Plomo','s',99,.4,3,[110,115,132],.08,{metal:1,shine:1});
+const PLOMO_L=mat('Plomo fundido','l',4.6,.4,3,[175,180,195],.04,{visc:.6,K:3,freeze:[320,PLOMO],shine:1});MAT[PLOMO].melt=[327,PLOMO_L];
+const ALU=mat('Aluminio','s',99,.9,3,[200,205,216],.05,{metal:1,shine:1});
+const ALU_L=mat('Aluminio fundido','l',3.8,.8,3,[232,232,242],.04,{visc:.6,K:3,freeze:[640,ALU],shine:1});MAT[ALU].melt=[660,ALU_L];
+const MERCURIO=mat('Mercurio','l',9,.5,3,[190,195,206],.05,{K:5,shine:1,ar:1});
+const DIAM=mat('Diamante','s',99,1,3,[190,240,255],.15,{hard:1,ar:1,shine:1,burn:[900,CO2,.02]});
+const LADRILLO=mat('Ladrillo','s',99,.2,4,[172,72,52],.15,{melt:[1600,LAVA],brick:1});
+const ARCILLA=mat('Arcilla','p',5,.25,4,[172,122,92],.2,{diag:.3,melt:[700,LADRILLO]});
+const GRAVA=mat('Grava','p',6,.25,4,[122,120,114],.5,{diag:.35});
+const CARBON=mat('Carbón','p',5,.15,3,[40,38,42],.4,{burn:[400,EMBER,.05]});
+const AZUCAR=mat('Azúcar','p',5,.15,3,[250,248,240],.08,{ar:1});
+const CARDURO=mat('Caramelo duro','s',99,.2,3,[205,125,35],.1);
+const CARAMELO=mat('Caramelo','l',2.5,.2,3,[190,105,25],.08,{visc:.15,K:1,freeze:[100,CARDURO],burn:[350,FIRE,.1]});
+MAT[CARDURO].melt=[160,CARAMELO];MAT[AZUCAR].melt=[186,CARAMELO];
+const HARINA=mat('Harina','p',4,.1,2,[245,238,222],.1,{diag:.4,boom:[320,3]});
+const SODIO=mat('Sodio','p',1.9,.5,3,[215,215,205],.1,{diag:.2});
+const POTASIO=mat('Potasio','p',1.8,.5,3,[205,198,218],.1,{diag:.2});
+const MAGNESIO=mat('Magnesio','p',5,.6,3,[178,182,188],.15,{burn:[650,MGB,1]});
+const CAL=mat('Cal','p',4.5,.2,3,[236,236,226],.1);
+const BICARB=mat('Bicarbonato','p',4.5,.2,3,[250,250,252],.06,{ar:1,boil:[200,CO2]});
+const VINAGRE=mat('Vinagre','l',2.02,.35,4,[225,215,170],.05,{boil:[100,STEAM]});
+const HSECO=mat('Hielo seco','p',4,.3,4,[222,227,236],.1,{pt:-80,boil:[-70,CO2]});
+const PLAST=mat('Plástico','s',99,.1,3,[230,60,92],.05);
+const PLAST_L=mat('Plástico fundido','l',2.6,.1,3,[242,92,112],.05,{visc:.12,K:1,freeze:[150,PLAST],burn:[400,FIRE,.1]});MAT[PLAST].melt=[170,PLAST_L];
+const CERA=mat('Cera','s',99,.1,3,[245,230,190],.08);
+const CERA_L=mat('Cera líquida','l',1.8,.12,3,[250,222,150],.04,{visc:.5,K:3,freeze:[58,CERA],burn:[300,FIRE,.1]});MAT[CERA].melt=[62,CERA_L];
+const CHOCO=mat('Chocolate','s',99,.15,3,[96,56,30],.1);
+const CHOCO_L=mat('Chocolate fundido','l',2.4,.15,3,[112,64,34],.05,{visc:.25,K:2,freeze:[30,CHOCO],burn:[400,FIRE,.05]});MAT[CHOCO].melt=[34,CHOCO_L];
+const LECHE=mat('Leche','l',2.03,.35,4,[245,245,238],.03,{ar:1,boil:[100,STEAM]});
+const MIEL=mat('Miel','l',2.8,.2,3,[232,160,30],.06,{visc:.15,K:1,melt:[160,CARAMELO]});
+const ALCOHOL=mat('Alcohol','l',1.6,.2,3,[218,234,246],.03,{K:5,burn:[300,FIRE,.5],boil:[78,GAS]});
+const GASOLINA=mat('Gasolina','l',1.4,.15,3,[240,200,120],.04,{K:5,burn:[250,FIRE,.8]});
+const PETROLEO=mat('Petróleo','l',1.7,.15,3,[32,28,26],.1,{visc:.35,K:2,burn:[320,FIRE,.08]});
+const LEJIA=mat('Lejía','l',2.1,.35,4,[232,244,200],.04);
+const PEROX=mat('Agua oxigenada','l',2.2,.35,4,[200,230,250],.04,{boil:[150,OXI]});
+const LEVADURA=mat('Levadura','p',4,.1,2,[215,180,120],.25,{diag:.5});
+const LN2=mat('Nitrógeno líquido','l',1.6,.3,6,[200,225,255],.04,{pt:-196,K:5,boil:[-190,NGAS]});
+const NUBE=mat('Nube','f',99,.05,2,[215,220,232],.12,{rain:.006});
+const ALGODON=mat('Algodón','s',99,.05,2,[248,248,250],.12,{burn:[180,FIRE,.6]});
+const PAPEL=mat('Papel','s',99,.06,2,[240,235,220],.06,{burn:[230,FIRE,.4]});
+const MUSGO=mat('Musgo','s',99,.1,3,[70,122,50],.3,{burn:[250,FIRE,.2]});
+const FERT=mat('Fertilizante','p',4.5,.2,3,[230,225,200],.2,{boom:[210,7]});
+const TNT=mat('TNT','s',99,.15,3,[200,40,40],.1,{boom:[240,13]});
+const MECHA=mat('Mecha','s',99,.05,1,[200,180,130],.15,{burn:[200,FUSEB,1]});
+const AZUFRE=mat('Azufre','p',5,.15,3,[236,215,60],.15);
+const AZUFRE_L=mat('Azufre líquido','l',2.6,.15,3,[222,110,40],.05,{visc:.4,K:2,freeze:[110,AZUFRE],burn:[250,FIRE,.1]});MAT[AZUFRE].melt=[115,AZUFRE_L];
+const FOSFORO=mat('Fósforo','p',4.5,.2,3,[250,245,215],.1,{burn:[60,FIRE,.5]});
+const FUEGOS=mat('Fuegos artificiales','p',5,.2,3,[70,45,130],.45,{fw:1});
+const ALUMINA=mat('Óxido de aluminio','p',2.5,.1,2,[245,245,250],.15,{diag:.6});
+const PERMANG=mat('Permanganato','p',5,.2,3,[110,30,120],.4,{boil:[240,OXI]});
+const GLICERINA=mat('Glicerina','l',2.3,.2,3,[235,238,225],.03,{visc:.3,K:2,burn:[200,FIRE,.3]});
+const COLA=mat('Cola','l',2.05,.35,4,[125,58,26],.08,{boil:[100,STEAM]});
+const MENTOS=mat('Mentos','p',5,.15,3,[248,246,240],.05,{geyser:1});
+const NI3=mat('Triyoduro de nitrógeno','p',5,.2,2,[70,40,75],.4,{boom:[90,6],touchy:1,diag:.2});
+const CESIO=mat('Cesio','p',1.95,.5,3,[230,205,130],.1,{diag:.2});
+const LITIO=mat('Litio','p',1.5,.5,3,[200,200,195],.1,{diag:.2});
+const AMONIACO=mat('Amoníaco','l',2.0,.35,4,[225,235,245],.03,{boil:[60,STEAM]});
+const ACETONA=mat('Acetona','l',1.6,.2,3,[230,238,250],.03,{K:5,burn:[250,FIRE,.6]});
+const POREX=mat('Porexpan','s',99,.03,1,[250,250,252],.12,{burn:[300,FIRE,.3],melt:[200,PLAST_L]});
+const NITRATO=mat('Nitrato de potasio','p',5,.2,3,[246,246,240],.08);
+const BATERIA=mat('Batería','f',99,.2,3,[58,60,70],.05,{hard:1,ar:1,mach:1});
+const CABLE=mat('Cable','f',99,1,3,[205,115,60],.05,{hard:1,mach:1,shine:1});
+const BOMBILLA=mat('Bombilla','f',99,.2,3,[120,122,132],.05,{hard:1,mach:1});
+const RESIST=mat('Resistencia','f',99,.6,2,[120,108,98],.1,{hard:1,mach:1});
+const DETON=mat('Detonador','f',99,.2,3,[72,72,82],.05,{mach:1});
+const GRIFO=mat('Grifo','f',99,.2,3,[90,140,200],.05,{hard:1,ar:1,mach:1});
+const DESAGUE=mat('Desagüe','f',99,.2,3,[44,44,52],.05,{hard:1,ar:1,mach:1});
+const VENT=mat('Ventilador','f',99,.2,3,[120,170,200],.05,{hard:1,mach:1,fan:0});
+const VENTL=mat('Ventilador lateral','f',99,.2,3,[120,200,170],.05,{hard:1,mach:1,fan:1});
+const CALENT=mat('Calentador','f',99,.6,4,[170,62,40],.05,{hard:1,mach:1,emit:1400});
+const CONGEL=mat('Congelador','f',99,.6,4,[60,120,200],.05,{hard:1,mach:1,emit:-100});
+const ZINC=mat('Zinc','s',99,.9,3,[175,185,196],.08,{metal:1,shine:1});
+const LIMON=mat('Limón','s',99,.2,3,[245,225,60],.15,{burn:[400,FIRE,.05]});
+const ESTANO=mat('Estaño','s',99,.6,3,[190,195,202],.06,{metal:1,shine:1});
+const ESTANO_L=mat('Estaño fundido','l',4.3,.6,3,[215,220,228],.04,{visc:.6,K:3,freeze:[225,ESTANO],shine:1});MAT[ESTANO].melt=[232,ESTANO_L];
+const BRONCE=mat('Bronce','s',99,.8,3,[192,140,70],.06,{metal:1,shine:1,melt:[950,COBRE_L]});
+const ACERO=mat('Acero','s',99,.5,3,[160,170,186],.04,{shine:1,melt:[1500,MMETAL]});
+const HORMIGON=mat('Hormigón','s',99,.3,4,[150,150,146],.25);
+const MORTERO=mat('Mortero','s',99,.25,4,[202,196,180],.2);
+const SLIME=mat('Slime','l',2.2,.2,3,[110,232,90],.05,{visc:.08,K:1});
+const JABON=mat('Jabón','l',2.05,.3,4,[140,200,240],.04);
+const PEGAMENTO=mat('Pegamento','l',2.1,.2,3,[240,240,235],.03,{visc:.2,K:1});
+const BORAX=mat('Bórax','p',4.5,.2,3,[240,242,250],.08);
+const SOSA=mat('Sosa cáustica','p',4.5,.2,3,[245,245,245],.05);
+const CARBONATO=mat('Carbonato de sodio','p',4.5,.2,3,[250,250,246],.05);
+const ESPV=mat('Espuma de volcán','p',1.2,.05,2,[236,110,60],.15,{life:200,diag:.6});
+const ACIDSAFE=new Set([WATER,SALTWATER,VINAGRE,LEJIA,SULFATO,PEROX]);
+// reacciones: [otro, yo->, otro->, prob, calor, explosión, temp mínima, vida del otro]
+const rx=(t,...r)=>{RX[t]=r};
+rx(SODIO,[WATER,FIRE,STEAM,.15,300,3],[SALTWATER,FIRE,STEAM,.15,300,3],[CLORO,SALT,EMPTY,.3,500]);
+rx(CESIO,[WATER,FIRE,STEAM,.6,600,9],[SALTWATER,FIRE,STEAM,.6,600,9]);
+rx(LITIO,[WATER,GAS,EMPTY,.01,60],[SALTWATER,GAS,EMPTY,.01,60]);
+rx(POTASIO,[WATER,FIRE,STEAM,.3,400,5],[SALTWATER,FIRE,STEAM,.3,400,5]);
+rx(CAL,[WATER,CEMENT,EMPTY,.03,250]);
+rx(BICARB,[VINAGRE,CO2,CO2,.15],[ACID,CO2,WATER,.15]);
+rx(LECHE,[VINAGRE,QUESO,EMPTY,.05],[ACID,QUESO,EMPTY,.08]);
+rx(LEJIA,[VINAGRE,CLORO,WATER,.06],[ACID,CLORO,WATER,.06],[AMONIACO,CLORO,WATER,.06]);
+rx(PEROX,[LEVADURA,ESPUMA,-1,.25,40]);
+rx(AZUCAR,[ACID,CARBON,STEAM,.05,80],[BICARB,CARBON,CO2,.2,0,0,200]);
+rx(PERMANG,[GLICERINA,-1,-1,.12,22]);
+rx(NITRATO,[AZUCAR,SMOKE,SMOKE,.5,150,0,170],[CARBON,POWDER,POWDER,.02],[AZUFRE,POWDER,POWDER,.02]);
+rx(HSECO,[WATER,CO2,-1,.08]);
+rx(MERCURIO,[ALU,-1,ALUMINA,.01]);
+rx(ACETONA,[POREX,-1,PLAST_L,.08]);
+rx(MGB,[CO2,-1,CARBON,.3],[WATER,-1,GAS,.3,300]);
+rx(SOSA,[WATER,EMPTY,-1,.02,60],[ACID,SALT,WATER,.1,150],[ALU,-1,GAS,.01,80]);
+const STRG=new Float32Array(NT).fill(8);
+for(const[t,v]of[[METAL,30],[ACERO,90],[HORMIGON,45],[GLASS,4],[WOOD,6],[STONE,12],[LADRILLO,14],[OBSIDIAN,10],[PAPEL,2],[ALGODON,2],[PLAST,5],[DIAM,1e9],[COBRE,25],[ORO,25],[MORTERO,10],[BRONCE,35],[ZINC,20],[ESTANO,15],[ALU,18]])STRG[t]=v;
+const COND_E=new Uint8Array(NT);
+for(const t of[CABLE,METAL,COBRE,ORO,ALU,PLOMO,ZINC,ESTANO,BRONCE,ACERO,MERCURIO,SALTWATER,ACID,BATERIA,BOMBILLA,RESIST,DETON,MMETAL,COBRE_L,ORO_L,ALU_L,ESTANO_L,PLOMO_L,CARBON,LIMON])COND_E[t]=1;
+// ---------- recetas reales ----------
+const ALT={[ESTANO]:ESTANO_L,[CARBON]:EMBER,[METAL]:MMETAL,[COBRE]:COBRE_L,[WATER]:STEAM};
+const RECS=[
+ {id:'polvora',n:'Pólvora negra',ing:[NITRATO,CARBON,AZUFRE],out:POWDER,eq:'KNO₃ + C + S',txt:'La inventaron en China hace más de mil años. El nitrato da el oxígeno; el carbón y el azufre arden.',hint:'Tres polvos: uno blanco, uno negro y uno amarillo.'},
+ {id:'termita',n:'Termita',ing:[ALU,RUST],out:THERMITE,eq:'2Al + Fe₂O₃',txt:'Al encenderse llega a 2500 °C. Se usa de verdad para soldar los raíles del tren.',hint:'Un metal ligero y lo que le sale al hierro cuando se moja.'},
+ {id:'hormigon',n:'Hormigón',ing:[CEMENT,GRAVA,WATER],out:HORMIGON,eq:'Cemento + grava + agua',txt:'El material más usado del mundo. Muy duro: aguanta explosiones.',hint:'Lo de las obras: un polvo gris, piedrecitas y agua.'},
+ {id:'mortero',n:'Mortero de cal',ing:[CAL,SAND,WATER],out:MORTERO,eq:'CaO + H₂O + arena',txt:'Con él pegaban los ladrillos los romanos.',hint:'Los romanos: cal, algo de la playa y agua.'},
+ {id:'vidrio',n:'Vidrio',ing:[SAND,CARBONATO,CAL],heat:700,out:GLASS,eq:'SiO₂ + Na₂CO₃ + CaO + calor',txt:'El vidrio de las ventanas. El carbonato y la cal hacen que la arena se funda a menos temperatura.',hint:'Arena con dos polvos blancos… y un horno.'},
+ {id:'bronce',n:'Bronce',ing:[COBRE,ESTANO],heat:900,out:BRONCE,eq:'Cu + Sn + calor',txt:'La primera aleación de la historia: le dio nombre a la Edad del Bronce.',hint:'Dos metales fundidos juntos. Uno es naranja.'},
+ {id:'acero',n:'Acero',ing:[METAL,CARBON],heat:1300,out:ACERO,eq:'Fe + C + calor',txt:'Hierro con un poco de carbono: mucho más duro. Aguanta explosiones enormes.',hint:'Hierro muy caliente con algo negro que arde.'},
+ {id:'jabon',n:'Jabón',ing:[OIL,SOSA,WATER],out:JABON,eq:'Grasa + NaOH → jabón + glicerina',txt:'Saponificación: así se hace el jabón desde hace miles de años.',hint:'Algo de la cocina que no se mezcla con el agua y un polvo muy corrosivo.'},
+ {id:'elefante',n:'Pasta de dientes de elefante',ing:[PEROX,LEVADURA,JABON],out:ESPUMA,grow:14,eq:'2H₂O₂ → 2H₂O + O₂',txt:'El jabón atrapa el oxígeno en burbujas: ¡una montaña de espuma!',hint:'Agua oxigenada, un catalizador de cocina y algo que hace burbujas.'},
+ {id:'volcan',n:'Volcán casero',ing:[BICARB,VINAGRE,JABON],out:ESPV,grow:10,eq:'NaHCO₃ + CH₃COOH → CO₂ + …',txt:'El clásico de la feria de ciencias: el CO₂ hace espuma que sale como lava.',hint:'Bicarbonato, algo ácido de la cocina y algo que hace espuma.'},
+ {id:'slime',n:'Slime',ing:[PEGAMENTO,BORAX,WATER],out:SLIME,eq:'PVA + bórax → polímero',txt:'El bórax une las cadenas del pegamento y sale una masa elástica.',hint:'Pegamento blanco, agua y un polvo especial.'},
+ {id:'pila',n:'Pila de limón',ing:[LIMON,COBRE,ZINC],out:BATERIA,keep:1,eq:'Zn → Zn²⁺ + 2e⁻',txt:'El ácido del limón y dos metales distintos producen electricidad.',hint:'Una fruta ácida y dos metales diferentes.'},
+ {id:'caramelo',n:'Caramelo',ing:[AZUCAR,WATER],heat:110,out:CARAMELO,eq:'C₁₂H₂₂O₁₁ + calor',txt:'Azúcar y agua calentados hasta que se ponen marrones.',hint:'Lo dulce, con agua, al fuego.'},
+ {id:'serpiente',n:'Serpiente negra',ing:[AZUCAR,BICARB,ALCOHOL],opt:[ALCOHOL],heat:150,out:CARBON,grow:8,eq:'Azúcar + NaHCO₃ + calor → C + CO₂',txt:'El CO₂ hincha el carbón y sale una serpiente negra. El alcohol es el combustible.',hint:'Lo dulce, un polvo de cocina y algo que arde.'},
+ {id:'humo',n:'Bomba de humo',ing:[NITRATO,AZUCAR],heat:170,out:SMOKE,grow:12,eq:'KNO₃ + azúcar + calor',txt:'Se usa en las bengalas de rescate: muchísimo humo.',hint:'El polvo blanco de la pólvora con algo dulce, y calor.'},
+ {id:'ceramica',n:'Cerámica',ing:[ARCILLA,WATER],heat:600,out:LADRILLO,eq:'Arcilla + agua + horno',txt:'Así se hacen los ladrillos y las vasijas.',hint:'Un barro especial, agua y un horno.'}];
+const RL=[];for(const r of RECS)(RL[r.ing[0]]=RL[r.ing[0]]||[]).push(r);
+const LOCKED={[HORMIGON]:'hormigon',[MORTERO]:'mortero',[ACERO]:'acero',[BRONCE]:'bronce',[SLIME]:'slime',[ESPV]:'volcan'};
+let BOOK=new Set();try{BOOK=new Set(JSON.parse(localStorage.getItem('caja-recetas')||'[]'))}catch(e){}
+function recipe(i,t,x,y,tp){
+  for(const r of RL[t]){if(r.heat&&tp<r.heat)continue;
+    const need=r.ing.filter(q=>q!==t&&!(r.opt&&r.opt.includes(q))),found=[];
+    for(const q of need){let f=-1;for(let k=0;k<24&&f<0;k++){const ax=x+((R()*5|0)-2),ay=y+((R()*5|0)-2),o=at(ax,ay);if(o===q||ALT[q]===o)f=ax+ay*W}if(f<0)break;found.push(f)}
+    if(found.length<need.length)continue;
+    set(i,r.out);if(!r.keep)for(const f of found)set(f,r.out);
+    if(r.grow)for(let k=0;k<r.grow*3;k++){const ax=x+((R()*9|0)-4),ay=y+((R()*9|0)-4);if(at(ax,ay)===EMPTY)set(ax+ay*W,r.out,temp[i])}
+    ev.fizz++;discover(r);return true}
+  return false}
+rx(ARCILLA,[WATER,MUD,EMPTY,.01]);
+rx(ALU,[RUST,TBURN,TBURN,.5,0,0,600]);
+rx(OXI,[FIRE,FIRE,-1,.6,500],[EMBER,FIRE,-1,.4,300]);
+rx(CO2,[FIRE,-1,SMOKE,.6],[EMBER,-1,ASH,.08]);
+rx(CLORO,[PLANT,-1,ASH,.05],[MUSGO,-1,ASH,.05],[SEED,-1,ASH,.05]);
+rx(MUSGO,[STONE,-1,MUSGO,.002],[LADRILLO,-1,MUSGO,.002]);
+rx(FERT,[PLANT,EMPTY,PLANT,.05,0,0,0,20]);
+rx(FOSFORO,[EMPTY,FIRE,-1,.0006]);
+rx(MECHA,[FIRE,FUSEB,-1,.6],[LAVA,FUSEB,-1,.6],[EMBER,FUSEB,-1,.6],[FUSEB,FUSEB,-1,.06]);
+function react(i,t,x,y,tp){const j=nb(x,y);if(j<0)return false;const o=g[j];
+  for(const r of RX[t]){if(r[0]!==o||R()>r[3]||(r[6]&&tp<r[6]))continue;
+    if(r[2]>=0){set(j,r[2]);if(r[7])life[j]=r[7]}
+    if(r[4]){temp[i]+=r[4];temp[j]+=r[4]}
+    if(r[5])boomQ.push(x,y,r[5]);
+    if(r[1]>=0)set(i,r[1]);
+    ev.fizz++;return true}
+  return false}
+const g=new Uint8Array(N),life=new Uint8Array(N),shade=new Uint8Array(N),clk=new Uint8Array(N),temp=new Float32Array(N).fill(20),vel=new Float32Array(N);
+const R=Math.random;
+let tick=1,frame=0,paused=false,brush=4,cur=SAND,view=0,zoom=1,vx0=0,vy0=0,gx=0,gy=1,sx=1,sy=0;
+const P=[],boomQ=[],ev={hiss:0,splash:0,fizz:0,boom:0,thud:0,fw:0,pop:0,thunder:0};
+const AS=4,AW=Math.ceil(W/AS),AH=Math.ceil(H/AS),AN=AW*AH,ap=new Float32Array(AN),avx=new Float32Array(AN),avy=new Float32Array(AN),aso=new Uint8Array(AN),tvx=new Float32Array(AN),tvy=new Float32Array(AN),tp2=new Float32Array(AN);let airMax=0;
+const pow=new Uint8Array(N),powL=new Int32Array(N);let powN=0;
+const at=(x,y)=>(x<0||x>=W||y<0||y>=H)?255:g[x+y*W];
+function LIFE(t){if(t===SMOKE)return 40+(R()*60|0);if(t===FIRE)return 20+(R()*30|0);if(t===EMBER)return 120+(R()*135|0);const m=MAT[t];return m&&m.life?Math.min(255,m.life+(R()*m.life*.4|0)):0}
+function set(i,t,tp){g[i]=t;life[i]=LIFE(t);shade[i]=R()*40|0;clk[i]=tick;vel[i]=0;if(tp!==undefined)temp[i]=tp;if(t===STEAM||t===CO2||t===GAS||t===OXI)addP(i,.35)}
+function swap(a,b){let t=g[a];g[a]=g[b];g[b]=t;t=life[a];life[a]=life[b];life[b]=t;t=shade[a];shade[a]=shade[b];shade[b]=t;
+  t=temp[a];temp[a]=temp[b];temp[b]=t;t=vel[a];vel[a]=vel[b];vel[b]=t;clk[a]=clk[b]=tick}
+function canEnter(t,x,y){const o=at(x,y);return o!==255&&DENS[o]<99&&DENS[t]>DENS[o]}
+function tryMove(i,t,x,y){if(canEnter(t,x,y)){swap(i,x+y*W);return true}return false}
+function nb(x,y){const k=R()*4|0,nx=x+(k===0?1:k===1?-1:0),ny=y+(k===2?1:k===3?-1:0);return(nx<0||ny<0||nx>=W||ny>=H)?-1:nx+ny*W}
+function launch(x,y,t,tp,vx,vy,l,c){if(P.length<5000)P.push({x:x+.5,y:y+.5,vx,vy,t,tp,l:l||0,c})}
+function toParticle(i,vx,vy){launch(i%W,(i/W)|0,g[i],temp[i],vx,vy,life[i]);g[i]=EMPTY;vel[i]=0}
+function splash(x,y,v){
+  if(x<0||y<0||x>=W||y>=H)return;ev.splash++;
+  for(const s of[0,1,-1]){const nx=x+sx*s,ny=y+sy*s;if(nx<0||ny<0||nx>=W||ny>=H)continue;
+    const j=nx+ny*W,o=g[j];if(o!==WATER&&o!==OIL&&o!==ACID)continue;if(s&&R()<.5)continue;
+    const up=v*(.3+R()*.3),side=(s||(R()-.5)*2)*v*.35*R();toParticle(j,-gx*up+sx*side,-gy*up+sy*side)}
+}
+const sup=new Uint8Array(N),stk=new Int32Array(N),fresh=new Uint8Array(N);
+function support(){
+  sup.fill(0);let sp=0;
+  for(let i=0;i<N;i++){const t=g[i];if(!ISS[t])continue;const x=i%W,y=(i/W)|0,o=at(x+gx,y+gy);
+    if(fresh[i]||o===255||FIXED[o]||(o!==EMPTY&&DENS[o]>=0&&!GASY[o]&&(DENS[o]>=99?0:!LIQ.has(o)))||(t===WOOD&&LIQ.has(o))){sup[i]=1;stk[sp++]=i}}
+  while(sp){const i=stk[--sp],x=i%W;
+    if(x>0&&!sup[i-1]&&ISS[g[i-1]]){sup[i-1]=1;stk[sp++]=i-1}
+    if(x<W-1&&!sup[i+1]&&ISS[g[i+1]]){sup[i+1]=1;stk[sp++]=i+1}
+    if(i>=W&&!sup[i-W]&&ISS[g[i-W]]){sup[i-W]=1;stk[sp++]=i-W}
+    if(i<N-W&&!sup[i+W]&&ISS[g[i+W]]){sup[i+W]=1;stk[sp++]=i+W}}
+}
+function fall(i,t,x,y){
+  let v=Math.min(vel[i]+.35,8),n=Math.max(1,v|0),cx=x,cy=y,ci=i,moved=0;
+  for(let s=0;s<n;s++){const nx=cx+gx,ny=cy+gy,o=at(nx,ny);
+    if(o!==255&&DENS[o]<99&&DENS[t]>DENS[o]&&!(t===WOOD&&LIQ.has(o))){const ni=nx+ny*W;swap(ci,ni);ci=ni;cx=nx;cy=ny;moved++;if(o!==EMPTY&&DENS[o]>0)v*=.55}
+    else{if(o===NI3&&v>1.2){boomQ.push(nx,ny,6)}if(t===NI3&&v>2){g[ci]=FIRE;life[ci]=6;boomQ.push(cx,cy,6);return true}if(t===NITRO&&v>2.6){g[ci]=FIRE;life[ci]=6;boomQ.push(cx,cy,11);return true}if(v>3.5&&(o===WATER||o===OIL||o===ACID||o===SALTWATER))splash(nx,ny,v);if(ISS[t]&&v>4)ev.thud++;break}}
+  if(moved){vel[ci]=v;return true}
+  vel[i]=0;return false
+}
+function powder(i,t,x,y,p){if(fall(i,t,x,y)||R()>p)return;const d=R()<.5?1:-1;tryMove(i,t,x+gx+sx*d,y+gy+sy*d)||tryMove(i,t,x+gx-sx*d,y+gy-sy*d)}
+function liquid(i,t,x,y,K){
+  if(fall(i,t,x,y))return;const d=R()<.5?1:-1;
+  if(tryMove(i,t,x+gx+sx*d,y+gy+sy*d)||tryMove(i,t,x+gx-sx*d,y+gy-sy*d))return;
+  let last=0;for(let s=1;s<=K;s++){if(!canEnter(t,x+sx*d*s,y+sy*d*s))break;last=s}
+  if(last)swap(i,(x+sx*d*last)+(y+sy*d*last)*W)
+}
+function gas(i,x,y){
+  if(airPush(i,x,y))return;
+  const r=(R()*3|0)-1,tx=x-gx+sx*r,ty=y-gy+sy*r,o=at(tx,ty);if(o===EMPTY||(LIQ.has(o)&&R()<.35)){swap(i,tx+ty*W);return}
+  const d=R()<.5?1:-1;if(at(x+sx*d,y+sy*d)===EMPTY)swap(i,(x+sx*d)+(y+sy*d)*W)
+}
+function upEmpty(x,y){const ux=x-gx,uy=y-gy;return at(ux,uy)===EMPTY?ux+uy*W:-1}
+function upd(x,y){
+  const i=x+y*W,t=g[i];if(t===EMPTY||clk[i]===tick)return;if(ISS[t]&&!sup[i]&&fall(i,t,x,y))return;const tp=temp[i];if(airMax>.3&&airCell(i,t,x,y))return;if(RL[t]&&R()<.04&&recipe(i,t,x,y,tp))return;
+  switch(t){
+  case SAND:if(tp>1000){set(i,GLASS);return}
+    if(R()<.03){const j=nb(x,y);if(j>=0&&g[j]===WATER){set(i,MUD);set(j,EMPTY);return}}
+    powder(i,t,x,y,1);return;
+  case MUD:if(tp>100){set(i,SAND);const u=upEmpty(x,y);if(u>=0)set(u,STEAM,110);return}powder(i,t,x,y,.25);return;
+  case POWDER:if(tp>200){g[i]=FIRE;life[i]=6;temp[i]=1000;boomQ.push(x,y,0);return}powder(i,t,x,y,1);return;
+  case WATER:if(tp>100&&R()<.25){set(i,STEAM);ev.hiss++;return}if(tp<0&&R()<.05){set(i,ICE);return}liquid(i,t,x,y,5);return;
+  case OIL:if(tp>150){const j=nb(x,y);if(j>=0&&g[j]===WATER&&R()<.5){set(j,STEAM,400);boomQ.push(x,y,5);ev.hiss++;return}}if(tp>260){set(i,FIRE,950);life[i]=60+(R()*60|0);return}liquid(i,t,x,y,3);return;
+  case ACID:{const j=nb(x,y);if(j>=0){const o=g[j],m=MAT[o];if(o!==EMPTY&&o!==ACID&&o!==GLASS&&DENS[o]>=0&&!GASY[o]&&!ACIDSAFE.has(o)&&!(m&&m.ar)&&R()<.05){ev.fizz++;if(o===POWDER||o===FERT||o===TNT||o===FUEGOS||o===THERMITE){temp[j]+=90;temp[i]+=40}else{const mt=o===METAL||(m&&m.metal);set(j,o===COBRE?SULFATO:mt?GAS:SMOKE);if(!mt&&o!==COBRE)life[j]=30;if(R()<.3){set(i,EMPTY);return}}}}
+    if(j>=0&&g[j]===WATER&&R()<.01){set(i,WATER);return}liquid(i,t,x,y,4);return}
+  case LAVA:{const w=nb(x,y);if(tp<900&&w>=0&&(g[w]===WATER||g[w]===SALTWATER)){set(i,OBSIDIAN);return}if(tp<700){set(i,STONE);return}const u=upEmpty(x,y);
+    if(u>=0&&R()<.004)launch(u%W,(u/W)|0,SPARK,1200,(R()-.5)*1.6-gx*2.2,(R()-.5)*1.6-gy*2.2,10+(R()*20|0));
+    if(R()<.35)liquid(i,t,x,y,1);return}
+  case STONE:if(tp>1500)set(i,LAVA);return;
+  case ICE:if(tp>0&&R()<.04){set(i,WATER);return}powder(i,t,x,y,0);return;
+  case WOOD:if(tp>300&&R()<.1){g[i]=EMBER;life[i]=LIFE(EMBER);clk[i]=tick}return;
+  case PLANT:if(tp>220){set(i,FIRE,950);return}if(life[i]&&R()<.12){const d=R()<.18?(R()<.5?1:-1):0,tx=x-gx+sx*d,ty=y-gy+sy*d;if(at(tx,ty)===EMPTY){const u=tx+ty*W;set(u,PLANT);life[u]=life[i]-1;life[i]=0}}if(R()<.03){const j=nb(x,y);if(j>=0&&g[j]===WATER)set(j,PLANT)}return;
+  case EMBER:{temp[i]+=(800-tp)*.06;const j=nb(x,y);
+    if(j>=0&&g[j]===WATER&&R()<.15){g[i]=WOOD;temp[i]=120;ev.hiss++;return}
+    if(R()<.3&&--life[i]===0){R()<.6?set(i,ASH):set(i,SMOKE);return}
+    const u=upEmpty(x,y);if(u>=0&&R()<.1)set(u,FIRE,900);return}
+  case FIRE:{temp[i]+=(950-tp)*.3;if(--life[i]===0){R()<.4?set(i,SMOKE):set(i,EMPTY);return}
+    const j=nb(x,y);if(j>=0&&g[j]===WATER){set(i,SMOKE);ev.hiss++;return}
+    if(R()<.003)launch(x,y,SPARK,1000,(R()-.5)*2-gx*1.5,(R()-.5)*2-gy*1.5,15+(R()*20|0));
+    if(R()<.7)gas(i,x,y);return}
+  case SMOKE:if(--life[i]===0){set(i,EMPTY);return}gas(i,x,y);return;
+  case METAL:if(tp>1500){set(i,MMETAL);return}if(R()<.01){const j=nb(x,y);if(j>=0&&((g[j]===WATER&&R()<.15)||(g[j]===SALTWATER&&R()<.6)))set(i,RUST)}return;
+  case GLASS:if(tp>1700)set(i,MGLASS);return;
+  case SALT:{const j=nb(x,y);if(j>=0){const o=g[j];if(o===WATER&&R()<.03){set(j,SALTWATER);set(i,EMPTY);return}if((o===ICE||o===SNOW)&&R()<.03)set(j,WATER)}powder(i,t,x,y,1);return}
+  case SALTWATER:if(tp>102&&R()<.25){const u=upEmpty(x,y);if(u>=0)set(u,STEAM);set(i,SALT);ev.hiss++;return}if(tp<-10&&R()<.05){set(i,ICE);return}liquid(i,t,x,y,5);return;
+  case SNOW:if(tp>0&&R()<.03){set(i,WATER);return}if(R()<.5)powder(i,t,x,y,.6);return;
+  case MMETAL:if(tp<1400){set(i,METAL);return}if(R()<.5)liquid(i,t,x,y,2);return;
+  case MGLASS:if(tp<1500){set(i,GLASS);return}if(R()<.3)liquid(i,t,x,y,1);return;
+  case RUST:powder(i,t,x,y,1);return;
+  case ASH:powder(i,t,x,y,.7);return;
+  case SEED:{const j=nb(x,y);if(j>=0&&(g[j]===WATER||g[j]===MUD)&&R()<.02){set(i,PLANT);life[i]=25+(R()*35|0);return}if(tp>200){set(i,FIRE,950);return}powder(i,t,x,y,1);return}
+  case CEMENT:{const j=nb(x,y);if(j>=0&&g[j]===WATER&&R()<.02){set(i,STONE);if(R()<.5)set(j,EMPTY);return}powder(i,t,x,y,.6);return}
+  case GAS:if(tp>300){const j=nb(x,y),ox=j>=0&&g[j]===OXI;if(ox)set(j,STEAM,900);set(i,ox?STEAM:FIRE,1100);if(ox||R()<.3)boomQ.push(x,y,ox?7:4);return}gas(i,x,y);return;
+  case NITRO:if(tp>150){g[i]=FIRE;life[i]=6;boomQ.push(x,y,11);return}liquid(i,t,x,y,3);return;
+  case THERMITE:if(tp>400){set(i,TBURN,2500);life[i]=150+(R()*100|0);return}powder(i,t,x,y,1);return;
+  case TBURN:{temp[i]+=(2600-tp)*.2;{const j=nb(x,y);if(j>=0&&(g[j]===ICE||g[j]===WATER)&&R()<.03){set(j,STEAM,600);boomQ.push(x,y,6)}}if(--life[i]===0){set(i,MMETAL,2000);return}if(R()<.04)launch(x,y,SPARK,1500,(R()-.5)*3-gx*2,(R()-.5)*3-gy*2,10+(R()*20|0));powder(i,t,x,y,.3);return}
+  case STEAM:if(tp>20)temp[i]-=.3;if(tp<70&&R()<.01){set(i,WATER);return}gas(i,x,y);return;
+  default:{const m=MAT[t];if(!m)return;if(m.mach){machine(i,t,x,y,tp,m);return}
+    if(m.boom&&tp>m.boom[0]){g[i]=FIRE;life[i]=6;temp[i]=1000;boomQ.push(x,y,m.boom[1]);return}
+    if(m.fw&&tp>200){set(i,EMPTY);launch(x,y,ROCKET,900,(R()-.5)*1.2-gx*3.5,(R()-.5)*1.2-gy*3.5,18+(R()*18|0));ev.fw++;return}
+    if(m.burn&&tp>m.burn[0]&&R()<m.burn[2]){const o=m.burn[1];set(i,o,o===FIRE?Math.max(tp,950):tp);return}
+    if(m.melt&&tp>m.melt[0]&&R()<.3){set(i,m.melt[1]);return}
+    if(m.boil&&tp>m.boil[0]&&R()<.25){set(i,m.boil[1]);ev.hiss++;return}
+    if(m.freeze&&tp<m.freeze[0]&&R()<.1){set(i,m.freeze[1]);return}
+    if(m.emit)temp[i]+=(m.emit-tp)*.15;
+    if(m.life&&--life[i]===0){set(i,m.lifeInto||EMPTY);return}
+    if(m.spark&&R()<m.spark)launch(x,y,SPARK,1500,(R()-.5)*3-gx*2,(R()-.5)*3-gy*2,10+(R()*20|0));
+    if(m.rain){const bx=x+gx,by=y+gy;if(at(bx,by)===EMPTY&&R()<m.rain)set(bx+by*W,tp<0?SNOW:WATER,tp<0?-5:15)}
+    if(m.geyser){const j=nb(x,y);if(j>=0&&g[j]===COLA){let cx=j%W,cy=(j/W)|0;while(at(cx-gx,cy-gy)===COLA){cx-=gx;cy-=gy}
+      for(let q=0;q<3&&at(cx,cy)===COLA;q++){const sp=6+R()*4,sd=(R()-.5)*1.8;toParticle(cx+cy*W,-gx*sp+sx*sd,-gy*sp+sy*sd);cx+=gx;cy+=gy}ev.splash++;if(R()<.004){set(i,CO2);return}}}
+    if(RX[t]&&react(i,t,x,y,tp))return;
+    if(m.k==='p'){if(R()<(m.visc??1))powder(i,t,x,y,m.diag??1)}
+    else if(m.k==='l'){if(R()<(m.visc??1))liquid(i,t,x,y,m.K??4)}
+    else if(m.k==='g')gas(i,x,y);
+    return}
+  }
+}
+function heat(){
+  const K=.25;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=x+y*W,a=g[i],ca=COND[a],cpa=CAP[a];
+    if(x<W-1){const j=i+1,b=g[j],f=K*(ca<COND[b]?ca:COND[b])*(temp[j]-temp[i]);temp[i]+=f/cpa;temp[j]-=f/CAP[b]}
+    if(y<H-1){const j=i+W,b=g[j],f=K*(ca<COND[b]?ca:COND[b])*(temp[j]-temp[i]);temp[i]+=f/cpa;temp[j]-=f/CAP[b]}
+    if(a===EMPTY)temp[i]+=(20-temp[i])*.015}
+}
+function explode(cx,cy,r0){
+  const r=r0||6+(R()*4|0);ev.boom=Math.max(ev.boom,r);fx.push({x:cx,y:cy,r:1,R:r*3.2,a:1});flash=Math.min(1,flash+r/14);shake=Math.min(14,Math.max(shake,r*.9));airBlast(cx,cy,r);if(r>=9&&speedMode===2)slowT=50;
+  for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++){const d2=x*x+y*y;if(d2>r*r)continue;const nx=cx+x,ny=cy+y;if(nx<0||ny<0||nx>=W||ny>=H)continue;
+    const i=nx+ny*W,o=g[i],d=Math.sqrt(d2)||.7,k=1-d/r;temp[i]+=700*k;
+    if(o===METAL||MAT[o]?.hard)continue;
+    if(o===POWDER||o===NITRO||o===GAS||MAT[o]?.boom){temp[i]=Math.max(temp[i],300);continue}
+    if(o===EMPTY||DENS[o]<0){if(k>.35&&R()<.5)set(i,FIRE,1000);continue}
+    if(STATIC.has(o)&&k<.45)continue;
+    const f=k*6+1.2;toParticle(i,x/d*f+(R()-.5)*1.5,y/d*f+(R()-.5)*1.5);
+    if(k>.5&&R()<.4)set(i,FIRE,1000)}
+  for(let s=0;s<22;s++){const a=R()*6.283,v=2+R()*4;launch(cx,cy,SPARK,1200,Math.cos(a)*v,Math.sin(a)*v,12+(R()*25|0))}
+}
+function airPush(i,x,y){const k=(x>>2)+(y>>2)*AW,vx=avx[k],vy=avy[k],ax=Math.abs(vx),ay=Math.abs(vy);if(ax+ay<.15||R()>Math.min(.95,(ax+ay)*.7))return false;
+  let dx=0,dy=0;if(R()*(ax+ay)<ax)dx=Math.sign(vx);else dy=Math.sign(vy);const tx=x+dx,ty=y+dy;if(at(tx,ty)===EMPTY){swap(i,tx+ty*W);return true}return false}
+function airCell(i,t,x,y){const k=(x>>2)+(y>>2)*AW;
+  if(ISS[t]){if(airMax<4)return false;const cx=x>>2,cy=y>>2,pl=cx>0?ap[k-1]:0,pr=cx<AW-1?ap[k+1]:0,pu=cy>0?ap[k-AW]:0,pd=cy<AH-1?ap[k+AW]:0,pm=Math.max(pl,pr,pu,pd);
+    if(pm>STRG[t]&&R()<.25){toParticle(i,(pl-pr)*.35+(R()-.5),(pu-pd)*.35+(R()-.5));ev.thud++;return true}return false}
+  const vx=avx[k],vy=avy[k],m2=vx*vx+vy*vy;if(m2<.04)return false;
+  if(DENS[t]<0||GASY[t])return airPush(i,x,y);
+  if(DENS[t]<99&&m2>9&&R()<.12){toParticle(i,vx*1.2,vy*1.2);return true}
+  return false}
+function airBlast(cx,cy,r){const RR=r/AS+2,kx=cx>>2,ky=cy>>2;for(let j=-4;j<=4;j++)for(let q=-4;q<=4;q++){const ax=kx+q,ay=ky+j;if(ax<0||ay<0||ax>=AW||ay>=AH)continue;const d=Math.hypot(q,j);if(d>RR)continue;ap[ax+ay*AW]+=r*1.6*(1-d/(RR+1))}}
+const SMP=[[1,1],[3,1],[1,3],[3,3]];
+function addP(i,v){let k=((i%W)>>2)+(((i/W)|0)>>2)*AW;if(aso[k]){for(const d of[-AW,AW,-1,1]){const q=k+d;if(q>=0&&q<AN&&!aso[q]){k=q;break}}}ap[k]+=v}
+function airStep(){
+  for(let cy=0;cy<AH;cy++)for(let cx=0;cx<AW;cx++){const k=cx+cy*AW,x0=cx*AS,y0=cy*AS,c=Math.min(W-1,x0+2)+Math.min(H-1,y0+2)*W;let ns=0;
+    for(const[ox,oy]of SMP){const sx2=Math.min(W-1,x0+ox),sy2=Math.min(H-1,y0+oy),q=g[sx2+sy2*W];if(DENS[q]>=99&&q!==NUBE)ns++}
+    aso[k]=ns>=2?1:0;if(aso[k]){avx[k]=avy[k]=0;continue}
+    const T=temp[c];if(T>45&&-(avx[k]*gx+avy[k]*gy)<2){const b=Math.min(.06,(T-45)*.0002);avx[k]-=gx*b;avy[k]-=gy*b}
+    const pc=ap[k],l=cx>0&&!aso[k-1]?ap[k-1]:pc,rr=cx<AW-1&&!aso[k+1]?ap[k+1]:pc,u=cy>0&&!aso[k-AW]?ap[k-AW]:pc,d=cy<AH-1&&!aso[k+AW]?ap[k+AW]:pc;
+    avx[k]+=(l-rr)*.25;avy[k]+=(u-d)*.25}
+  for(let cy=0;cy<AH;cy++)for(let cx=0;cx<AW;cx++){const k=cx+cy*AW;if(aso[k]){tp2[k]=0;continue}
+    const vl=cx>0&&!aso[k-1]?avx[k-1]:0,vr=cx<AW-1&&!aso[k+1]?avx[k+1]:0,vu=cy>0&&!aso[k-AW]?avy[k-AW]:0,vd=cy<AH-1&&!aso[k+AW]?avy[k+AW]:0;
+    tp2[k]=ap[k]-(vr-vl+vd-vu)*.3}
+  let mx2=0;
+  for(let cy=0;cy<AH;cy++)for(let cx=0;cx<AW;cx++){const k=cx+cy*AW;if(aso[k]){ap[k]=0;tvx[k]=tvy[k]=0;continue}
+    let sp=0,sxv=0,syv=0,n=0;
+    if(cx>0&&!aso[k-1]){sp+=tp2[k-1];sxv+=avx[k-1];syv+=avy[k-1];n++}if(cx<AW-1&&!aso[k+1]){sp+=tp2[k+1];sxv+=avx[k+1];syv+=avy[k+1];n++}
+    if(cy>0&&!aso[k-AW]){sp+=tp2[k-AW];sxv+=avx[k-AW];syv+=avy[k-AW];n++}if(cy<AH-1&&!aso[k+AW]){sp+=tp2[k+AW];sxv+=avx[k+AW];syv+=avy[k+AW];n++}
+    ap[k]=(n?tp2[k]*.7+sp/n*.3:tp2[k])*.996;
+    let vx=(n?avx[k]*.75+sxv/n*.25:avx[k])*.985,vy=(n?avy[k]*.75+syv/n*.25:avy[k])*.985;
+    if((cx===0&&vx<0)||(cx===AW-1&&vx>0))vx=0;if((cy===0&&vy<0)||(cy===AH-1&&vy>0))vy=0;
+    tvx[k]=Math.max(-6,Math.min(6,vx));tvy[k]=Math.max(-6,Math.min(6,vy));const a=Math.abs(ap[k]);if(a>mx2)mx2=a}
+  avx.set(tvx);avy.set(tvy);airMax=Math.max(mx2,airMax*.9)}
+function electric(){
+  let sp=0;for(let i=0;i<N;i++)if(g[i]===BATERIA)stk[sp++]=i;
+  if(!sp&&!powN)return;pow.fill(0);powN=0;for(let k=0;k<sp;k++)pow[stk[k]]=1;
+  while(sp){const i=stk[--sp],x=i%W;powL[powN++]=i;
+    if(x>0&&!pow[i-1]&&COND_E[g[i-1]]){pow[i-1]=1;stk[sp++]=i-1}if(x<W-1&&!pow[i+1]&&COND_E[g[i+1]]){pow[i+1]=1;stk[sp++]=i+1}
+    if(i>=W&&!pow[i-W]&&COND_E[g[i-W]]){pow[i-W]=1;stk[sp++]=i-W}if(i<N-W&&!pow[i+W]&&COND_E[g[i+W]]){pow[i+W]=1;stk[sp++]=i+W}}
+  for(let k=0;k<powN;k++){const i=powL[k],t=g[i],x=i%W,y=(i/W)|0;
+    if(t===RESIST){temp[i]+=(1100-temp[i])*.08;const j=nb(x,y);if(j>=0&&!COND_E[g[j]])temp[j]+=Math.max(0,temp[i]-temp[j])*.15}
+    else if(t===DETON){g[i]=FIRE;life[i]=6;boomQ.push(x,y,9)}
+    else if(t===SALTWATER){if(R()<.002)set(i,R()<.5?CLORO:GAS)}
+    else if(t!==ACID&&!LIQ.has(t)){const j=nb(x,y);if(j>=0&&(g[j]===WATER||g[j]===SALTWATER)&&R()<.05){set(j,g[j]===SALTWATER&&R()<.5?CLORO:(R()<.66?GAS:OXI));ev.fizz++}}}}
+function machine(i,t,x,y,tp,m){
+  if(m.emit!==undefined)temp[i]+=(m.emit-tp)*.3;
+  if(t===GRIFO){const j=nb(x,y);if(j<0)return;const o=g[j];if(!life[i]){if(o!==EMPTY&&!MAT[o]?.mach&&o!==NUBE)life[i]=o;return}if(o===EMPTY&&R()<.5)set(j,life[i],PT[life[i]]??20)}
+  else if(t===DESAGUE){const j=nb(x,y);if(j>=0){const o=g[j];if(o!==EMPTY&&DENS[o]<99&&!FIXED[o])set(j,EMPTY)}}
+  else if(m.fan!==undefined){const dx=m.fan?sx:-gx,dy=m.fan?sy:-gy,cx=Math.max(0,Math.min(AW-1,(x+dx*4)>>2)),cy=Math.max(0,Math.min(AH-1,(y+dy*4)>>2)),k=cx+cy*AW;
+    avx[k]=Math.max(-5,Math.min(5,avx[k]+dx*.15));avy[k]=Math.max(-5,Math.min(5,avy[k]+dy*.15))}}
+function bolt(tx,ty){let x=Math.max(0,Math.min(W-1,tx+((R()-.5)*50|0))),y=0;const pts=[[x,0]];
+  while(y<ty){y=Math.min(ty,y+2+(R()*3|0));x=Math.max(0,Math.min(W-1,x+Math.round((tx-x)*.18+(R()-.5)*6)));pts.push([x,y]);const o=at(x,y);if(o!==EMPTY&&o!==255&&DENS[o]>=0&&!GASY[o]){ty=y;break}}
+  for(let k=1;k<pts.length;k++){const[a,b]=pts[k-1],[c,d]=pts[k],n=Math.max(Math.abs(c-a),Math.abs(d-b),1);for(let q=0;q<=n;q++){const px2=Math.round(a+(c-a)*q/n),py2=Math.round(b+(d-b)*q/n),i=px2+py2*W;if(px2<0||py2<0||px2>=W||py2>=H)continue;temp[i]+=900;if(g[i]===EMPTY&&R()<.15)set(i,FIRE,1500)}}
+  const[ex,ey]=pts[pts.length-1];for(let j=-3;j<=3;j++)for(let q=-3;q<=3;q++){const ax=ex+q,ay=ey+j;if(ax<0||ay<0||ax>=W||ay>=H||q*q+j*j>9)continue;const i=ax+ay*W;temp[i]+=2500;if(g[i]===SAND)set(i,GLASS,1800)}
+  for(let k=0;k<14;k++){const a=R()*6.283,v=1+R()*3;launch(ex,ey,SPARK,1500,Math.cos(a)*v,Math.sin(a)*v-1,10+(R()*15|0),[200,220,255])}
+  bolts.push({pts,a:1});flash=1;shake=Math.max(shake,7);ev.thunder=1}
+let speedMode=0,slowT=0,acc=0,stepC=0;const bolts=[];
+function step(){
+  tick=tick===255?1:tick+1;const flip=tick&1;support();
+  if(gy){for(let y=gy>0?H-1:0;y>=0&&y<H;y-=gy)for(let k=0;k<W;k++)upd(flip?k:W-1-k,y)}
+  else{for(let x=gx>0?W-1:0;x>=0&&x<W;x-=gx)for(let k=0;k<H;k++)upd(x,flip?k:H-1-k)}
+  heat();
+  let n=0;while(boomQ.length&&n<6){const r=boomQ.pop(),y=boomQ.pop(),x=boomQ.pop();explode(x,y,r);n++}
+}
+const PL=[[0,0],[0,-1],[1,0],[-1,0],[0,1],[1,-1],[-1,-1],[1,1],[-1,1]];
+function place(p){const x=p.x|0,y=p.y|0;if(p.t===NITRO&&Math.hypot(p.vx,p.vy)>3){boomQ.push(Math.min(W-1,x),Math.min(H-1,y),11);return}for(const[a,b]of PL){const nx=x+a,ny=y+b;if(nx<0||ny<0||nx>=W||ny>=H)continue;const i=nx+ny*W;
+  if(g[i]===EMPTY){g[i]=p.t;life[i]=p.l||LIFE(p.t);shade[i]=R()*40|0;temp[i]=p.tp;vel[i]=0;clk[i]=tick;return}}}
+function hue(h){const f=n=>{const k=(n+h/30)%12;return 255*(.5-.5*Math.max(-1,Math.min(k-3,9-k,1)))};return[f(0)*.7+76,f(8)*.7+76,f(4)*.7+76]}
+function burst(p){const h=R()*360;ev.pop++;for(let n=0;n<30;n++){const a=R()*6.283,v=.8+R()*2.6;P.push({x:p.x,y:p.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:SPARK,tp:500,l:20+(R()*28|0),c:hue(h+R()*50)})}}
+function particles(){
+  for(let k=P.length-1;k>=0;k--){const p=P[k],gr=p.t===SPARK?.12:p.t===ROCKET?0:DENS[p.t]<0?-.08:.25;
+    if(p.t===ROCKET&&R()<.8)P.push({x:p.x,y:p.y,vx:(R()-.5)*.5,vy:(R()-.5)*.5,t:SPARK,tp:700,l:4+(R()*6|0),c:[255,210,140]});
+    p.vx=(p.vx+gx*gr)*.99;p.vy=(p.vy+gy*gr)*.99;{const ak=((p.x|0)>>2)+((p.y|0)>>2)*AW;if(ak>=0&&ak<AN){p.vx+=avx[ak]*.05;p.vy+=avy[ak]*.05}}
+    let dead=false;if((p.t===SPARK||p.t===ROCKET)&&--p.l<=0)dead=true;
+    const sp=Math.hypot(p.vx,p.vy),n=Math.ceil(sp)||1;let hit=false;
+    if(!dead)for(let s=0;s<n;s++){const nx=p.x+p.vx/n,ny=p.y+p.vy/n;if(nx<0||ny<0||nx>=W||ny>=H){hit=true;break}
+      const j=(nx|0)+(ny|0)*W,o=g[j];if(o!==EMPTY&&DENS[o]>=0){hit=true;if(p.t===SPARK&&!p.c)temp[j]+=250;if(o===NI3)boomQ.push(j%W,(j/W)|0,6);break}p.x=nx;p.y=ny}
+    if(dead||hit||(p.t!==SPARK&&p.t!==ROCKET&&sp<.15)){if(p.t===ROCKET)burst(p);else if(p.t!==SPARK)place(p);P[k]=P[P.length-1];P.pop()}}
+}
+// ---------- dibujo ----------
+const cv=document.getElementById('c');cv.width=CW;cv.height=CH;const ctx=cv.getContext('2d');
+function mk(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return[c,c.getContext('2d')]}
+const[gc,gctx]=mk(W,H),[lc,lctx]=mk(W,H),[l2,l2x]=mk(W/3|0,H/3|0),[l3,l3x]=mk(W/10|0,H/10|0);
+const img=gctx.createImageData(W,H),px=img.data,limg=lctx.createImageData(W,H),gl=limg.data;
+const BG=[];for(let y=0;y<H;y++){const k=y/H;BG.push(20-11*k,23-13*k,38-22*k)}
+let fireN=0,lavaN=0,mx=-99,my=-99;
+let fx=[],flash=0,shake=0;const boxEl=document.querySelector('.box');
+const[vig,vx]=mk(CW,CH);{const gr=vx.createRadialGradient(CW/2,CH/2,CW*.3,CW/2,CH/2,CW*.75);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(0,0,0,.45)');vx.fillStyle=gr;vx.fillRect(0,0,CW,CH)}
+function compose(rep){const vw=W/zoom,vh=H/zoom,s2=l2.width/W,s3=l3.width/W;
+  l2x.clearRect(0,0,l2.width,l2.height);l2x.drawImage(rep?gc:lc,0,0,l2.width,l2.height);l3x.clearRect(0,0,l3.width,l3.height);l3x.drawImage(l2,0,0,l3.width,l3.height);
+  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;ctx.imageSmoothingEnabled=false;ctx.drawImage(gc,vx0,vy0,vw,vh,0,0,CW,CH);
+  if((!view||rep)&&!LITE){ctx.imageSmoothingEnabled=true;ctx.globalCompositeOperation='lighter';ctx.globalAlpha=rep?.2:.55;ctx.drawImage(l2,vx0*s2,vy0*s2,vw*s2,vh*s2,0,0,CW,CH);ctx.globalAlpha=rep?.3:.75;ctx.drawImage(l3,vx0*s3,vy0*s3,vw*s3,vh*s3,0,0,CW,CH)}
+  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1}
+const REPN=90,REP=[];let recI=0,recN=0,repMode=false,repPos=0;const repImg=gctx.createImageData(W,H);
+function capture(){let b=REP[recI];if(!b)b=REP[recI]=new Uint8ClampedArray(W*H*4);b.set(px);recI=(recI+1)%REPN;recN=Math.min(REPN,recN+1)}
+function drawReplay(){const k=(recI-recN+Math.floor(repPos/4)+REPN*2)%REPN;repImg.data.set(REP[k]);gctx.putImageData(repImg,0,0);compose(true);ctx.drawImage(vig,0,0);repPos++;
+  ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(0,CH-12,CW,12);ctx.fillStyle='#ff7a1a';ctx.fillRect(0,CH-12,CW*Math.min(1,repPos/(recN*4)),12);
+  ctx.font='400 26px Bungee, sans-serif';ctx.fillStyle='rgba(255,255,255,.92)';ctx.fillText('REPETICIÓN',22,48);ctx.font='800 17px Nunito, sans-serif';ctx.fillText('cámara lenta ×4',24,74);
+  if(repPos>=recN*4)exitReplay()}
+function render(){
+  fireN=0;lavaN=0;
+  for(let y=0;y<H;y++){const br=BG[y*3],bgg=BG[y*3+1],bb=BG[y*3+2];
+  for(let x=0;x<W;x++){const i=x+y*W,t=g[i],tp=temp[i],p=i*4;let r,gg,b,lr=0,lg=0,lb=0;
+    if(t===EMPTY){r=br;gg=bgg;b=bb;if(x%13===0||y%13===0){r+=5;gg+=6;b+=9}{const u=at(x-gx,y-gy);if(u!==255&&u!==EMPTY&&DENS[u]>=0&&!GASY[u]&&MAT[u]?.k!=='l'){r*=.5;gg*=.5;b*=.5}else{const u2=at(x-2*gx,y-2*gy);if(u2!==255&&u2!==EMPTY&&DENS[u2]>=0&&!GASY[u2]){r*=.75;gg*=.75;b*=.75}}}if(tp>150){const k=Math.min(.35,(tp-150)/2000);r+=(150-r)*k;gg+=(55-gg)*k;b+=(20-b)*k}}
+    else{const c=COL[t],sh=1+SH[t]*(shade[i]/40-.5);r=c[0]*sh;gg=c[1]*sh;b=c[2]*sh;
+      switch(t){
+      case MMETAL:case MGLASS:{lavaN++;const w=1+Math.sin(x*.3+y*.2+frame*.05)*.08;r*=w;gg*=w;b*=w;lr=200;lg=85;lb=25;break}
+      case TBURN:{fireN++;const f=.85+R()*.15;r=255*f;gg=240*f;b=200*f;lr=255;lg=210;lb=130;break}
+      case GAS:r=br+(r-br)*.3;gg=bgg+(gg-bgg)*.3;b=bb+(b-bb)*.3;break;
+      case OBSIDIAN:{const w=1+Math.sin(x*.7+y*.3)*.18;r*=w;gg*=w;b*=w;break}
+      case WATER:case SALTWATER:case NITRO:case OIL:case ACID:{const w=1+Math.sin(x*.3+y*.17+frame*.06)*.08;r*=w;gg*=w;b*=w;const u=at(x-gx,y-gy);
+        if(u===EMPTY||(u!==t&&u!==255&&DENS[u]<0)){r+=55;gg+=60;b+=50}if(t===ACID){lr=25;lg=80;lb=15}break}
+      case WOOD:{const w=1+Math.sin((gy?y:x)*1.25+Math.sin((gy?x:y)*.12)*2)*.1;r*=w;gg*=w;b*=w;break}
+      case METAL:{const w=1+Math.sin((x+y)*.45)*.09;r*=w;gg*=w;b*=w;break}
+      case GLASS:r=(r+br)/2;gg=(gg+bgg)/2;b=(b+bb)/2;break;
+      case FIRE:{fireN++;const a=life[i]/50;r=255;gg=Math.min(255,80+a*150+R()*35);b=Math.min(255,15+a*90);lr=255;lg=125;lb=35;break}
+      case EMBER:{fireN++;const f=.65+R()*.35;r=235*f;gg=85*f;b=25*f;lr=170;lg=60;lb=15;break}
+      case LAVA:{lavaN++;const k=Math.max(0,Math.min(1,(tp-700)/700)),f=.85+R()*.15;r=(90+165*k)*f;gg=(25+115*k)*f;b=(15+25*k)*f;lr=220*k;lg=75*k;lb=12*k;break}
+      case SMOKE:{const a=Math.min(1,life[i]/50)*.75;r=br+(r-br)*a;gg=bgg+(gg-bgg)*a;b=bb+(b-bb)*a;break}
+      case STEAM:r=br+(r-br)*.5;gg=bgg+(gg-bgg)*.5;b=bb+(b-bb)*.5;break;
+      default:{const m=MAT[t];if(!m)break;
+        if(m.mach){if(t===BATERIA&&(y%6)<2){r=210;gg=60;b=50}else if(t===GRIFO&&life[i]){const c=COL[life[i]];r=(r+c[0])/2;gg=(gg+c[1])/2;b=(b+c[2])/2}
+          else if(m.fan!==undefined&&((m.fan?y:x)+((frame>>2)&3))%4<2){r*=1.3;gg*=1.3;b*=1.3}else if(t===DESAGUE&&(x+y)%2){r*=.5;gg*=.5;b*=.5}
+          else if(t===CALENT){lr=90;lg=25;lb=8}else if(t===CONGEL){lr=10;lg=35;lb=80}else if(t===RESIST&&(x+y)%3===0){r*=.7;gg*=.7;b*=.7}}
+        if(m.a){r=br+(r-br)*m.a;gg=bgg+(gg-bgg)*m.a;b=bb+(b-bb)*m.a;break}
+        if(m.k==='l'){const w=1+Math.sin(x*.3+y*.17+frame*.06)*.07;r*=w;gg*=w;b*=w;const u=at(x-gx,y-gy);if(u===EMPTY||(u!==t&&u!==255&&DENS[u]<0)){r+=45;gg+=45;b+=40}}
+        if(m.shine){const w=1+Math.sin((x+y)*.5+frame*.03)*.16;r*=w;gg*=w;b*=w}
+        if(m.brick&&(y%4===0||(x+((y>>2)&1)*3)%6===0)){r*=.68;gg*=.68;b*=.68}
+        if(t===TNT&&(x%5===0)){r*=.75;gg*=.75;b*=.75}
+        if(t===NUBE){const w=1+Math.sin(x*.2+y*.3+frame*.01)*.07;r*=w;gg*=w;b*=w}
+        if(m.glow){lr=m.glow[0];lg=m.glow[1];lb=m.glow[2];if(m.fire)fireN++;const f=.8+R()*.2;r*=f;gg*=f;b*=f}
+        if(t===FOSFORO){lr=40;lg=60;lb=30}
+      }
+      }
+      if(DENS[t]>=0&&t!==WATER&&t!==SALTWATER&&t!==OIL&&t!==ACID&&t!==NITRO&&!GASY[t]&&MAT[t]?.k!=='l'){const u=at(x-gx,y-gy),d=at(x+gx,y+gy);if(u===EMPTY||(u!==255&&DENS[u]<0)){r*=1.18;gg*=1.18;b*=1.18}else if(d===EMPTY){r*=.78;gg*=.78;b*=.78}}
+      if(tp>450&&!NOGLOW.has(t)){const k=Math.min(.85,(tp-450)/900);r+=(255-r)*k;gg+=(120-gg)*k;b+=(40-b)*k;lr+=190*k;lg+=65*k;lb+=15*k}
+    }
+    if(pow[i]){if(t===BOMBILLA){r=255;gg=242;b=195;lr=255;lg=225;lb=150}else if(R()<.05){r=195;gg=228;b=255;lr=70;lg=120;lb=255}}
+    if(view===1){let hr,hg,hb;if(tp<20){const k=Math.min(1,(20-tp)/100);hr=10;hg=20+120*k;hb=40+215*k}
+      else{const k=Math.min(1,(tp-20)/1500)*3;hr=Math.min(255,k*255);hg=Math.max(0,Math.min(255,(k-1)*255));hb=Math.max(0,(k-2)*255)}
+      const m=t===EMPTY?.85:.7,l=(r+gg+b)/3;r=hr*m+l*(1-m);gg=hg*m+l*(1-m);b=hb*m+l*(1-m);lr=lg=lb=0}
+    if(view===2){const k=(x>>2)+(y>>2)*AW,pp=ap[k],l=t?(r+gg+b)/6:14,v=Math.min(60,(Math.abs(avx[k])+Math.abs(avy[k]))*18);r=l+Math.max(0,pp)*22+v*.3;gg=l+v;b=l+Math.max(0,-pp)*22+v*.6;lr=lg=lb=0}
+    px[p]=r;px[p+1]=gg;px[p+2]=b;px[p+3]=255;gl[p]=lr;gl[p+1]=lg;gl[p+2]=lb;gl[p+3]=255}}
+  for(const q of P){const x=q.x|0,y=q.y|0;if(x<0||y<0||x>=W||y>=H)continue;const p=(x+y*W)*4;
+    if(q.t===SPARK||q.t===ROCKET){const c=q.t===ROCKET?[255,255,255]:q.c||[255,225,130];px[p]=c[0];px[p+1]=c[1];px[p+2]=c[2];if(!view){gl[p]=c[0];gl[p+1]=c[1]*.7;gl[p+2]=c[2]*.5}}
+    else{const c=COL[q.t];px[p]=c[0];px[p+1]=c[1];px[p+2]=c[2];if(q.t===FIRE&&!view){gl[p]=255;gl[p+1]=120;gl[p+2]=30}}}
+  if(frame%2===0)capture();
+  gctx.putImageData(img,0,0);lctx.putImageData(limg,0,0);compose(false);
+  const Z=S*zoom,TX=v=>(v-vx0)*Z,TY=v=>(v-vy0)*Z;
+  for(let k=bolts.length-1;k>=0;k--){const bl=bolts[k];for(const[w,c]of[[7,`rgba(120,150,255,${bl.a*.45})`],[2.5,`rgba(255,255,255,${bl.a})`]]){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();bl.pts.forEach(([a,b],q)=>q?ctx.lineTo(TX(a+.5),TY(b+.5)):ctx.moveTo(TX(a+.5),TY(b+.5)));ctx.stroke()}bl.a*=.78;if(bl.a<.05)bolts.splice(k,1)}
+  if(view===2){ctx.strokeStyle='rgba(190,225,255,.55)';ctx.lineWidth=1;ctx.beginPath();for(let cy=0;cy<AH;cy++)for(let cx=0;cx<AW;cx++){const k=cx+cy*AW;if(avx[k]**2+avy[k]**2<.01)continue;const X=TX(cx*AS+2),Y=TY(cy*AS+2);ctx.moveTo(X,Y);ctx.lineTo(X+avx[k]*7*zoom,Y+avy[k]*7*zoom)}ctx.stroke()}
+  for(let k=fx.length-1;k>=0;k--){const f=fx[k];f.r+=(f.R-f.r)*.2+.5;f.a*=.86;ctx.strokeStyle=`rgba(255,235,200,${f.a})`;ctx.lineWidth=2+6*f.a;ctx.beginPath();ctx.arc(TX(f.x+.5),TY(f.y+.5),f.r*Z,0,6.283);ctx.stroke();if(f.a<.03)fx.splice(k,1)}
+  if(flash>.01){ctx.fillStyle=`rgba(255,245,225,${flash*.4})`;ctx.fillRect(0,0,CW,CH);flash*=.82}
+  if(shake>.3){boxEl.style.transform=`translate(${(R()-.5)*shake}px,${(R()-.5)*shake}px)`;shake*=.85}else if(shake){shake=0;boxEl.style.transform=''}
+  ctx.drawImage(vig,0,0);
+  if(mx>-50){const cc=COL[cur]||[255,255,255];ctx.strokeStyle=`rgba(${cc[0]},${cc[1]},${cc[2]},.8)`;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(TX(mx+.5),TY(my+.5),Math.max(1.5,brush)*Z,0,6.283);ctx.stroke()}
+}
+// ---------- sonido ----------
+let AC=null,master=null,NB=null,muted=false;const last={h:0,s:0,f:0,b:0,t:0};
+function initAudio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.6;master.connect(AC.destination);
+  NB=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=R()*2-1}catch(e){AC=null}}
+function noise(dur,type,f,q,vol){const t=AC.currentTime,s=AC.createBufferSource(),fl=AC.createBiquadFilter(),gn=AC.createGain();s.buffer=NB;s.loop=true;fl.type=type;fl.frequency.value=f;fl.Q.value=q;
+  gn.gain.setValueAtTime(.0001,t);gn.gain.exponentialRampToValueAtTime(vol,t+.006);gn.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(fl);fl.connect(gn);gn.connect(master);s.start(t,R()*.5);s.stop(t+dur+.05)}
+function tone(f0,f1,dur,vol){const t=AC.currentTime,o=AC.createOscillator(),gn=AC.createGain();o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur);
+  gn.gain.setValueAtTime(.0001,t);gn.gain.exponentialRampToValueAtTime(vol,t+.01);gn.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(gn);gn.connect(master);o.start(t);o.stop(t+dur+.05)}
+function sounds(){
+  if(!AC||muted||AC.state!=='running'){ev.hiss=ev.splash=ev.fizz=ev.boom=ev.thud=ev.fw=ev.pop=0;return}const now=performance.now();
+  if(ev.boom&&now-last.b>70){noise(1.3,'lowpass',450,.7,Math.min(.9,.35+ev.boom*.04));tone(95,32,.7,.55);last.b=now}
+  if(ev.hiss&&now-last.h>110){noise(.28,'bandpass',3400,.8,Math.min(.12,.03+ev.hiss*.01));last.h=now}
+  if(ev.splash&&now-last.s>90){noise(.2,'bandpass',1300,1.1,.07);last.s=now}
+  if(ev.fizz&&now-last.f>120){noise(.14,'highpass',5000,.5,.05);last.f=now}
+  if(ev.thud&&now-last.t>120){tone(120,50,.12,.18);noise(.08,'lowpass',400,.7,.08);last.t=now}
+  if(ev.fw){tone(700,1900,.5,.05);ev.fw=0}
+  if(ev.thunder){noise(.18,'highpass',1800,.5,.5);noise(2.4,'lowpass',200,.5,.9);ev.thunder=0}
+  if(ev.pop&&now-last.b>60){noise(.5,'lowpass',1200,.6,.35);tone(200,60,.3,.2);last.b=now}
+  ev.hiss=ev.splash=ev.fizz=ev.boom=ev.thud=ev.pop=0;
+  if(fireN&&R()<Math.min(.7,fireN/200))noise(.03,'highpass',2600,.5,.02+R()*.05);
+  if(lavaN&&R()<Math.min(.1,lavaN/4000))tone(70+R()*60,38,.16,.14);
+}
+// ---------- controles ----------
+function paint(cx,cy){const r=brush;if(cur===RAYO)return;
+  for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++){if(x*x+y*y>r*r)continue;const nx=cx+x,ny=cy+y;if(nx<0||nx>=W||ny<0||ny>=H)continue;const i=nx+ny*W;
+    if(cur===ERASE){if(g[i])set(i,EMPTY,20);continue}
+    if(cur===HEAT){temp[i]=Math.min(3000,temp[i]+30);continue}
+    if(cur===COOL){temp[i]=Math.max(-200,temp[i]-30);continue}
+    if(g[i]!==EMPTY||(!STATIC.has(cur)&&MAT[cur]?.k!=='f'&&R()>.4))continue;set(i,cur,PT[cur]??20);if(ISS[cur])fresh[i]=1}
+  if(cur===ERASE)for(let k=P.length-1;k>=0;k--){const p=P[k];if((p.x-cx)**2+(p.y-cy)**2<r*r){P[k]=P[P.length-1];P.pop()}}
+}
+function blow(cx,cy,vx,vy){const r=brush+3;{const kx=cx>>2,ky=cy>>2,rr=(r>>2)+1;for(let j=-rr;j<=rr;j++)for(let q=-rr;q<=rr;q++){const ax=kx+q,ay=ky+j;if(ax<0||ay<0||ax>=AW||ay>=AH)continue;const k=ax+ay*AW;avx[k]=Math.max(-6,Math.min(6,avx[k]+vx*.25));avy[k]=Math.max(-6,Math.min(6,avy[k]+vy*.25))}}
+  for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++){if(x*x+y*y>r*r)continue;const nx=cx+x,ny=cy+y;if(nx<0||nx>=W||ny<0||ny>=H)continue;const i=nx+ny*W,o=g[i];
+    if(o===EMPTY||DENS[o]>=99||R()<.5)continue;toParticle(i,vx+(R()-.5),vy+(R()-.5))}
+  for(const p of P)if((p.x-cx)**2+(p.y-cy)**2<r*r){p.vx+=vx*.3;p.vy+=vy*.3}
+}
+let down=false,lx=0,ly=0;
+const ptrs=new Map();let pinch=null,pinchLock=false,pan=null;const zb=document.getElementById('zoomb');
+function frac(e){const b=cv.getBoundingClientRect();return[(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height]}
+function pos(e){const[fx,fy]=frac(e);return[Math.floor(vx0+fx*W/zoom),Math.floor(vy0+fy*H/zoom)]}
+function clampView(){zoom=Math.max(1,Math.min(8,zoom));const vw=W/zoom,vh=H/zoom;vx0=Math.max(0,Math.min(W-vw,vx0));vy0=Math.max(0,Math.min(H-vh,vy0));zb.textContent=zoom>1.01?`Zoom ${zoom.toFixed(1)}× · quitar`:'Zoom 1×';zb.classList.toggle('on',zoom>1.01)}
+function zoomAt(fx,fy,nz){const gpx=vx0+fx*W/zoom,gpy=vy0+fy*H/zoom;zoom=Math.max(1,Math.min(8,nz));vx0=gpx-fx*W/zoom;vy0=gpy-fy*H/zoom;clampView()}
+cv.addEventListener('wheel',e=>{e.preventDefault();const[fx,fy]=frac(e);zoomAt(fx,fy,zoom*(e.deltaY<0?1.15:1/1.15))},{passive:false});
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+zb.addEventListener('click',()=>{zoom=1;vx0=vy0=0;clampView()});
+cv.addEventListener('pointerdown',e=>{initAudio();if(AC&&AC.state==='suspended')AC.resume();cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,frac(e));
+  if(ptrs.size===2){down=false;fresh.fill(0);pinchLock=true;const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])||.01,z:zoom,gx:vx0+(a[0]+b[0])/2*W/zoom,gy:vy0+(a[1]+b[1])/2*H/zoom};return}
+  if(ptrs.size>2||pinchLock||repMode)return;
+  if(e.button===2||e.button===1){const[fx,fy]=frac(e);pan={fx,fy,x:vx0,y:vy0};return}
+  down=true;[lx,ly]=pos(e);mx=lx;my=ly;if(cur===RAYO)bolt(lx,ly)});
+cv.addEventListener('pointermove',e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,frac(e));
+  if(pinch&&ptrs.size===2){const[a,b]=[...ptrs.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);zoom=Math.max(1,Math.min(8,pinch.z*d/pinch.d));vx0=pinch.gx-(a[0]+b[0])/2*W/zoom;vy0=pinch.gy-(a[1]+b[1])/2*H/zoom;clampView();return}
+  if(pan){const[fx,fy]=frac(e);vx0=pan.x-(fx-pan.fx)*W/zoom;vy0=pan.y-(fy-pan.fy)*H/zoom;clampView();return}
+  const[x,y]=pos(e);mx=x;my=y;if(!down||cur===RAYO)return;
+  if(cur===WIND){const dx=x-lx,dy=y-ly,m=Math.hypot(dx,dy);if(m>.3){const s=Math.min(7,m*1.2)/m;blow(x,y,dx*s,dy*s)}}
+  else{const d=Math.max(Math.abs(x-lx),Math.abs(y-ly),1);for(let s=1;s<=d;s++)paint(Math.round(lx+(x-lx)*s/d),Math.round(ly+(y-ly)*s/d))}
+  lx=x;ly=y});
+const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(!ptrs.size)pinchLock=false;pan=null;down=false;fresh.fill(0)};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('pointerleave',()=>{if(!down){mx=-99}});
+const NAMES={[SAND]:'Arena',[WATER]:'Agua',[OIL]:'Aceite',[ACID]:'Ácido',[LAVA]:'Lava',[FIRE]:'Fuego',[STONE]:'Piedra',[METAL]:'Metal',[WOOD]:'Madera',[PLANT]:'Planta',
+  [POWDER]:'Pólvora',[ICE]:'Hielo',[SNOW]:'Nieve',[SALT]:'Sal',[CEMENT]:'Cemento',[SEED]:'Semilla',[GAS]:'Gas inflamable',[NITRO]:'Nitro',[THERMITE]:'Termita',
+  [STEAM]:'Vapor',[SMOKE]:'Humo',[MUD]:'Barro',[GLASS]:'Cristal',[OBSIDIAN]:'Obsidiana',[ASH]:'Ceniza',[RUST]:'Óxido',[SALTWATER]:'Agua salada',
+  [HEAT]:'Calentar',[COOL]:'Enfriar',[WIND]:'Viento',[ERASE]:'Borrar',[RAYO]:'Rayo'};
+for(let t=33;t<NX;t++)if(!NAMES[t])NAMES[t]=MAT[t].n;
+Object.assign(NAMES,{[MMETAL]:'Metal fundido',[MGLASS]:'Cristal fundido',[EMBER]:'Brasas',[TBURN]:'Termita ardiendo'});
+const CATS=[['Polvos',[SAND,GRAVA,SALT,SNOW,ASH,MUD,RUST,CEMENT,ARCILLA,CAL,BICARB,AZUCAR,HARINA,LEVADURA,SEED,HSECO,AZUFRE,CARBON,NITRATO,PERMANG,MENTOS,BORAX,SOSA,CARBONATO]],
+  ['Líquidos',[WATER,SALTWATER,OIL,PETROLEO,GASOLINA,ALCOHOL,ACETONA,ACID,VINAGRE,LEJIA,AMONIACO,PEROX,GLICERINA,LECHE,COLA,MIEL,JABON,PEGAMENTO,MERCURIO,LN2,LAVA]],
+  ['Gases',[GAS,OXI,HELIO,CO2,CLORO,STEAM,SMOKE,NUBE]],
+  ['Sólidos',[STONE,LADRILLO,GLASS,OBSIDIAN,WOOD,PAPEL,ALGODON,PLAST,POREX,CERA,CHOCO,ICE,DIAM,PLANT,MUSGO]],
+  ['Metales',[METAL,COBRE,ORO,PLOMO,ALU,ZINC,ESTANO,LITIO,SODIO,POTASIO,CESIO,MAGNESIO]],
+  ['Electricidad',[BATERIA,CABLE,BOMBILLA,RESIST,DETON,LIMON]],
+  ['Máquinas',[GRIFO,DESAGUE,VENT,VENTL,CALENT,CONGEL]],
+  ['Fuego y explosivos',[FIRE,POWDER,NITRO,TNT,NI3,MECHA,THERMITE,FOSFORO,FERT,FUEGOS]],
+  ['Descubiertos',[HORMIGON,MORTERO,ACERO,BRONCE,SLIME,ESPV]],
+  ['Herramientas',[HEAT,COOL,WIND,RAYO,ERASE]]];
+function icon(t){
+  const c=document.createElement('canvas');c.width=c.height=12;const k=c.getContext('2d');let sd=t*977+31;
+  const rn=()=>(sd=(sd*16807)%2147483647)/2147483647;
+  const P=(i,j,a,m=1)=>{k.fillStyle=`rgb(${a[0]*m|0},${a[1]*m|0},${a[2]*m|0})`;k.fillRect(i,j,1,1)};
+  const bg=(a=[24,27,44])=>{for(let j=0;j<12;j++)for(let i=0;i<12;i++)P(i,j,a,1-j*.03)};
+  const tex=(a,v,j0=0)=>{for(let j=j0;j<12;j++)for(let i=0;i<12;i++)P(i,j,a,1+(rn()-.5)*v)};
+  const pile=(a,v,spk,top=3)=>{bg();for(let j=top;j<12;j++){const h=Math.min(6,(j-top+1)*1.3);for(let i=0;i<12;i++)if(Math.abs(i-5.5)<h){P(i,j,a,(1+(rn()-.5)*v)*(j===top||Math.abs(i-5.5)>h-1?1.15:1));if(spk&&rn()<.15)P(i,j,spk)}}};
+  const liq=(a,surf)=>{bg();tex(a,.12,4);for(let i=0;i<12;i++)P(i,(i%4<2)?4:3,surf);for(let j=5;j<12;j++)for(let i=0;i<12;i++)if(rn()<.06)P(i,j,a,1.35)};
+  const flame=(cols)=>{const w=[0,1,1,2,2,3,3,4,4,4,3,2];for(let j=1;j<12;j++)for(let i=0;i<12;i++){const d=Math.abs(i-5.5)-(j>8?0:(j%2?.3:0));if(d<w[j]){const q=d/w[j];P(i,j,q<.35?cols[0]:q<.7?cols[1]:cols[2])}}};
+  switch(t){
+  case SAND:pile(COL[SAND],.35,[200,160,90]);break;
+  case WATER:liq([38,108,220],[150,200,255]);P(3,7,[220,240,255]);P(8,9,[220,240,255]);break;
+  case SALTWATER:liq([40,122,196],[150,200,255]);break;
+  case OIL:liq([70,46,22],[120,80,40]);P(4,3,[150,90,200]);P(5,3,[90,200,160]);P(6,4,[220,200,80]);break;
+  case ACID:liq([100,220,50],[200,255,140]);for(const[a,b]of[[3,7],[7,9],[5,5],[8,1],[4,1]])P(a,b,[210,255,170]);P(6,2,[150,240,90]);break;
+  case LAVA:tex([90,26,14],.4);{let x=0,y=3;for(let n=0;n<16;n++){P(x,y,[255,150,40]);x+=1;y=Math.max(1,Math.min(10,y+(rn()<.5?1:-1)))}x=0;y=8;for(let n=0;n<14;n++){P(x,y,[255,220,90]);x++;y=Math.max(1,Math.min(11,y+(rn()<.5?1:-1)))}}break;
+  case FIRE:bg([30,16,14]);flame([[255,245,170],[255,170,40],[220,60,20]]);break;
+  case STONE:tex(COL[STONE],.35);for(const[a,b]of[[2,3],[3,4],[4,4],[5,5],[8,7],[9,8],[9,9],[2,9],[3,10]])P(a,b,[60,62,70]);for(let i=0;i<12;i++)P(i,0,COL[STONE],1.35);break;
+  case METAL:for(let j=0;j<12;j++)for(let i=0;i<12;i++)P(i,j,COL[METAL],((i+j)>8&&(i+j)<12)?1.4:(i+j)>15?.8:1.05);for(const[a,b]of[[1,1],[10,1],[1,10],[10,10]]){P(a,b,[90,96,110]);P(a,b-1,[220,226,235])}break;
+  case WOOD:for(let j=0;j<12;j++)for(let i=0;i<12;i++)P(i,j,COL[WOOD],j%4===3?.6:1+Math.sin(i*1.3+j*7)*.1+(rn()-.5)*.1);P(2,1,[60,40,25]);P(9,5,[60,40,25]);P(4,9,[60,40,25]);break;
+  case PLANT:bg();for(let i=0;i<12;i++){P(i,11,[96,70,46]);P(i,10,[110,80,52])}for(let j=2;j<10;j++)P(6,j,[40,140,55]);for(const[a,b]of[[4,4],[5,5],[3,3],[7,6],[8,5],[9,4],[4,7],[5,8],[7,2],[8,1]])P(a,b,[70,200,85]);P(6,1,[120,230,120]);break;
+  case POWDER:pile([50,50,58],.4,[120,120,130],4);P(6,2,[255,200,80]);P(7,1,[255,140,40]);P(5,1,[255,240,160]);break;
+  case ICE:tex(COL[ICE],.08);for(let n=0;n<12;n++){P(n,0,[120,180,230]);P(0,n,[120,180,230])}for(let n=2;n<9;n++)P(n,10-n,[240,250,255]);P(8,3,[240,250,255]);P(9,2,[240,250,255]);break;
+  case SNOW:bg([30,36,60]);for(let n=0;n<9;n++)P(rn()*12|0,rn()*7|0,[245,248,255]);for(let i=0;i<12;i++){P(i,11,[240,245,255]);P(i,10,[225,232,250]);if(i>2&&i<10)P(i,9,[245,248,255])}break;
+  case SALT:bg();for(const[a,b]of[[2,7],[6,8],[4,4],[8,5],[9,9],[1,10]]){P(a,b,[255,255,255]);P(a+1,b,[225,225,220]);P(a,b+1,[200,200,196]);P(a+1,b+1,[175,175,170])}break;
+  case CEMENT:pile([172,172,166],.25,[120,120,116],3);break;
+  case SEED:bg();for(const[a,b]of[[2,7],[6,8],[8,4]]){P(a,b,[150,105,50]);P(a+1,b,[150,105,50]);P(a,b+1,[120,82,38]);P(a+1,b+1,[120,82,38]);P(a,b,[200,150,90])}P(9,3,[80,200,90]);P(10,2,[80,200,90]);P(8,2,[60,170,70]);break;
+  case GAS:bg();for(const[a,b,r]of[[4,6,3],[8,4,2],[7,9,2]])for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++)if(i*i+j*j<=r*r)P(a+i,b+j,[150,180,80],i*i+j*j>=(r-1)*(r-1)?1.4:.9);break;
+  case NITRO:bg();for(let j=1;j<4;j++){P(5,j,[200,210,220]);P(6,j,[200,210,220])}P(4,1,[150,110,70]);P(5,0,[150,110,70]);P(6,0,[150,110,70]);P(7,1,[150,110,70]);for(let j=4;j<11;j++)for(let i=2;i<10;i++){const e=i===2||i===9||j===10;P(i,j,e?[200,210,220]:j<6?[40,40,50]:[230,220,120],e?1:(i<4?1.2:1))}P(4,7,[255,250,200]);break;
+  case THERMITE:pile([140,70,60],.4,[90,90,95],4);P(6,2,[255,255,230]);P(5,1,[255,220,140]);P(7,1,[255,220,140]);P(6,0,[255,180,80]);break;
+  case HEAT:bg([50,16,12]);flame([[255,255,220],[255,200,60],[255,90,30]]);break;
+  case COOL:bg([16,30,60]);for(let n=1;n<11;n++){P(n,5,[200,235,255]);P(5,n,[200,235,255]);P(n,n,[150,210,255]);P(n,10-n,[150,210,255])}P(5,5,[255,255,255]);break;
+  case WIND:bg();for(const[y,l]of[[3,8],[6,10],[9,6]]){for(let i=1;i<l;i++)P(i,y,[220,230,245]);P(l,y-1,[220,230,245]);P(l+1,y-1,[170,180,200])}break;
+  case RUST:pile(COL[RUST],.45,[110,50,25],3);break;
+  case ASH:pile(COL[ASH],.3,[80,76,72],4);break;
+  case MUD:pile(COL[MUD],.25,[70,50,32],4);for(let i=0;i<12;i++)if(i%3===0)P(i,11,[60,110,200]);break;
+  case GLASS:bg();for(let j=1;j<11;j++)for(let i=1;i<11;i++)P(i,j,[150,205,225],(i===1||j===1)?1.35:(i+j===9||i+j===10)?1.5:.75);break;
+  case OBSIDIAN:for(let j=0;j<12;j++)for(let i=0;i<12;i++)P(i,j,COL[OBSIDIAN],1+Math.sin(i*.9+j*.5)*.3+(rn()-.5)*.2);P(3,3,[160,120,220]);P(4,2,[160,120,220]);break;
+  case STEAM:case SMOKE:{bg();const C=t===STEAM?[220,230,245]:[110,110,122];for(const[a,b,r]of[[4,7,3],[8,4,2],[8,9,2],[3,2,1]])for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++)if(i*i+j*j<=r*r)P(a+i,b+j,C,i*i+j*j>=(r-.8)*(r-.8)?1.1:.65);break}
+  case TNT:bg();for(const c of[2,5,8])for(let j=3;j<11;j++)for(let i=c;i<c+2;i++)P(i,j,[200,40,40],i===c?1.2:.85);for(let i=2;i<10;i++){P(i,6,[60,40,30]);P(i,7,[230,220,200])}P(6,2,[200,180,130]);P(7,1,[200,180,130]);P(8,0,[255,200,80]);break;
+  case MECHA:bg();for(let n=0;n<10;n++){P(n+1,10-n,[200,180,130]);if(n%2)P(n+1,11-n,[150,130,90])}P(11,0,[255,220,120]);P(10,0,[255,150,50]);break;
+  case FUEGOS:bg([16,14,34]);for(let j=5;j<11;j++){P(5,j,[200,40,60]);P(6,j,[160,30,50])}P(5,4,[230,230,240]);P(6,4,[200,200,210]);P(5,3,[230,230,240]);P(6,11,[255,200,80]);for(const[a,b,c]of[[2,2,[255,90,120]],[9,1,[110,200,255]],[10,4,[255,230,90]],[1,6,[140,255,140]],[3,0,[255,200,90]],[8,6,[220,120,255]]])P(a,b,c);break;
+  case NUBE:bg([28,36,62]);for(const[a,b,r]of[[4,4,3],[7,3,3],[9,5,2],[3,6,2]])for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++)if(i*i+j*j<=r*r&&b+j<8)P(a+i,b+j,[222,228,240],j<0?1.05:.88);for(const[a,b]of[[3,9],[6,10],[9,9],[5,11]])P(a,b,[90,160,255]);break;
+  case DIAM:bg();for(let j=2;j<11;j++){const w=j<5?j-1:11-j;for(let i=6-w;i<6+w;i++)P(i,j,[190,240,255],j<5?1.25:(i<6?1.05:.8))}P(5,3,[255,255,255]);P(4,4,[255,255,255]);break;
+  case LADRILLO:for(let j=0;j<12;j++)for(let i=0;i<12;i++){const m=j%4===3||(i+((j>>2)&1)*3)%6===5;P(i,j,m?[200,190,180]:COL[LADRILLO],m?.8:1+(rn()-.5)*.2)}break;
+  case CHOCO:for(let j=0;j<12;j++)for(let i=0;i<12;i++){const e=i%4===3||j%4===3;P(i,j,COL[CHOCO],e?.7:(i%4===0||j%4===0)?1.3:1)}break;
+  case BATERIA:bg();for(let j=3;j<11;j++)for(let i=3;i<9;i++)P(i,j,j<5?[220,60,50]:[60,62,72],i===3?1.3:1);P(5,2,[200,200,210]);P(6,2,[200,200,210]);for(const[a,b]of[[5,6],[4,7],[5,7],[6,7],[5,8]])P(a,b,[240,240,240]);break;
+  case CABLE:bg();for(let i=0;i<12;i++){P(i,5,[205,115,60],1.25);P(i,6,[205,115,60]);P(i,7,[150,80,40])}P(3,4,[150,220,255]);P(8,8,[150,220,255]);break;
+  case BOMBILLA:bg();for(let j=-3;j<=3;j++)for(let i=-3;i<=3;i++)if(i*i+j*j<=9)P(6+i,5+j,[255,235,150],i*i+j*j>=5?.85:1.1);P(5,4,[255,255,230]);for(let j=9;j<12;j++)for(let i=5;i<8;i++)P(i,j,[150,150,160],j%2?1:.75);break;
+  case RESIST:bg();for(let i=1;i<11;i++)P(i,6,[90,90,96]);for(let i=2;i<10;i+=2){P(i,4,[255,120,60]);P(i+1,5,[255,120,60]);P(i,7,[255,120,60]);P(i+1,8,[255,120,60])}break;
+  case DETON:bg();for(let j=4;j<11;j++)for(let i=2;i<10;i++)P(i,j,[72,72,82],j===4?1.3:1);P(5,7,[255,50,50]);P(6,7,[255,50,50]);P(5,6,[255,130,130]);for(let j=1;j<4;j++)P(8,j,[205,115,60]);break;
+  case GRIFO:bg();for(let i=1;i<9;i++){P(i,3,[170,180,200],1.2);P(i,4,[120,130,150])}for(let j=5;j<7;j++){P(7,j,[150,160,180]);P(8,j,[120,130,150])}P(4,2,[160,170,190]);for(let i=3;i<6;i++)P(i,1,[210,60,60]);for(let j=8;j<12;j+=2)P(7,j,[90,160,255]);break;
+  case DESAGUE:bg();for(let j=2;j<10;j++)for(let i=2;i<10;i++)P(i,j,i%2===0?[150,150,162]:[16,16,22]);break;
+  case VENT:case VENTL:bg();for(let j=1;j<11;j++)for(let i=1;i<11;i++){const dx=i-5.5,dy=j-5.5,rr=Math.hypot(dx,dy);if(rr<5)P(i,j,COL[t],Math.sin(Math.atan2(dy,dx)*3+rr*.6)>0?1.25:.55)}P(5,5,[235,235,245]);P(6,6,[235,235,245]);if(t===VENTL){P(11,5,[255,255,255]);P(11,6,[255,255,255])}else{P(5,0,[255,255,255]);P(6,0,[255,255,255])}break;
+  case CALENT:bg([42,16,12]);for(let j=2;j<11;j+=3)for(let i=1;i<11;i++)P(i,j,[255,110,50],i%2?1.1:.8);break;
+  case CONGEL:bg([12,24,52]);for(let j=2;j<11;j+=3)for(let i=1;i<11;i++)P(i,j,[150,210,255],i%2?1.1:.8);break;
+  case RAYO:bg([20,22,52]);for(const[a,b]of[[7,0],[6,1],[6,2],[5,3],[5,4],[4,5],[5,5],[6,5],[7,5],[6,6],[5,7],[5,8],[4,9],[4,10],[3,11]])P(a,b,[255,250,180]);for(const[a,b]of[[8,0],[7,1],[7,2],[6,3],[6,4],[8,5],[7,6],[6,7],[6,8],[5,9]])P(a,b,[150,170,255]);break;
+  case LIMON:bg();for(let j=2;j<11;j++)for(let i=1;i<11;i++){const dx=(i-5.5)/5,dy=(j-6)/4;if(dx*dx+dy*dy<1)P(i,j,[245,225,60],dy<-.3?1.15:dx>.4?.85:1)}P(1,6,[200,190,50]);P(10,6,[200,190,50]);P(5,3,[255,250,200]);break;
+  case SLIME:liq([110,232,90],[190,255,170]);P(3,7,[220,255,210]);P(8,9,[220,255,210]);break;
+  case MENTOS:bg();for(const[a,b]of[[3,4],[7,6],[4,8]]){for(let j=-1;j<=1;j++)for(let i=-2;i<=1;i++)P(a+i,b+j,[248,246,240],j<0?1:.85);P(a-1,b-1,[255,255,255])}break;
+  case COLA:liq([70,30,15],[200,150,110]);for(const[a,b]of[[3,6],[7,8],[5,10],[9,5]])P(a,b,[170,110,70]);break;
+  case NI3:pile([70,40,75],.5,[140,80,150],4);P(5,1,[255,230,120]);P(7,2,[255,230,120]);break;
+  case ERASE:bg();for(let n=0;n<7;n++)for(let w=0;w<4;w++){const i=2+n,j=8-n+w;if(j<12)P(i,j,w<2?[240,120,150]:[245,240,240])}for(let i=1;i<11;i++)P(i,11,[90,96,120]);break;
+  default:{const m=MAT[t];if(!m)break;const C=COL[t],L=C.map(v=>Math.min(255,v+70));
+    if(m.a){bg();for(const[a,b,r]of[[4,7,3],[8,4,2],[8,9,2],[3,2,1]])for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++)if(i*i+j*j<=r*r)P(a+i,b+j,C,i*i+j*j>=(r-.8)*(r-.8)?1.15:.6);break}
+    if(m.k==='p'){pile(C,(SH[t]||.1)*1.4+.06,null,3);if(m.burn||m.boom||m.fw)P(6,1,[255,190,80]);break}
+    if(m.k==='l'){liq(C,L);if(m.shine)for(let n=5;n<11;n++)P(n,n-1,L);break}
+    if(m.shine||m.metal){for(let j=0;j<12;j++)for(let i=0;i<12;i++)P(i,j,C,((i+j)>8&&(i+j)<12)?1.35:(i+j)>15?.75:1);break}
+    tex(C,(SH[t]||.1)+.08);for(let n=0;n<12;n++){P(n,0,C,1.3);P(0,n,C,1.12);P(n,11,C,.7);P(11,n,C,.8)}
+    if(t===MUSGO)for(let n=0;n<10;n++)P(rn()*12|0,rn()*12|0,[120,190,80]);
+    if(t===PAPEL)for(const j of[3,6,9])for(let i=2;i<10;i++)P(i,j,[170,180,200]);
+    break}
+  }
+  return c.toDataURL();
+}
+
+const FORM={[WATER]:'H₂O',[ICE]:'H₂O',[STEAM]:'H₂O',[SNOW]:'H₂O',[SALT]:'NaCl',[SALTWATER]:'NaCl + H₂O',[SAND]:'SiO₂',[GLASS]:'SiO₂',[METAL]:'Fe',[RUST]:'Fe₂O₃',[COBRE]:'Cu',[ORO]:'Au',[PLOMO]:'Pb',[ALU]:'Al',
+  [MERCURIO]:'Hg',[SODIO]:'Na',[POTASIO]:'K',[CESIO]:'Cs',[LITIO]:'Li',[MAGNESIO]:'Mg',[CO2]:'CO₂',[HSECO]:'CO₂',[OXI]:'O₂',[GAS]:'H₂',[HELIO]:'He',[CLORO]:'Cl₂',[NGAS]:'N₂',[LN2]:'N₂',
+  [ACID]:'H₂SO₄',[VINAGRE]:'CH₃COOH',[BICARB]:'NaHCO₃',[CAL]:'CaO',[PEROX]:'H₂O₂',[AMONIACO]:'NH₃',[ACETONA]:'C₃H₆O',[ALCOHOL]:'C₂H₅OH',[AZUCAR]:'C₁₂H₂₂O₁₁',[AZUFRE]:'S',[CARBON]:'C',[DIAM]:'C',
+  [PERMANG]:'KMnO₄',[GLICERINA]:'C₃H₈O₃',[NITRATO]:'KNO₃',[NI3]:'NI₃',[TNT]:'C₇H₅N₃O₆',[NITRO]:'C₃H₅N₃O₉',[LEJIA]:'NaClO',[THERMITE]:'Fe₂O₃ + Al',[SULFATO]:'CuSO₄',[FOSFORO]:'P₄',
+  [POWDER]:'KNO₃ + C + S',[ALUMINA]:'Al₂O₃',[OBSIDIAN]:'SiO₂',[FERT]:'NH₄NO₃',[GASOLINA]:'C₈H₁₈',[SMOKE]:'C + gases',[LAVA]:'roca fundida'};
+const HI={[SAND]:[1000,'Se funde y se convierte en cristal'],[WATER]:[100,'Hierve y se convierte en vapor'],[ICE]:[0,'Se derrite en agua'],[SNOW]:[0,'Se derrite en agua'],[WOOD]:[300,'Arde y deja brasas y ceniza'],
+  [POWDER]:[200,'¡Explota!',1],[OIL]:[260,'Arde'],[METAL]:[1500,'Se funde en metal líquido'],[STONE]:[1500,'Se funde en lava'],[PLANT]:[220,'Arde'],[GLASS]:[1700,'Se funde en cristal líquido'],
+  [NITRO]:[150,'¡Explota! (también con un golpe)',1],[THERMITE]:[400,'Arde a 2500 °C y derrite el metal'],[GAS]:[300,'¡Explota!',1],[MUD]:[100,'Se seca y vuelve a ser arena'],
+  [SALTWATER]:[102,'Hierve y deja la sal'],[SEED]:[200,'Arde'],[OBSIDIAN]:[1700,'Aguanta muchísimo calor'],[ACID]:[0,'Nada especial'],[SALT]:[0,'Aguanta el calor'],[CEMENT]:[0,'Aguanta el calor']};
+const CI={[WATER]:[0,'Se congela en hielo'],[SALTWATER]:[-10,'Se congela (más tarde que el agua dulce)'],[LAVA]:[700,'Se enfría y se hace piedra'],[STEAM]:[70,'Se condensa en gotas de agua'],
+  [MMETAL]:[1400,'Se solidifica en metal'],[MGLASS]:[1500,'Se solidifica en cristal']};
+function heatInfo(t){if(HI[t])return{T:HI[t][0],t:HI[t][0]?`${HI[t][1]} a ${HI[t][0]} °C.`:HI[t][1]+'.',b:HI[t][2]};const m=MAT[t];if(!m)return null;
+  if(m.boom)return{T:m.boom[0],t:`¡Explota a ${m.boom[0]} °C!`,b:1};if(m.fw)return{T:200,t:'Al calentarse lanza cohetes de colores.',b:1};
+  if(m.burn)return{T:m.burn[0],t:`Arde a ${m.burn[0]} °C${m.burn[1]!==FIRE?' → '+NAMES[m.burn[1]]:''}.`};
+  if(m.melt)return{T:m.melt[0],t:`Se funde a ${m.melt[0]} °C → ${NAMES[m.melt[1]]}.`};
+  if(m.boil)return{T:m.boil[0],t:`Se evapora a ${m.boil[0]} °C → ${NAMES[m.boil[1]]}.`};return null}
+function coldInfo(t){if(CI[t])return`${CI[t][1]} por debajo de ${CI[t][0]} °C.`;const m=MAT[t];return m&&m.freeze?`Se solidifica por debajo de ${m.freeze[0]} °C → ${NAMES[m.freeze[1]]}.`:null}
+const REAC=[
+ [SODIO,WATER,'2Na + 2H₂O → 2NaOH + H₂↑','El sodio flota, chisporrotea y suelta hidrógeno, que explota.',1,1],
+ [POTASIO,WATER,'2K + 2H₂O → 2KOH + H₂↑','Más fuerte que el sodio: explota con llamas.',1,1],
+ [CESIO,WATER,'2Cs + 2H₂O → 2CsOH + H₂↑','El más bestia de todos: explosión enorme al instante.',1,1],
+ [LITIO,WATER,'2Li + 2H₂O → 2LiOH + H₂↑','Burbujea despacito y suelta hidrógeno.',0,0],
+ [SODIO,CLORO,'2Na + Cl₂ → 2NaCl','Un destello de calor y se forma sal de mesa. Dos cosas peligrosas hacen algo que comes.',0,1],
+ [BICARB,VINAGRE,'NaHCO₃ + CH₃COOH → CO₂↑ + H₂O + CH₃COONa','Burbujas de CO₂. El CO₂ pesa más que el aire, baja al suelo y apaga el fuego.',0,1],
+ [BICARB,ACID,'2NaHCO₃ + H₂SO₄ → 2CO₂↑ + 2H₂O + Na₂SO₄','Burbujas de CO₂ muy rápidas.',0,0],
+ [LECHE,VINAGRE,'Caseína + ácido → cuajada','La proteína de la leche se cuaja y se forma queso.',0,1],
+ [LECHE,ACID,'Caseína + ácido → cuajada','Se cuaja en queso.',0,0],
+ [PEROX,LEVADURA,'2H₂O₂ → 2H₂O + O₂↑','Pasta de dientes de elefante: la levadura acelera la reacción y sale espuma.',0,1],
+ [LEJIA,VINAGRE,'NaClO + 2CH₃COOH → Cl₂↑ + …','Sale gas cloro, tóxico: mata las plantas. ¡Nunca lo hagas en casa!',0,1],
+ [LEJIA,AMONIACO,'NaClO + NH₃ → NH₂Cl + NaOH','Gas tóxico (cloramina). ¡Nunca lo hagas en casa!',0,0],
+ [LEJIA,ACID,'NaClO + ácido → Cl₂↑','Sale gas cloro, tóxico.',0,0],
+ [AZUCAR,ACID,'C₁₂H₂₂O₁₁ → 12C + 11H₂O','El ácido le arranca el agua al azúcar y deja carbón negro humeante.',0,1],
+ [AZUCAR,BICARB,'Azúcar + NaHCO₃ + calor → C + CO₂','Serpiente negra: con calor sale carbón esponjoso.',0,0],
+ [ALU,RUST,'2Al + Fe₂O₃ → Al₂O₃ + 2Fe','Termita: llega a 2500 °C y deja hierro fundido. Necesita calor (600 °C) para empezar.',0,1],
+ [CAL,WATER,'CaO + H₂O → Ca(OH)₂ + calor','Se calienta muchísimo y se endurece.',0,0],
+ [MENTOS,COLA,'Nucleación del CO₂ disuelto','¡Géiser de cola! La superficie rugosa del Mentos libera el gas de golpe.',0,1],
+ [PERMANG,GLICERINA,'14KMnO₄ + 4C₃H₈O₃ → … + calor','Durante unos segundos no pasa nada… y luego se prende sola.',0,1],
+ [GAS,OXI,'2H₂ + O₂ → 2H₂O','Con una chispa explota, y lo que queda es agua.',1,1],
+ [MAGNESIO,CO2,'2Mg + CO₂ → 2MgO + C','El magnesio ardiendo sigue ardiendo en CO₂ y deja carbón.',0,0],
+ [MAGNESIO,WATER,'Mg + H₂O → MgO + H₂↑','¡No apagues magnesio con agua! Suelta hidrógeno y explota.',1,0],
+ [MERCURIO,ALU,'Amalgama: 4Al + 3O₂ → 2Al₂O₃','Al aluminio le sale "pelo" blanco de óxido.',0,1],
+ [ACETONA,POREX,'Disolución del poliestireno','El porexpan se derrite en una masa pegajosa.',0,1],
+ [NITRATO,AZUCAR,'KNO₃ + azúcar + calor → humo','Bomba de humo: con calor suelta muchísimo humo.',0,1],
+ [NITRATO,CARBON,'KNO₃ + C + S → pólvora','Se forma pólvora negra (también con azufre).',0,0],
+ [NITRATO,AZUFRE,'KNO₃ + C + S → pólvora','Se forma pólvora negra (también con carbón).',0,0],
+ [THERMITE,ICE,'Termita sobre hielo','¡Explota! El agua se convierte en vapor de golpe.',1,1],
+ [OIL,WATER,'Aceite caliente + agua','Si el aceite está muy caliente (150 °C), el agua hierve de golpe y lanza aceite ardiendo. Por eso nunca se apaga una sartén con agua.',1,1],
+ [ACID,POWDER,'Calor de reacción','El ácido calienta la pólvora poco a poco hasta que explota.',1,0],
+ [ACID,METAL,'Fe + H₂SO₄ → FeSO₄ + H₂↑','El metal se disuelve y suelta hidrógeno inflamable.',0,0],
+ [ACID,COBRE,'Cu → CuSO₄','Sale un líquido azul: sulfato de cobre.',0,0],
+ [ACID,ORO,'Sin reacción','El oro no reacciona con el ácido. Por eso es tan valioso.',0,0],
+ [LAVA,WATER,'Enfriamiento brusco','Se forma obsidiana (cristal volcánico) y mucho vapor.',0,1],
+ [SALT,WATER,'NaCl → Na⁺ + Cl⁻','La sal se disuelve y hace agua salada, que pesa más que el agua dulce.',0,0],
+ [SALT,ICE,'Baja el punto de fusión','La sal derrite el hielo (por eso se echa en las carreteras).',0,0],
+ [CEMENT,WATER,'Fraguado','Se endurece y se hace piedra.',0,0],
+ [SAND,WATER,'Mezcla','Se hace barro.',0,0],
+ [HSECO,WATER,'CO₂ sólido → CO₂ gas','Niebla de CO₂ que burbujea y baja al suelo.',0,1],
+ [LN2,WATER,'−196 °C','Congela el agua casi al instante.',0,0],
+ [FIRE,CO2,'Sin oxígeno no hay fuego','El CO₂ apaga el fuego.',0,0],
+ [FIRE,OXI,'Más oxígeno = más fuego','El fuego se hace mucho más fuerte y caliente.',0,0],
+ [SEED,WATER,'Germinación','La semilla crece en una planta.',0,0],
+ [FERT,PLANT,'Nitrógeno para la planta','La planta crece más rápido.',0,0],
+ [CLORO,PLANT,'Gas tóxico','El cloro mata las plantas.',0,0],
+ [ICE,WATER,'Densidad','El hielo flota porque es menos denso que el agua.',0,0],
+ [WOOD,WATER,'Densidad','La madera flota.',0,0],
+ [NI3,FIRE,'2NI₃ → N₂ + 3I₂','Explota con el calor… y con solo tocarlo.',1,1]];
+const pal=document.getElementById('pal');
+const norm=v=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const ICONS={};
+pal.innerHTML=CATS.map(([c,ts])=>`<section class="cat"${c==='Descubiertos'?' id="secD"':''}><h3>${c}</h3><div class="grid">${ts.map(t=>`<button data-t="${t}"${LOCKED[t]?` data-lock="${LOCKED[t]}"`:''} data-n="${norm(NAMES[t])}"><img class="sw" alt="" src="${ICONS[t]=icon(t)}"><span>${NAMES[t]}</span></button>`).join('')}</div></section>`).join('')+'<p class="none" hidden>Ningún material se llama así.</p>';
+const qi=document.getElementById('q'),curl=document.getElementById('curl');
+const tabM=document.getElementById('tabM'),tabL=document.getElementById('tabL'),matp=document.getElementById('matp'),labp=document.getElementById('lab');
+const tabR=document.getElementById('tabR'),recp=document.getElementById('rec');
+function tab(n){matp.hidden=n!==0;labp.hidden=n!==1;recp.hidden=n!==2;tabM.classList.toggle('on',n===0);tabL.classList.toggle('on',n===1);tabR.classList.toggle('on',n===2)}
+tabM.addEventListener('click',()=>tab(0));tabL.addEventListener('click',()=>tab(1));tabR.addEventListener('click',()=>tab(2));
+const la=document.getElementById('la'),lb=document.getElementById('lb'),lres=document.getElementById('lres'),lfam=document.getElementById('lfam');
+const OPTS=CATS.filter(([c])=>c!=='Descubiertos').map(([c,ts])=>`<optgroup label="${c}">${ts.filter(t=>t!==WIND&&t!==ERASE&&t!==RAYO).map(t=>`<option value="${t}">${NAMES[t]}</option>`).join('')}</optgroup>`).join('');
+la.innerHTML=OPTS;lb.innerHTML=OPTS;la.value=SODIO;lb.value=WATER;
+function predict(a,b){
+  const k=REAC.find(r=>(r[0]===a&&r[1]===b)||(r[0]===b&&r[1]===a));if(k)return{eq:k[2],txt:k[3],boom:k[4],kind:'r'};
+  const hot=[FIRE,LAVA,HEAT],cold=[COOL,LN2,HSECO];
+  for(const[x,y]of[[a,b],[b,a]]){if(hot.includes(x)&&!hot.includes(y)){const h=heatInfo(y);return h?{eq:'Calor',txt:h.t,boom:h.b,kind:'h'}:{eq:'Calor',txt:`${NAMES[y]} aguanta bien el calor.`,kind:'n'}}
+    if(cold.includes(x)&&!cold.includes(y)){const c=coldInfo(y);return c?{eq:'Frío',txt:c,kind:'h'}:{eq:'Frío',txt:`${NAMES[y]} solo se enfría.`,kind:'n'}}}
+  if(a===b)return{eq:'',txt:'Es lo mismo: simplemente se junta.',kind:'n'};
+  const da=DENS[a],db=DENS[b],fl=d=>d>-2&&d<99;
+  if(fl(da)&&fl(db)&&da!==db){const[lo,hi]=da<db?[a,b]:[b,a];return{eq:'Sin reacción química',txt:`No reaccionan. ${NAMES[lo]} queda encima de ${NAMES[hi]} porque es menos denso.`,kind:'n'}}
+  return{eq:'Sin reacción química',txt:'No reaccionan entre sí. ¡Prueba a añadir calor!',kind:'n'}}
+function showLab(){const a=+la.value,b=+lb.value,r=predict(a,b);lres.className='res'+(r.boom?' boom':'');lres.textContent='';
+  const ic=document.createElement('div');ic.className='ic';const im=t=>{const x=document.createElement('img');x.alt='';x.src=ICONS[t];return x};
+  const pl=document.createElement('span');pl.textContent='+';ic.append(im(a),pl,im(b));lres.append(ic);
+  if(r.eq){const e=document.createElement('div');e.className='eq';e.textContent=r.eq;lres.append(e)}
+  const pp=document.createElement('p');pp.textContent=r.txt;lres.append(pp);
+  const tg=document.createElement('span');tg.className='tag'+(r.boom?'':r.kind==='n'?' no':' ok');tg.textContent=r.boom?'¡Explota!':r.kind==='n'?'Nada especial':'Reacciona';lres.append(tg)}
+la.addEventListener('change',showLab);lb.addEventListener('change',showLab);
+lfam.innerHTML=REAC.filter(r=>r[5]).map((r,k)=>`<button data-k="${REAC.indexOf(r)}">${NAMES[r[0]]} + ${NAMES[r[1]]}</button>`).join('');
+lfam.addEventListener('click',e=>{const bt=e.target.closest('button');if(!bt)return;const r=REAC[+bt.dataset.k];la.value=r[0];lb.value=r[1];showLab()});
+function region(t,x0,y0,x1,y1){for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=x+y*W;if(g[i]===EMPTY)set(i,t,PT[t]??20)}}
+function tryLab(){let a=+la.value,b=+lb.value;const tool=t=>t===HEAT||t===COOL||t===FIRE;if(tool(a)&&!tool(b))[a,b]=[b,a];
+  clearAll();
+  if(a===HEAT||a===COOL||a===FIRE){region(FIRE,Z(110),Z(230),Z(150),Z(255));showLab();return}
+  const ga=DENS[a]<0;region(a,Z(80),Z(ga?150:212),Z(180),Z(ga?200:259));
+  if(b===HEAT){const h=heatInfo(a);for(let y=Z(200);y<H;y++)for(let x=Z(70);x<Z(190);x++){const i=x+y*W;if(g[i]===a)temp[i]=Math.max(temp[i],(h?h.T:600)+60)}}
+  else if(b===COOL){for(let i=0;i<N;i++)if(g[i]===a)temp[i]=-200}
+  else if(b===FIRE)region(FIRE,Z(95),Z(200),Z(165),Z(210));
+  else if(DENS[b]<0||GASY[b])region(b,Z(95),Z(175),Z(165),Z(205));
+  else region(b,Z(112),Z(150),Z(148),Z(175));
+  select(b===HEAT||b===COOL||b===FIRE?a:b)}
+document.getElementById('ltry').addEventListener('click',tryLab);showLab();
+qi.addEventListener('input',()=>{const v=norm(qi.value.trim());let any=false;
+  for(const sec of pal.querySelectorAll('.cat')){let n=0;for(const b of sec.querySelectorAll('button')){const ok=!v||b.dataset.n.includes(v);b.hidden=!ok;if(ok)n++}sec.hidden=!n;if(n)any=true}
+  pal.querySelector('.none').hidden=any});
+qi.addEventListener('keydown',e=>{if(e.key==='Enter'){const b=pal.querySelector('button:not([hidden])');if(b){select(+b.dataset.t);qi.blur()}}});
+function select(t){cur=t;for(const b of pal.querySelectorAll('button'))b.classList.toggle('on',+b.dataset.t===t);curl.innerHTML=`<img alt="" src="${ICONS[t]}"><span>Usando: <b>${NAMES[t]}</b></span>`}
+pal.addEventListener('click',e=>{const b=e.target.closest('button');if(b)select(+b.dataset.t)});select(SAND);
+document.getElementById('size').addEventListener('input',e=>brush=+e.target.value);
+const GR=[[0,1,'↓'],[-1,0,'←'],[0,-1,'↑'],[1,0,'→']];let gi=0;const gb=document.getElementById('grav');
+gb.addEventListener('click',()=>{gi=(gi+1)%4;[gx,gy]=GR[gi];sx=Math.abs(gy);sy=Math.abs(gx);vel.fill(0);gb.textContent='Gravedad '+GR[gi][2]});
+const VN=['normal','calor','aire'],vb=document.getElementById('viewb');vb.addEventListener('click',()=>{view=(view+1)%3;vb.textContent='Vista: '+VN[view];vb.classList.toggle('on',view>0)});
+const SN=['normal','lenta','auto'],spb=document.getElementById('speedb');spb.addEventListener('click',()=>{speedMode=(speedMode+1)%3;slowT=0;spb.textContent='Velocidad: '+SN[speedMode];spb.classList.toggle('on',speedMode>0);if(speedMode===2)toast('Cámara lenta automática en las explosiones grandes')});
+const rpb=document.getElementById('repb');
+function exitReplay(){repMode=false;rpb.textContent='Repetición';rpb.classList.remove('on')}
+rpb.addEventListener('click',()=>{if(repMode){exitReplay();return}if(recN<20){toast('Aún no hay nada que repetir');return}repMode=true;repPos=0;down=false;rpb.textContent='Salir de la repetición';rpb.classList.add('on')});
+const toastEl=document.getElementById('toast');let toastT=0;
+function toast(m){toastEl.textContent=m;toastEl.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>toastEl.classList.remove('on'),2800)}
+// ---------- recetario ----------
+const r1=document.getElementById('r1'),r2=document.getElementById('r2'),r3=document.getElementById('r3'),rh=document.getElementById('rh'),rres=document.getElementById('rres'),book=document.getElementById('book'),rcount=document.getElementById('rcount');
+const ROPTS=OPTS.replace(/<option value="(211|212)">[^<]*<\/option>/g,'');
+r1.innerHTML=ROPTS;r2.innerHTML=ROPTS;r3.innerHTML='<option value="0">(nada)</option>'+ROPTS;r1.value=NITRATO;r2.value=CARBON;r3.value=AZUFRE;
+function unlockPal(){for(const b of pal.querySelectorAll('[data-lock]'))b.classList.toggle('lk',!BOOK.has(b.dataset.lock));const sd=document.getElementById('secD');if(sd)sd.classList.toggle('lk',!pal.querySelector('[data-lock]:not(.lk)'))}
+function renderBook(){rcount.textContent=`${BOOK.size}/${RECS.length}`;
+  book.innerHTML=RECS.map(r=>BOOK.has(r.id)?`<div class="rc ok"><div class="rn">${r.n}</div><div class="ri">${r.ing.map(t=>`<img alt="" src="${ICONS[t]}">${NAMES[t]}`).join('<span>+</span>')}${r.heat?`<span>+ ${r.heat} °C</span>`:''}</div><div class="eq">${r.eq}</div><button data-r="${r.id}">Probarlo en la caja</button></div>`
+    :`<div class="rc"><div class="rn">???</div><div class="rh">Pista: ${r.hint}</div></div>`).join('')}
+function discover(r){if(BOOK.has(r.id))return;BOOK.add(r.id);try{localStorage.setItem('caja-recetas',JSON.stringify([...BOOK]))}catch(e){}toast(`¡Receta descubierta: ${r.n}!`);renderBook();unlockPal()}
+function rmsg(html,cls){rres.hidden=false;rres.className='res'+(cls?' '+cls:'');rres.innerHTML=html}
+document.getElementById('rmix').addEventListener('click',()=>{const ch=[...new Set([+r1.value,+r2.value,+r3.value].filter(v=>v>0))];
+  const r=RECS.find(q=>q.ing.length===ch.length&&q.ing.every(t=>ch.includes(t)));
+  if(r){if(r.heat&&!rh.checked){rmsg('<p>Casi… a esta mezcla le falta algo. Prueba a calentarla en el horno.</p>');return}
+    const nw=!BOOK.has(r.id);discover(r);rmsg(`<div class="rn">${nw?'¡Nueva receta! ':''}${r.n}</div><div class="eq">${r.eq}</div><p>${r.txt}</p><button class="go" data-r="${r.id}">Probarlo en la caja</button>`,'ok');return}
+  const part=ch.length>=2&&RECS.find(q=>ch.length<q.ing.length&&ch.every(t=>q.ing.includes(t)));
+  rmsg(part?'<p>¡Vas bien! A esta mezcla le falta un ingrediente.</p>':'<p>No pasa nada. Prueba otra combinación (las pistas del libro te ayudan).</p>')});
+function tryRecipe(r){clearAll();for(let y=Z(205);y<Z(252);y++)for(let x=Z(85);x<Z(175);x++){const t=r.ing[(R()*r.ing.length)|0];set(x+y*W,t,r.heat?r.heat+80:PT[t]??20)}
+  if(r.heat)for(let y=Z(252);y<H;y++)for(let x=Z(70);x<Z(190);x++)set(x+y*W,CALENT,1400);}
+for(const el of[rres,book])el.addEventListener('click',e=>{const b=e.target.closest('button[data-r]');if(b)tryRecipe(RECS.find(q=>q.id===b.dataset.r))});
+renderBook();unlockPal();
+const sb=document.getElementById('snd');sb.addEventListener('click',()=>{initAudio();if(AC&&AC.state==='suspended')AC.resume();muted=!muted;sb.textContent='Sonido: '+(muted?'no':'sí')});
+const pb=document.getElementById('pause');function togglePause(){paused=!paused;pb.textContent=paused?'Seguir':'Pausa';pb.classList.toggle('on',paused)}
+pb.addEventListener('click',togglePause);
+function clearAll(){g.fill(0);temp.fill(20);vel.fill(0);P.length=0;boomQ.length=0;ap.fill(0);avx.fill(0);avy.fill(0);pow.fill(0);powN=0}
+document.getElementById('clear').addEventListener('click',clearAll);
+addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='INPUT'){e.preventDefault();togglePause()}});
+const hud=document.getElementById('hud');
+function updHud(){if(repMode||mx<0||my<0||mx>=W||my>=H){hud.hidden=true;return}const i=mx+my*W,t=g[i];hud.hidden=false;
+  hud.textContent='';const a=document.createElement('span');a.textContent=t?(NAMES[t]||MAT[t]?.n||'?'):'Aire';hud.append(a);
+  if(FORM[t]){const f=document.createElement('b');f.textContent=FORM[t];hud.append(f)}const c=document.createElement('span');c.textContent=' · '+Math.round(temp[i])+' °C'+(pow[i]?' · con corriente':'');hud.append(c)}
+function loop(){frame++;padTick();if(frame%5===0)updHud();
+  if(repMode){drawReplay();requestAnimationFrame(loop);return}
+  if(down&&cur!==WIND&&cur!==RAYO)paint(lx,ly);if(down&&cur===RAYO&&frame%20===0)bolt(lx,ly);
+  if(!paused){electric();if(slowT>0)slowT--;acc+=(speedMode===1||slowT>0)?.5:(LITE?1:2);while(acc>=1){acc--;step();if(++stepC%2===0){particles();airStep()}}}
+  render();sounds();requestAnimationFrame(loop)}
+// ---------- mando (NOVA) ----------
+const PADLIST=CATS.flatMap(([c,ts])=>c==='Descubiertos'?ts.filter(t=>BOOK.has(LOCKED[t])):ts);
+let padPrev={},padOn=false,pcx=W/2,pcy=H/2;
+function padTick(){
+  const gp=[...(navigator.getGamepads?navigator.getGamepads():[])].find(p=>p&&p.connected);if(!gp)return;
+  const B=i=>!!(gp.buttons[i]&&gp.buttons[i].pressed),hit=i=>B(i)&&!padPrev[i];
+  const ax=Math.abs(gp.axes[0])>.15?gp.axes[0]:0,ay=Math.abs(gp.axes[1])>.15?gp.axes[1]:0;
+  const dl=B(14),dr=B(15),du=B(12),dd=B(13);
+  if(ax||ay||dl||dr||du||dd||B(0)){padOn=true;cv.style.cursor='none'}
+  if(padOn){const sp=(1.6+brush*.08)*(B(10)?2.2:1);pcx=Math.max(0,Math.min(W-1,pcx+(ax+(dr?1:0)-(dl?1:0))*sp));pcy=Math.max(0,Math.min(H-1,pcy+(ay+(dd?1:0)-(du?1:0))*sp));
+    const x=pcx|0,y=pcy|0;mx=x;my=y;
+    if(B(0)){if(!down){down=true;lx=x;ly=y;initAudio();if(AC&&AC.state==='suspended')AC.resume();if(cur===RAYO)bolt(x,y)}else if(cur!==RAYO){const d=Math.max(Math.abs(x-lx),Math.abs(y-ly),1);for(let k=1;k<=d;k++)paint(Math.round(lx+(x-lx)*k/d),Math.round(ly+(y-ly)*k/d));lx=x;ly=y}}
+    else if(padPrev[0]){down=false;fresh.fill(0)}}
+  if(hit(5)||hit(4)){let k=PADLIST.indexOf(cur);k=(k+(hit(5)?1:-1)+PADLIST.length)%PADLIST.length;select(PADLIST[k]);toast(NAMES[cur])}
+  if(hit(7)){brush=Math.min(14,brush+1);document.getElementById('size').value=brush;toast('Pincel '+brush)}
+  if(hit(6)){brush=Math.max(1,brush-1);document.getElementById('size').value=brush;toast('Pincel '+brush)}
+  if(hit(2))togglePause();
+  if(hit(3)){clearAll();toast('Caja vaciada')}
+  if(hit(1)){gb.click();toast(gb.textContent)}
+  if(hit(11))vb.click();
+  padPrev={};gp.buttons.forEach((b,i)=>{if(b.pressed)padPrev[i]=1});
+}
+requestAnimationFrame(loop);
+window.__dbg={g,temp,MAT,NAMES,W,life,sup,set,get ap(){return ap},pow};
+}
+</script>
+</body>
+</html>
