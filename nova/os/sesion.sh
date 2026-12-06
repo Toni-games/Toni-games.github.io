@@ -5,11 +5,15 @@ xset s off; xset -dpms; xset s noblank
 xsetroot -solid '#05070f' 2>/dev/null
 command -v feh >/dev/null && { feh -F -Z --hide-pointer -B black /opt/nova/logo.png & LOGO=$!; }
 unclutter -idle 2 -root &
-# sonido sin cortes en un procesador lento: búfer más grande y prioridad alta
-mkdir -p ~/.config/pulse; printf 'default-fragments = 6\ndefault-fragment-size-msec = 25\nhigh-priority = yes\nnice-level = -11\nrealtime-scheduling = yes\nresample-method = trivial\n' > ~/.config/pulse/daemon.conf
+# sonido: búfer un poco más grande (sin cortes) y sin ajustes raros que puedan dejarlo mudo
+mkdir -p ~/.config/pulse; printf 'default-fragments = 4\ndefault-fragment-size-msec = 25\n' > ~/.config/pulse/daemon.conf
 pulseaudio -k 2>/dev/null; sleep 0.5
 pulseaudio --start --exit-idle-time=-1 2>/dev/null
-for c in Master PCM Speaker Headphone; do amixer -q sset "$c" 90% unmute 2>/dev/null; done
+if ! pactl info >/dev/null 2>&1; then rm -f ~/.config/pulse/daemon.conf; pulseaudio -k 2>/dev/null; sleep 0.5; pulseaudio --start --exit-idle-time=-1 2>/dev/null; echo "$(date +%T) pulseaudio no arrancaba: config por defecto" >> "$LOG"; fi
+for c in Master PCM Speaker Headphone Front 'Beep'; do amixer -q sset "$c" 90% unmute 2>/dev/null; done
+amixer -q sset 'Auto-Mute Mode' Enabled 2>/dev/null
+pactl set-sink-mute @DEFAULT_SINK@ 0 2>/dev/null; pactl set-sink-volume @DEFAULT_SINK@ 90% 2>/dev/null
+echo "$(date +%T) sonido: $(pactl info 2>/dev/null | grep -i 'default sink' || echo 'pulseaudio NO funciona')" >> "$LOG"
 # Resolución interna más baja (640x376): la tarjeta gráfica la amplía a toda la pantalla gratis,
 # y Chromium dibuja 2,5 veces menos píxeles. La consola se sigue viendo con el mismo tamaño.
 ESCALA=1

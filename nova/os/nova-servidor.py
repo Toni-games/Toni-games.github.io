@@ -71,6 +71,42 @@ def procesos():
     filas.sort(reverse=True)
     return ['  PID  %CPU   RAM(MB) PROGRAMA'] + ['%5s %5.1f %8d  %s' % (p, c, m, n) for c, m, p, n in filas[:15]]
 
+def usuario():
+    try:
+        import pwd; u = pwd.getpwuid(1000); return u.pw_name, 1000
+    except Exception: return 'nova', 1000
+def como_usuario(c, t=6):
+    u, uid = usuario()
+    return cmd(['runuser', '-u', u, '--', 'env', 'XDG_RUNTIME_DIR=/run/user/%d' % uid, 'DISPLAY=:0'] + c, t)
+
+def sonido():
+    return {
+        'tarjetas': leer('/proc/asound/cards').strip(),
+        'pulseaudio': cmd(['pgrep', '-a', 'pulseaudio']).strip() or 'NO está funcionando',
+        'pulse_info': '\n'.join(l for l in como_usuario(['pactl', 'info']).splitlines() if 'Default' in l or 'Server' in l),
+        'salidas': como_usuario(['pactl', 'list', 'short', 'sinks']).strip(),
+        'silenciado': como_usuario(['pactl', 'get-sink-mute', '@DEFAULT_SINK@']).strip(),
+        'volumen': como_usuario(['pactl', 'get-sink-volume', '@DEFAULT_SINK@']).strip().splitlines()[:1],
+        'mezclador': '\n'.join(l for l in cmd(['amixer', '-c', '0', 'scontents']).splitlines() if 'Simple' in l or '[' in l)[:2500],
+    }
+
+def arreglar_sonido():
+    for c in ['Master', 'PCM', 'Speaker', 'Headphone', 'Front']: cmd(['amixer', '-q', '-c', '0', 'sset', c, '90%', 'unmute'])
+    cmd(['amixer', '-q', '-c', '0', 'sset', 'Auto-Mute Mode', 'Enabled'])
+    u, uid = usuario(); h = '/home/%s/.config/pulse/daemon.conf' % u
+    try: open(h, 'w').write('default-fragments = 4\ndefault-fragment-size-msec = 25\n')
+    except Exception: pass
+    como_usuario(['pulseaudio', '-k']); time.sleep(1)
+    como_usuario(['pulseaudio', '--start', '--exit-idle-time=-1'], 10); time.sleep(1)
+    como_usuario(['pactl', 'set-sink-mute', '@DEFAULT_SINK@', '0']); como_usuario(['pactl', 'set-sink-volume', '@DEFAULT_SINK@', '90%'])
+    cmd(['pkill', '-f', 'chromium'])          # la consola se vuelve a abrir sola con el sonido nuevo
+
+def probar_sonido():
+    for c in ['Master', 'PCM', 'Speaker', 'Headphone', 'Front']: cmd(['amixer', '-q', '-c', '0', 'sset', c, '90%', 'unmute'])
+    wav = '/usr/share/sounds/alsa/Front_Center.wav'
+    r = como_usuario(['paplay', wav], 8)
+    return r
+
 _lento = {'t': 0, 'd': {}}
 def datos_lentos():
     # lo que cuesta calcular (registros, arranque) solo cada 20 s para no frenar el portátil
@@ -83,7 +119,7 @@ def datos_lentos():
         'log_chromium': leer(h + '.nova-chromium.log', 40), 'log_x': leer(h + '.nova-x.log', 25),
         'xorg_errores': '\n'.join(l for l in leer('/var/log/Xorg.0.log').splitlines() if '(EE)' in l or '(WW)' in l)[-3000:],
         'sistema': cmd(['journalctl', '-b', '-p', 'warning', '-n', '30', '--no-pager']),
-        'dmesg': '\n'.join(cmd(['dmesg']).splitlines()[-20:]), 'disco': cmd(['df', '-h', '/']).splitlines()[-1:],
+        'dmesg': '\n'.join(cmd(['dmesg']).splitlines()[-20:]), 'disco': cmd(['df', '-h', '/']).splitlines()[-1:], 'sonido': sonido(),
     }
     _lento['t'] = time.time(); return _lento['d']
 
@@ -137,6 +173,10 @@ class LAN(http.server.BaseHTTPRequestHandler):
                 if k in q: v = q[k][0][:12]; (OPC.__setitem__(k, v) if v else OPC.pop(k, None))
             return self.enviar(200, json.dumps(OPC))
         if u.path == '/accion':
+            if q.get('a', [''])[0] == 'arreglar-sonido':
+                threading.Thread(target=arreglar_sonido, daemon=True).start(); return self.enviar(200, '{"ok":true}')
+            if q.get('a', [''])[0] == 'probar-sonido':
+                threading.Thread(target=probar_sonido, daemon=True).start(); return self.enviar(200, '{"ok":true}')
             if q.get('a', [''])[0] == 'actualizar':
                 if not UPD['busy']: UPD['busy'] = True; threading.Thread(target=actualizar_ya, daemon=True).start()
                 return self.enviar(200, '{"ok":true}')
@@ -216,7 +256,7 @@ def actualizar_ya():
         UPD.update(fase='listo', version=ver_local(), msg='')
         if leer('/opt/nova/nova-servidor.py') != viejo_srv:       # el propio servidor cambió: se reinicia solo
             def rein():
-                time.sleep(4); os.execv(sys.executable, [sys.executable, '/opt/nova/nova-servidor.py'])
+                time.sleep(4); os.environ['NOVA_TRAS_ACTUALIZAR'] = '1'; os.execv(sys.executable, [sys.executable, '/opt/nova/nova-servidor.py'])
             threading.Thread(target=rein, daemon=True).start()
     except Exception as e:
         if not os.path.exists('/opt/nova/app') and os.path.exists('/opt/nova/app.vieja'): os.rename('/opt/nova/app.vieja', '/opt/nova/app')
@@ -275,4 +315,6 @@ class H(http.server.SimpleHTTPRequestHandler):
             return
         super().do_GET()
 
+if os.environ.pop('NOVA_TRAS_ACTUALIZAR', None):   # recién actualizado sin apagar: deja el sonido bien puesto
+    threading.Thread(target=lambda: (time.sleep(6), arreglar_sonido()), daemon=True).start()
 S(('127.0.0.1', 8080), H).serve_forever()

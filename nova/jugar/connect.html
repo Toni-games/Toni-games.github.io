@@ -35,12 +35,15 @@ button{background:#2a3c78;color:#fff;border:0;border-radius:8px;padding:9px 14px
     </div>
     <details open><summary>Lo que más gasta ahora mismo</summary><pre id="ps"></pre></details>
     <details><summary>Lo que más tarda al encender</summary><pre id="lb"></pre></details>
+    <details open><summary>Sonido</summary><pre id="lsn"></pre></details>
     <details><summary>Registro de Chromium (la consola)</summary><pre id="lc"></pre></details>
     <details><summary>Avisos del sistema</summary><pre id="ls"></pre></details>
     <details><summary>Pantalla (Xorg)</summary><pre id="lx"></pre></details>
     <details><summary>Núcleo (dmesg)</summary><pre id="ld"></pre></details>
     <p style="margin-top:18px">
       <button onclick="copiar()">📋 Copiar informe completo</button>
+      <button onclick="accion('probar-sonido','¿Hacer sonar un pitido de prueba en el portátil?')">🔊 Probar sonido</button>
+      <button onclick="accion('arreglar-sonido','¿Arreglar el sonido? (la consola se reinicia)')">🛠️ Arreglar sonido</button>
       <button onclick="accion('reiniciar-consola','¿Reiniciar la consola? (se cierra el juego)')">🔄 Reiniciar consola</button>
       <button onclick="accion('actualizar','¿Buscar actualización ahora?')">⬇️ Buscar actualización</button>
       <button class="r" onclick="accion('reiniciar','¿Reiniciar el portátil?')">⏻ Reiniciar portátil</button>
@@ -70,7 +73,7 @@ async function tick() {
     $('bat').textContent = d.bateria ? d.bateria.carga + '%' : 'Sin batería'; $('batS').textContent = d.bateria ? d.bateria.estado : '';
     $('ver').textContent = 'NOVA ' + (d.version || '?'); $('up').textContent = 'Encendido hace ' + d.encendido_min + ' min · ' + (d.disco[0] || '');
     $('arr').textContent = d.arranque_consola_lista_s ? d.arranque_consola_lista_s + ' s' : '–'; $('arr').className = 'big ' + (d.arranque_consola_lista_s ? col(d.arranque_consola_lista_s, 60, 120) : ''); $('arrS').textContent = 'Hasta que sale la consola · ' + (d.arranque_resumen || '').replace(/\n.*/s, ''); $('lb').textContent = (d.arranque_lo_que_mas_tarda || []).join('\n') + '\n\n' + (d.arranque_cadena || []).join('\n');
-    $('ps').textContent = d.procesos.join('\n'); $('lc').textContent = d.log_chromium || '(vacío)'; $('ls').textContent = d.sistema || '(nada)'; $('lx').textContent = d.xorg_errores || '(sin errores)'; $('ld').textContent = d.dmesg;
+    $('ps').textContent = d.procesos.join('\n'); if (d.sonido) { const o = d.sonido; $('lsn').textContent = 'Pulseaudio: ' + o.pulseaudio + '\n' + o.pulse_info + '\nSalidas:\n' + o.salidas + '\n' + o.silenciado + ' · ' + (o.volumen || []).join('') + '\n\nTarjetas:\n' + o.tarjetas + '\n\nMezclador:\n' + o.mezclador; } $('lc').textContent = d.log_chromium || '(vacío)'; $('ls').textContent = d.sistema || '(nada)'; $('lx').textContent = d.xorg_errores || '(sin errores)'; $('ld').textContent = d.dmesg;
     hist.push({ h: d.hora, cpu: d.cpu, mem: used, fps: d.juego && Math.round(d.juego.fps), juego: d.juego && d.juego.juego, top: d.procesos.slice(1, 4).join(' | ') }); if (hist.length > 60) hist.shift();
   } catch (e) {
     $('dot').classList.remove('on');

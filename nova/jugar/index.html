@@ -172,7 +172,8 @@ body.playing #help { display: none; }
 #inBtn { position: fixed; left: 16px; bottom: 10px; z-index: 70; display: flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 99px; background: rgba(14,22,40,.88); border: 1px solid var(--line); font-size: 13px; font-weight: 600; color: #dbe6ff; }
 #inBtn:hover { background: #fff; color: #08101f; }
 #inBtn b { color: #ffcc00; }
-body.playing #inBtn { display: none; }
+body.playing #inBtn, body.playing #verTag { display: none; }
+#verTag { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 69; font-size: 13px; font-weight: 600; color: rgba(219,230,255,.55); letter-spacing: .5px; pointer-events: none; }
 body.mando { cursor: none; } body.mando #inBtn { cursor: pointer; }
 #digWarn { display: none; margin: 4px 0 8px; padding: 12px 16px; border-radius: 12px; background: rgba(255,170,0,.14); border: 1px solid rgba(255,170,0,.5); color: #ffd98a; font-size: 14px; line-height: 1.5; }
 #digWarn.on { display: block; }
@@ -364,7 +365,7 @@ html.lite *, html.lite *::before, html.lite *::after { backdrop-filter: none !im
 <div id="upd"><div class="box" id="updBox"></div></div>
 <div id="dl" class="scr"><div class="box" id="dlBox"></div></div>
 <div id="toast"><span class="i"></span><div><b></b><small></small></div></div>
-<button id="inBtn"></button>
+<button id="inBtn"></button><div id="verTag"></div>
 <div id="help"><span><kbd id="hOk">✕</kbd>Aceptar</span><span><kbd id="hBack">○</kbd>Atrás</span><span><kbd>⇆</kbd>Moverse</span></div>
 <script src="games/nova-pad.js" defer></script>
 <script>
@@ -1309,6 +1310,7 @@ async function updStart() {
 }
 function updReload() { fetch('/index.html', { cache: 'no-store' }).then(r => { if (r.ok) location.reload(); else throw 0; }).catch(() => setTimeout(updReload, 1500)); }
 if (NOVA_OS) { setTimeout(updCheck, 20000); setInterval(updCheck, 30 * 60000); }
+fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(v => { v = (v || '').trim(); if (/^\d+$/.test(v)) $('verTag').textContent = (NOVA_OS ? 'NOVA OS' : 'NOVA') + ' · versión ' + v; }).catch(() => {});
 let lastT = performance.now(), troT = 0;
 function tick() {
   requestAnimationFrame(tick);
