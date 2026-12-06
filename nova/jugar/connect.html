@@ -29,9 +29,11 @@ button{background:#2a3c78;color:#fff;border:0;border-radius:8px;padding:9px 14px
       <div class="c"><h3>Juego abierto</h3><div class="big" id="fps">–</div><div class="sub" id="fpsS">Abre un juego retro para ver sus FPS</div></div>
       <div class="c"><h3>Temperatura</h3><div class="big" id="tmp">–</div><div class="sub" id="gov"></div></div>
       <div class="c"><h3>Batería</h3><div class="big" id="bat">–</div><div class="sub" id="batS"></div></div>
+      <div class="c"><h3>Arranque</h3><div class="big" id="arr">–</div><div class="sub" id="arrS"></div></div>
       <div class="c"><h3>Sistema</h3><div class="big" id="ver">–</div><div class="sub" id="up"></div></div>
     </div>
     <details open><summary>Lo que más gasta ahora mismo</summary><pre id="ps"></pre></details>
+    <details><summary>Lo que más tarda al encender</summary><pre id="lb"></pre></details>
     <details><summary>Registro de Chromium (la consola)</summary><pre id="lc"></pre></details>
     <details><summary>Avisos del sistema</summary><pre id="ls"></pre></details>
     <details><summary>Pantalla (Xorg)</summary><pre id="lx"></pre></details>
@@ -66,6 +68,7 @@ async function tick() {
     const t = d.temperaturas.length ? Math.max(...d.temperaturas) : null; $('tmp').textContent = t == null ? '–' : t + ' °C'; $('tmp').className = 'big ' + (t == null ? '' : col(t, 75, 88)); $('gov').textContent = 'Modo CPU: ' + (d.gobernador || '?');
     $('bat').textContent = d.bateria ? d.bateria.carga + '%' : 'Sin batería'; $('batS').textContent = d.bateria ? d.bateria.estado : '';
     $('ver').textContent = 'NOVA ' + (d.version || '?'); $('up').textContent = 'Encendido hace ' + d.encendido_min + ' min · ' + (d.disco[0] || '');
+    $('arr').textContent = d.arranque_consola_lista_s ? d.arranque_consola_lista_s + ' s' : '–'; $('arr').className = 'big ' + (d.arranque_consola_lista_s ? col(d.arranque_consola_lista_s, 60, 120) : ''); $('arrS').textContent = 'Hasta que sale la consola · ' + (d.arranque_resumen || '').replace(/\n.*/s, ''); $('lb').textContent = (d.arranque_lo_que_mas_tarda || []).join('\n') + '\n\n' + (d.arranque_cadena || []).join('\n');
     $('ps').textContent = d.procesos.join('\n'); $('lc').textContent = d.log_chromium || '(vacío)'; $('ls').textContent = d.sistema || '(nada)'; $('lx').textContent = d.xorg_errores || '(sin errores)'; $('ld').textContent = d.dmesg;
     hist.push({ h: d.hora, cpu: d.cpu, mem: used, fps: d.juego && Math.round(d.juego.fps), juego: d.juego && d.juego.juego, top: d.procesos.slice(1, 4).join(' | ') }); if (hist.length > 60) hist.shift();
   } catch (e) {

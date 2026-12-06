@@ -6,6 +6,7 @@ import http.server, socketserver, subprocess, threading, json, os, glob, random,
 APP = '/opt/nova/app'
 CONNECT_PORT = 8765
 ORDENES = {'apagar': ['systemctl', 'poweroff'], 'reiniciar': ['systemctl', 'reboot']}
+LISTO = {}         # segundos desde que se enciende hasta que la consola está lista
 FPS = {}            # lo que mandan los juegos: {'juego': ..., 'fps': ..., 't': ...}
 CON = {'on': False, 'pin': '', 'srv': None, 'clientes': {}}
 _cpu_prev = [None]
@@ -65,6 +66,10 @@ def datos():
         'gobernador': leer('/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor').strip(),
         'temperaturas': temps, 'memoria': memoria(), 'zram': 'zram' in leer('/proc/swaps'),
         'bateria': bateria(), 'juego': fps,
+        'arranque_consola_lista_s': LISTO.get('s'),
+        'arranque_resumen': cmd(['systemd-analyze'], 10).strip(),
+        'arranque_lo_que_mas_tarda': cmd(['systemd-analyze', 'blame', '--no-pager'], 10).splitlines()[:15],
+        'arranque_cadena': cmd(['systemd-analyze', 'critical-chain', '--no-pager'], 10).splitlines()[:20],
         'procesos': cmd(['ps', '-eo', 'pid,pcpu,pmem,rss,comm', '--sort=-pcpu']).splitlines()[:16],
         'disco': cmd(['df', '-h', '/']).splitlines()[-1:],
         'log_chromium': leer(h + '.nova-chromium.log', 40),
@@ -142,6 +147,13 @@ class H(http.server.SimpleHTTPRequestHandler):
             self.send_response(204); self.end_headers(); return
         self.send_response(404); self.end_headers()
     def do_GET(self):
+        if self.path.startswith('/__nova/listo'):
+            if 's' not in LISTO:
+                try: LISTO['s'] = round(float(leer('/proc/uptime').split()[0]))
+                except Exception: pass
+                try: open('/run/nova-listo', 'w').write(str(LISTO.get('s', '')))
+                except Exception: pass
+            self.send_response(204); self.end_headers(); return
         if self.path.startswith('/__nova/connect/'):
             a = self.path[16:].split('?')[0]
             try:

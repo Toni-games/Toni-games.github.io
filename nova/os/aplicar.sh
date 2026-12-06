@@ -38,3 +38,18 @@ for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do [ -w "$g" ] &
 # 3) Fuera tareas de Debian que se ponen a trabajar solas en segundo plano (actualizaciones, índices…)
 systemctl disable --now apt-daily.timer apt-daily-upgrade.timer man-db.timer e2scrub_all.timer fstrim.timer unattended-upgrades.service cups.service cups-browsed.service avahi-daemon.service ModemManager.service bluetooth.service >/dev/null 2>&1
 true
+
+# --- Arranque más rápido ---
+# 1) Menú de GRUB: 1 segundo en vez de 5
+if [ -f /etc/default/grub ] && ! grep -q '^GRUB_TIMEOUT=1$' /etc/default/grub; then
+  sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=1/' /etc/default/grub && update-grub >/dev/null 2>&1
+fi
+# 2) Nada de escritorios ni programas extra que arrancan solos (la consola ya es la pantalla)
+systemctl set-default multi-user.target >/dev/null 2>&1
+systemctl disable gdm3.service gdm.service lightdm.service sddm.service packagekit.service NetworkManager-wait-online.service systemd-networkd-wait-online.service ifupdown-wait-online.service exim4.service smartmontools.service speech-dispatcher.service >/dev/null 2>&1
+systemctl mask plymouth-quit-wait.service >/dev/null 2>&1
+# 3) Si no hay cable de red, no esperar 1 minuto a que conteste (máximo 20 s)
+if [ -f /etc/dhcp/dhclient.conf ] && ! grep -q '^timeout 20;' /etc/dhcp/dhclient.conf; then
+  sed -i 's/^#\?timeout .*//' /etc/dhcp/dhclient.conf; echo 'timeout 20;' >> /etc/dhcp/dhclient.conf
+fi
+true

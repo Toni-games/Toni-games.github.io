@@ -25,7 +25,8 @@ if [ -f ~/.nova-res-baja ]; then   # desactivado por defecto: en algunos portát
 fi
 DIR="http://127.0.0.1:8080/index.html?lite=1&os=1"
 for i in $(seq 1 40); do wget -q -T 1 -t 1 -O /dev/null http://127.0.0.1:8080/index.html && break; sleep 0.5; done
-( sleep 120; [ -n "$LOGO" ] && kill $LOGO 2>/dev/null ) &
+# el logo se queda hasta que la consola avisa de que está lista (como mucho 2 min)
+( for i in $(seq 1 240); do [ -f /run/nova-listo ] && break; sleep 0.5; done; sleep 1; [ -n "$LOGO" ] && kill $LOGO 2>/dev/null ) &
 # Vigilante: si se acaba la memoria (1 GB), cierra Chromium antes de que se congele todo el portátil
 ( while sleep 2; do
     a=$(awk '/MemAvailable/{m=$2} /SwapFree/{s=$2} END{print int((m+s)/1024)}' /proc/meminfo)

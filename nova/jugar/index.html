@@ -360,6 +360,7 @@ html.lite *, html.lite *::before, html.lite *::after { backdrop-filter: none !im
 // Modo básico (versión para Windows XP / ordenadores viejos): index.html?lite=1
 const NOVA_LITE = /[?&]lite=1/.test(location.search);
 const NOVA_OS = /[?&]os=1/.test(location.search);   // NOVA OS: el portátil arranca directamente en la consola
+if (NOVA_OS) addEventListener('load', () => setTimeout(() => fetch('/__nova/listo').catch(() => {}), 300));
 if (NOVA_LITE) { document.documentElement.classList.add('lite'); try { localStorage.setItem('novaLite', '1'); } catch (e) {} }
 else { try { localStorage.removeItem('novaLite'); } catch (e) {} }
 
