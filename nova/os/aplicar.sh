@@ -36,10 +36,15 @@ sysctl -q -w vm.swappiness=100 vm.vfs_cache_pressure=200 2>/dev/null
 # 2) El procesador siempre a tope (sin ahorro de energía que lo frena mientras juegas)
 for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do [ -w "$g" ] && echo performance > "$g" 2>/dev/null; done
 # 3) Fuera tareas de Debian que se ponen a trabajar solas en segundo plano (actualizaciones, índices…)
-systemctl disable --now apt-daily.timer apt-daily-upgrade.timer man-db.timer e2scrub_all.timer fstrim.timer unattended-upgrades.service cups.service cups-browsed.service avahi-daemon.service ModemManager.service bluetooth.service >/dev/null 2>&1
+# (solo una vez: hacerlo en cada encendido frenaba el arranque)
+if [ ! -f /opt/nova/.ajustes-1 ]; then
+  systemctl disable apt-daily.timer apt-daily-upgrade.timer man-db.timer e2scrub_all.timer fstrim.timer unattended-upgrades.service cups.service cups-browsed.service avahi-daemon.service ModemManager.service bluetooth.service >/dev/null 2>&1
+  touch /opt/nova/.ajustes-1
+fi
 true
 
-# --- Arranque más rápido ---
+# --- Arranque más rápido (solo una vez, no en cada encendido) ---
+if [ ! -f /opt/nova/.ajustes-2 ]; then
 # 1) Menú de GRUB: 1 segundo en vez de 5
 if [ -f /etc/default/grub ] && ! grep -q '^GRUB_TIMEOUT=1$' /etc/default/grub; then
   sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=1/' /etc/default/grub && update-grub >/dev/null 2>&1
@@ -51,5 +56,7 @@ systemctl mask plymouth-quit-wait.service >/dev/null 2>&1
 # 3) Si no hay cable de red, no esperar 1 minuto a que conteste (máximo 20 s)
 if [ -f /etc/dhcp/dhclient.conf ] && ! grep -q '^timeout 20;' /etc/dhcp/dhclient.conf; then
   sed -i 's/^#\?timeout .*//' /etc/dhcp/dhclient.conf; echo 'timeout 20;' >> /etc/dhcp/dhclient.conf
+fi
+touch /opt/nova/.ajustes-2
 fi
 true
