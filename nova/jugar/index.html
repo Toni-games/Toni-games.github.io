@@ -633,6 +633,46 @@ const RETRO = [
     [[['LS', '✚'], 'Moverse'], [['✕', '□'], 'Poner bomba'], [['START'], 'Pausa']], 'rbombasSave',
     s => [['💣', 'Artificiero', 'Juega 5 rondas.', (s.rounds || 0) >= 5], ['🏆', 'Último en pie', 'Gana una partida.', (s.wins || 0) > 0], ['👑', 'Rey de las bombas', 'Gana 5 partidas.', (s.wins || 0) >= 5]],
     s => [{ h: 'Partidas', html: `<div class="big2">${s.wins || 0} 🏆</div><div class="lst" style="margin-top:6px">Rondas <b>${s.rounds || 0}</b></div>` }]),
+  NG('rserpiente', 'SERPIENTE PIXEL', 'Serpiente Pixel', '#a7f070', 'Arcade · Retro 2D', 'La serpiente de siempre con frutas especiales, poderes de fantasma y tres campos: abierto, con muros y con portales.',
+    [[['LS', '✚'], 'Girar'], [['✕', 'R2'], 'Acelerar'], [['START'], 'Pausa']], 'rserpienteSave',
+    s => [['🍎', 'Glotona', 'Come 50 frutas.', (s.fruits || 0) >= 50], ['🐍', 'Larguísima', 'Haz 500 puntos.', (s.best || 0) >= 500], ['👑', 'Reina', 'Haz 1500 puntos.', (s.best || 0) >= 1500]],
+    s => [{ h: 'Récord', html: `<div class="big2">${s.best || 0}</div><div class="lst" style="margin-top:6px">Frutas <b>${s.fruits || 0}</b></div>` }]),
+  NG('rjoyas', 'JOYAS PIXEL', 'Joyas Pixel', '#e6a3ff', 'Puzle · Retro 2D', 'Cambia dos joyas de sitio para juntar 3 o más iguales, encadena combos y sube de nivel. Por movimientos o contrarreloj.',
+    [[['✚', 'LS'], 'Mover el cursor'], [['✕'], 'Elegir joya y luego dirección'], [['○'], 'Cancelar'], [['START'], 'Pausa']], 'rjoyasSave',
+    s => [['💎', 'Joyero', 'Haz 2000 puntos.', (s.best || 0) >= 2000], ['🔥', 'Combo', 'Haz un combo x4.', (s.combo || 0) >= 4], ['👑', 'Tesoro', 'Haz 10000 puntos.', (s.best || 0) >= 10000]],
+    s => [{ h: 'Récord', html: `<div class="big2">${s.best || 0}</div><div class="lst" style="margin-top:6px">Mejor combo <b>x${s.combo || 0}</b></div>` }]),
+  NG('rladrillos', 'LADRILLOS PIXEL', 'Ladrillos Pixel', '#41a6f6', 'Arcade · Retro 2D', 'Mueve la pala y rompe todos los ladrillos con la bola. Cápsulas de láser, multibola, pala grande, pegamento y vidas.',
+    [[['LS', '✚'], 'Mover la pala'], [['✕'], 'Lanzar · disparar láser'], [['START'], 'Pausa']], 'rladrillosSave',
+    s => [['🧱', 'Demoledor', 'Llega al nivel 3.', (s.level || 1) >= 3], ['⭐', 'Puntería', 'Haz 5000 puntos.', (s.best || 0) >= 5000], ['🏆', 'Arquitecto', 'Llega al nivel 6.', (s.level || 1) >= 6]],
+    s => [{ h: 'Récord', html: `<div class="big2">${s.best || 0}</div><div class="lst" style="margin-top:6px">Nivel máximo <b>${s.level || 1}</b></div>` }]),
+  NG('rtenis', 'TENIS PIXEL', 'Tenis Pixel', '#a7f070', 'Deportes · Retro 2D', 'Partido a 7 puntos contra la máquina. Golpea con el borde de la pala para cambiar el ángulo, da efecto al moverte y remata con ✕.',
+    [[['LS', '✚'], 'Subir y bajar'], [['✕', '□'], 'Sacar · remate'], [['START'], 'Pausa']], 'rtenisSave',
+    s => [['🎾', 'Primer partido', 'Juega un partido.', (s.games || 0) > 0], ['🏆', 'Campeón', 'Gana un partido.', (s.wins || 0) > 0], ['🔁', 'Peloteo', 'Haz un peloteo de 20.', (s.best || 0) >= 20]],
+    s => [{ h: 'Partidos', html: `<div class="big2">${s.wins || 0} 🏆</div><div class="lst" style="margin-top:6px">Peloteo récord <b>${s.best || 0}</b></div>` }]),
+  NG('rtorres', 'TORRES PIXEL', 'Torres Pixel', '#ffcd75', 'Estrategia · Retro 2D', 'Los monstruos siguen el camino hasta tu castillo: pon torres de flechas, cañones y hielo, mejóralas y aguanta 20 oleadas.',
+    [[['LS', '✚'], 'Mover el cursor'], [['L1', 'R1'], 'Elegir torre'], [['✕'], 'Poner / mejorar'], [['□'], 'Vender'], [['○'], 'Siguiente oleada'], [['START'], 'Pausa']], 'rtorresSave',
+    s => [['🏰', 'Defensor', 'Llega a la oleada 5.', (s.best || 0) >= 5], ['🛡️', 'Muralla', 'Llega a la oleada 12.', (s.best || 0) >= 12], ['👑', 'Castillo salvado', 'Aguanta las 20 oleadas.', (s.wins || 0) > 0]],
+    s => [{ h: 'Mejor oleada', html: `<div class="big2">${s.best || 0}/20</div><div class="lst" style="margin-top:6px">Victorias <b>${s.wins || 0}</b></div>` }]),
+  NG('rminero', 'MINERO PIXEL', 'Minero Pixel', '#ffcd75', 'Aventura · Retro 2D', 'Excava hacia abajo con tu máquina, coge carbón, hierro, oro, diamantes y rubíes, véndelos en la tienda y mejora el taladro, el depósito y la mochila.',
+    [[['LS', '✚'], 'Moverse y excavar'], [['↑', '✕'], 'Volar'], [['START'], 'Pausa']], 'rmineroSave',
+    s => [['⛏️', 'Bajo tierra', 'Baja 50 metros.', (s.depth || 0) >= 50], ['💰', 'Rico', 'Junta $2000.', (s.best || 0) >= 2000], ['💎', 'Al centro', 'Baja 150 metros.', (s.depth || 0) >= 150]],
+    s => [{ h: 'Tu mina', html: `<div class="big2">$${s.money || 0}</div><div class="lst" style="margin-top:6px">Más hondo <b>${s.depth || 0} m</b></div>` }]),
+  NG('rninja', 'NINJA PIXEL', 'Ninja Pixel', '#ff77a8', 'Plataformas · Retro 2D', 'Plataformas de precisión: salta entre paredes, esquiva pinchos, usa el impulso en el aire y llega a la puerta. Coge la estrella de cada nivel.',
+    [[['LS', '✚'], 'Moverse'], [['✕', '△'], 'Saltar · salto de pared'], [['□', 'R1'], 'Impulso'], [['START'], 'Pausa']], 'rninjaSave',
+    s => [['🥷', 'Aprendiz', 'Supera el nivel 1.', (s.level || 0) >= 1], ['⭐', 'Estrellas', 'Coge 3 estrellas.', Object.keys(s.stars || {}).length >= 3], ['🏯', 'Maestro', 'Supera todos los niveles.', (s.level || 0) >= 4 && !!(s.best || {})[4]]],
+    s => [{ h: 'Progreso', html: `<div class="big2">Nivel ${(s.level || 0) + 1}</div><div class="lst" style="margin-top:6px">Estrellas <b>${Object.keys(s.stars || {}).length}</b></div>` }]),
+  NG('rpesca', 'PESCA PIXEL', 'Pesca Pixel', '#41a6f6', 'Relajado · Retro 2D', 'Dos minutos para pescar todo lo que puedas: baja el anzuelo, engancha peces y recógelos sin que se rompa el sedal. Los más hondos valen más.',
+    [[['LS'], 'Mover la barca y el anzuelo'], [['✕', 'R2'], 'Recoger el sedal'], [['START'], 'Pausa']], 'rpescaSave',
+    s => [['🎣', 'Primera pieza', 'Pesca un pez.', (s.total || 0) > 0], ['🐟', 'Coleccionista', 'Pesca 4 especies distintas.', Object.keys(s.kinds || {}).length >= 4], ['✨', 'Pez dorado', 'Pesca el pez dorado.', !!(s.kinds || {})[5]]],
+    s => [{ h: 'Récord', html: `<div class="big2">${s.best || 0}</div><div class="lst" style="margin-top:6px">Peces <b>${s.total || 0}</b></div>` }]),
+  NG('rcometas', 'COMETAS PIXEL', 'Cometas Pixel', '#73eff7', 'Shooter · Retro 2D', 'Pilota una nave que gira en el espacio y rompe los cometas: los grandes se parten en trozos más pequeños. Cuidado con el platillo.',
+    [[['LS'], 'Girar · acelerar'], [['R2', 'L1'], 'Propulsor'], [['✕', 'R1'], 'Disparar'], [['△'], 'Hiperespacio'], [['START'], 'Pausa']], 'rcometasSave',
+    s => [['☄️', 'Rompecometas', 'Haz 5000 puntos.', (s.best || 0) >= 5000], ['🛸', 'Oleada 5', 'Llega a la oleada 5.', (s.wave || 0) >= 5], ['🌌', 'Leyenda', 'Haz 30000 puntos.', (s.best || 0) >= 30000]],
+    s => [{ h: 'Récord', html: `<div class="big2">${s.best || 0}</div><div class="lst" style="margin-top:6px">Mejor oleada <b>${s.wave || 0}</b></div>` }]),
+  NG('ralas', 'ALAS PIXEL', 'Alas Pixel', '#ffcd75', 'Arcade · Retro 2D', 'Aletea para pasar entre las columnas sin chocar. Cada vez va más rápido y el hueco es más pequeño. Consigue medallas de bronce, plata y oro.',
+    [[['✕', '□', '△'], 'Aletear'], [['START'], 'Pausa']], 'ralasSave',
+    s => [['🥉', 'Bronce', 'Haz 10 puntos.', (s.best || 0) >= 10], ['🥈', 'Plata', 'Haz 20 puntos.', (s.best || 0) >= 20], ['🥇', 'Oro', 'Haz 40 puntos.', (s.best || 0) >= 40]],
+    s => [{ h: 'Récord', html: `<div class="big2">${s.best || 0}</div><div class="lst" style="margin-top:6px">Medallas <b>${s.medals || 0}</b></div>` }]),
 ];
 RETRO.forEach(g => g.size = '1 MB');
 if (NOVA_LITE) {
@@ -640,6 +680,11 @@ if (NOVA_LITE) {
   CATALOG.forEach(g => { if (g.id !== 'pulso') g.classic = true; });
   const pul = CATALOG.find(g => g.id === 'pulso'); if (pul) { pul.classic = false; CATALOG.splice(CATALOG.indexOf(pul), 1); }
   CATALOG.unshift(...RETRO, ...(pul ? [pul] : []));
+  if (NOVA_OS) {   // NOVA OS (el portátil): fuera todos los juegos 3D, solo quedan los 2D
+    const ok = new Set([...RETRO.map(g => g.id), 'pulso', 'gravedad', 'laberinto']);
+    for (let i = CATALOG.length - 1; i >= 0; i--) if (!ok.has(CATALOG[i].id)) CATALOG.splice(i, 1);
+    CATALOG.forEach(g => { g.classic = false; });
+  }
 } else CATALOG.splice(3, 0, ...RETRO);
 const SOON_SLOTS = 2;
 
@@ -654,6 +699,8 @@ if (!cfg.nova2d) { cfg.nova2d = true; if (!cfg.owned.includes('policia')) cfg.ow
 if (!cfg.turboMain) { cfg.turboMain = true; if (!cfg.owned.includes('turbo')) cfg.owned.push('turbo'); }
 if (!cfg.tonyMain) { cfg.tonyMain = true; if (!cfg.owned.includes('tony')) cfg.owned.push('tony'); }
 if (!cfg.retro1) { cfg.retro1 = true; for (const id of ['rciudad', 'risla', 'rturbo', 'raventura', 'rgalaxia', 'rzombis', 'pulso']) if (!cfg.owned.includes(id)) cfg.owned.push(id); }
+if (NOVA_OS && !cfg.os2d) { cfg.os2d = true; for (const id of ['gravedad', 'laberinto']) if (!cfg.owned.includes(id)) cfg.owned.push(id); }
+if (!cfg.retro3) { cfg.retro3 = true; for (const id of ['rserpiente', 'rjoyas', 'rladrillos', 'rtenis', 'rtorres', 'rminero', 'rninja', 'rpesca', 'rcometas', 'ralas']) if (!cfg.owned.includes(id)) cfg.owned.push(id); }
 if (!cfg.retro2) { cfg.retro2 = true; for (const id of ['rgol', 'rpunos', 'rbombas']) if (!cfg.owned.includes(id)) cfg.owned.push(id); }
 if (!cfg.novaGames5) { cfg.novaGames5 = true; for (const id of ['orbita', 'torre', 'gol', 'descenso', 'choque']) if (!cfg.owned.includes(id)) cfg.owned.push(id); }
 const store = () => { try { localStorage.setItem('novaConsola', JSON.stringify(cfg)); } catch (e) {} };
@@ -792,7 +839,7 @@ function symOf(p, i) { const t = isStd(p) ? SYM_STD : SYM_GEN; const k = Object.
 // ================== NAVEGACIÓN ==================
 let screen = 'boot', running = null, rowSel = 0, zone = 'row', lock = 0, rep = 0, focusEl = null, backTo = [];
 const PANELS = ['boot', 'user', 'home', 'conn', 'lib', 'store', 'sdet', 'tros', 'ctls', 'sets', 'musp', 'clas', 'myg'];
-const items = () => [...owned().filter(g => !g.classic).map(g => ({ type: 'game', g })), { type: 'shop' }, { type: 'mine' }, { type: 'classic' }, { type: 'lib' }, ...(NOVA_OS ? [{ type: 'conn' }] : []), { type: 'set' }];
+const items = () => [...owned().filter(g => !g.classic).map(g => ({ type: 'game', g })), { type: 'shop' }, { type: 'mine' }, ...(CATALOG.some(g => g.classic) ? [{ type: 'classic' }] : []), { type: 'lib' }, ...(NOVA_OS ? [{ type: 'conn' }] : []), { type: 'set' }];
 function show(id) { for (const s of PANELS) $(s).classList.toggle('on', s === id); screen = id; musicLevel(); document.querySelectorAll('#top .tab').forEach(t => t.classList.remove('sel')); }
 function openPanel(id, render) { if (screen !== id && PANELS.includes(screen) && screen !== 'boot' && screen !== 'user') backTo.push(screen); show(id); render && render(); }
 function setF(el) { document.querySelectorAll('.f').forEach(e => e.classList.remove('f')); focusEl = el; if (el) { el.classList.add('f'); el.scrollIntoView && el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }
@@ -1132,6 +1179,7 @@ $('sMus').onclick = () => { cfg.mus = !cfg.mus; store(); updSettings(); musicLev
 $('sFull').onclick = () => { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch (e) {} };
 $('sCol').onclick = () => { cfg.col = (cfg.col + 1) % COLS.length; store(); updSettings(); meUpd(); };
 $('sName').onclick = () => { const n = prompt('Nombre del jugador:', cfg.name); if (n && n.trim()) { cfg.name = n.trim().slice(0, 16); if (who !== 'Invitado') who = cfg.name; store(); updSettings(); meUpd(); } };
+if (!CATALOG.some(g => g.classic)) $('tabClassic').style.display = 'none';
 $('tabHome').onclick = goHome; $('tabLib').onclick = () => { openPanel('lib', renderLib); }; $('tabStore').onclick = openStore; $('tabClassic').onclick = () => openClassics();
 $('icoSet').onclick = openSettings; $('icoTro').onclick = () => { const g = items()[rowSel].g || owned()[0]; openTrophies(g); };
 $('icoOff').onclick = () => { if (NOVA_OS) { sfx.back(); if (running) closeGame(true); setTimeout(() => { fetch('/__nova/apagar').catch(() => {}); }, 300); return; } if (location.protocol === 'file:' || location.port === '47821') { sfx.back(); if (running) closeGame(true); setTimeout(() => { try { window.close(); } catch (e) {} }, 300); return; } sfx.back(); if (running) closeGame(true); show('boot'); $('boot').classList.remove('go'); setTimeout(() => $('boot').classList.add('go'), 400); };
@@ -1332,6 +1380,32 @@ async function updStart() {
 function updReload() { fetch('/index.html', { cache: 'no-store' }).then(r => { if (r.ok) location.reload(); else throw 0; }).catch(() => setTimeout(updReload, 1500)); }
 if (NOVA_OS) { setTimeout(updCheck, 20000); setInterval(updCheck, 30 * 60000); }
 fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(v => { v = (v || '').trim(); if (/^\d+$/.test(v)) $('verTag').textContent = (NOVA_OS ? 'NOVA OS' : 'NOVA') + ' · versión ' + v; }).catch(() => {});
+// ===== Juegos desde un pendrive (NOVA OS): al meterlo se copian solos y aparecen aquí =====
+const USBG = { n: -1, ids: new Set(), msg: '' };
+function usbGame(m) {
+  const id = 'usb-' + m.slug, base = '/juegos-usb/' + encodeURIComponent(m.slug) + '/', cov = m.portada ? base + encodeURIComponent(m.portada) : '';
+  return { id, title: m.titulo.toUpperCase(), short: m.titulo, file: base + 'index.html', cover: cov, tile: cov, tcol: '#7fd0ff', genre: 'Del pendrive', players: '1 jugador', price: 0, size: 'En el portátil', usb: true, selfPad: true,
+    desc: 'Juego copiado desde un pendrive. Se queda guardado en la consola aunque quites el pendrive.',
+    controls: () => [[['LS', '✚'], 'Teclas W A S D y flechas'], [['RS'], 'Mover el ratón'], [['✕'], 'Espacio'], [['R2', 'R1'], 'Clic'], [['L2'], 'Clic derecho'], [['□'], 'E'], [['△'], 'Q'], [['○'], 'F'], [['L1'], 'Mayús'], [['START'], 'Escape']],
+    trophies: () => genTro(id), cards: () => [{ h: 'Del pendrive', html: `<div class="big2">💾</div><div class="lst" style="margin-top:6px">Tiempo <b>${playTime(id)}</b></div>` }] };
+}
+async function usbPoll() {
+  let e; try { e = await (await fetch('/__nova/usb', { cache: 'no-store' })).json(); } catch (x) { return; }
+  if (e.estado === 'leyendo' && USBG.msg !== e.msg) { USBG.msg = e.msg; toast('💾', 'Pendrive detectado', e.msg || 'Buscando juegos…'); }
+  let cambio = false;
+  for (const m of e.juegos || []) {
+    const g = usbGame(m); if (USBG.ids.has(g.id)) continue;
+    USBG.ids.add(g.id); CATALOG.unshift(g); if (!cfg.owned.includes(g.id)) cfg.owned.push(g.id); cambio = true;
+  }
+  if (USBG.n >= 0 && e.n !== USBG.n) {   // acaba de leer un pendrive
+    const nv = e.nuevos || []; USBG.msg = '';
+    if (nv.length) { sfx.trophy(); toast('💾', nv.length === 1 ? '¡Juego nuevo: ' + nv[0].titulo + '!' : `¡${nv.length} juegos nuevos!`, 'Ya están en tu biblioteca. Puedes quitar el pendrive.'); rowSel = 0; }
+    else toast('💾', 'Pendrive leído', 'No había juegos HTML (una carpeta con index.html, un .html o un .zip).');
+  }
+  USBG.n = e.n;
+  if (cambio) { store(); if (screen === 'home') renderRow(); }
+}
+if (NOVA_OS) { usbPoll(); setInterval(usbPoll, 3000); }
 let lastT = performance.now(), troT = 0, tickOdd = false;
 function tick() {
   requestAnimationFrame(tick);

@@ -805,10 +805,10 @@ window.pulsoResume=()=>{if(A.ctx&&A.ctx.state==='suspended')A.ctx.resume();if(ME
 
 /* ---------- bucle ---------- */
 let last=performance.now();
-let pOdd=false;
+let pLast=0;
 function frame(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;T+=dt;
  if(scene==='play')updPlay(dt);else if(MENUS.includes(scene))updDemo(dt);updFx(scene==='pause'?0:dt);
- if(!(window.NOVA_LITE&&(pOdd=!pOdd)&&scene!=='editor')){/* en el portátil se dibuja a 30 por segundo (la física sigue a 60) */
+ if(!(window.NOVA_LITE&&now-pLast<24&&scene!=='editor')){pLast=now;/* en el portátil se dibuja a 30 por segundo (la física sigue a 60) */
  if(scene==='editor')drawEditor();else if(scene==='play'||scene==='pause'||scene==='win')drawPlay();else drawDemo();}
  if(scene==='custom')drawPreview();requestAnimationFrame(frame)}
 if(/(^|\.)github\.io$/.test(location.hostname))$('#lApk').hidden=false;

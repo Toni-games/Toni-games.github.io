@@ -28,7 +28,7 @@
   // Si el ordenador no llega a 60, dibuja a 30 fijos (más suave que 40 a trompicones); el juego sigue calculando a 60.
   // SELECT muestra/oculta el contador: FPS · ms de cálculo · ms de dibujo · modo 30/60.
   R.loop = function (update, draw) {
-    const STEP = 1 / 60; let acc = 0, last = performance.now(), fc = 0, ft = 0, odd = false, slow = 0, fast = 0, msU = 0, msD = 0, dc = 0;
+    const STEP = 1 / 60; let acc = 0, last = performance.now(), fc = 0, ft = 0, odd = false, slow = 0, fast = 0, msU = 0, msD = 0, dc = 0, lastDraw = 0;
     function f(now) {
       requestAnimationFrame(f);
       let d = (now - last) / 1000; last = now; if (d > 0.25) d = 0.25; acc += d;
@@ -51,7 +51,8 @@
         if (R.lite) R.half = true;
         else if (!R.half) { slow = R.fps < 50 && msU + msD > 11 ? slow + 1 : 0; if (slow >= 2) { R.half = true; slow = 0; } }
         else { fast = (msU + msD) < 6 || R.drawFps < 24 ? fast + 1 : 0; if (fast >= 4) { R.half = false; fast = 0; } } }
-      odd = !odd; if ((R.half || R.dbgHalf) && odd) return; if (R.dbgNoDraw) return;
+      // 30 imágenes/s como mucho, pero por tiempo: si el ordenador ya va lento se dibuja cada fotograma (sin saltos)
+      if ((R.half || R.dbgHalf) && now - lastDraw < 24) return; lastDraw = now; if (R.dbgNoDraw) return;
       R.ctx.setTransform(1, 0, 0, 1, 0, 0);
       draw(); dc++;
       msD = msD * 0.9 + (performance.now() - t1) * 0.1;

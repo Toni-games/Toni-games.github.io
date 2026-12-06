@@ -292,9 +292,117 @@ def actualizar_ya():
         UPD['busy'] = False
 
 
+# ---------------- juegos desde un pendrive ----------------
+JU = '/opt/nova/juegos-usb'
+USB = {'estado': 'nada', 'msg': '', 'n': 0, 'nuevos': [], 'visto': set()}
+MG_PAD = '{"look":"mouse","lookSpeed":850,"move":"both","back":"Escape","btn":{"X":"Space","S":"KeyE","T":"KeyQ","O":"KeyF","R2":"click","R1":"click","L2":"rclick","L1":"ShiftLeft","START":"Escape","L3":"ControlLeft","R3":"KeyR"}}'
+
+def slug(t):
+    import re, unicodedata
+    t = unicodedata.normalize('NFKD', t).encode('ascii', 'ignore').decode().lower()
+    return re.sub(r'[^a-z0-9]+', '-', t).strip('-')[:40] or 'juego'
+
+def titulo_de(html, defecto):
+    import re
+    m = re.search(r'<title[^>]*>(.*?)</title>', html or '', re.I | re.S)
+    t = (m.group(1).strip() if m else '') or defecto
+    return re.sub(r'\s+', ' ', t)[:40]
+
+def juegos_usb():
+    out = []
+    for d in sorted(glob.glob(JU + '/*/meta.json')):
+        try: out.append(json.load(open(d)))
+        except Exception: pass
+    return out
+
+def guardar_juego(nombre, origen_dir=None, html_file=None, zipf=None):
+    tmp = JU + '/.nuevo'; shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp)
+    if origen_dir:
+        def ign(d, fs): return [f for f in fs if os.path.isfile(os.path.join(d, f)) and os.path.getsize(os.path.join(d, f)) > 300 * 1048576]
+        shutil.copytree(origen_dir, tmp + '/j', ignore=ign); raiz = tmp + '/j'
+    elif html_file:
+        os.makedirs(tmp + '/j'); shutil.copyfile(html_file, tmp + '/j/index.html'); raiz = tmp + '/j'
+    else:
+        with zipfile.ZipFile(zipf) as z: z.extractall(tmp + '/z')
+        idx = sorted(glob.glob(tmp + '/z/**/index.html', recursive=True), key=len) or sorted(glob.glob(tmp + '/z/**/*.html', recursive=True), key=len)
+        if not idx: shutil.rmtree(tmp, ignore_errors=True); return None
+        raiz = os.path.dirname(idx[0])
+        if not os.path.exists(raiz + '/index.html'): os.rename(idx[0], raiz + '/index.html')
+    html = leer(raiz + '/index.html'); t = titulo_de(html, nombre); sl = slug(nombre)
+    dest = JU + '/' + sl; shutil.rmtree(dest, ignore_errors=True); os.rename(raiz, dest); shutil.rmtree(tmp, ignore_errors=True)
+    portada = next((os.path.basename(f) for f in glob.glob(dest + '/*') if os.path.basename(f).lower().split('.')[0] in ('cover', 'portada', 'icon', 'icono', 'logo') and f.lower().endswith(('.jpg', '.jpeg', '.png', '.webp'))), '')
+    meta = {'slug': sl, 'titulo': t, 'portada': portada, 'fecha': int(time.time())}
+    json.dump(meta, open(dest + '/meta.json', 'w')); return meta
+
+def leer_pendrive(dev):
+    mnt = '/run/nova-usb/' + os.path.basename(dev); os.makedirs(mnt, exist_ok=True)
+    USB.update(estado='leyendo', msg='Leyendo el pendrive…')
+    if subprocess.run(['mount', '-o', 'ro', dev, mnt], capture_output=True).returncode != 0:
+        USB.update(estado='nada', msg=''); return
+    nuevos = []
+    try:
+        cand = []
+        for base in [mnt] + [d for d in glob.glob(mnt + '/*') if os.path.isdir(d)]:
+            for e in sorted(os.listdir(base)):
+                p = os.path.join(base, e); low = e.lower()
+                if e.startswith('.') or low in ('system volume information', '$recycle.bin'): continue
+                if os.path.isdir(p) and os.path.exists(p + '/index.html'): cand.append(('dir', p, e))
+                elif os.path.isfile(p) and low.endswith(('.html', '.htm')) and base == mnt and low != 'index.html': cand.append(('html', p, e.rsplit('.', 1)[0]))
+                elif os.path.isfile(p) and low.endswith('.zip') and os.path.getsize(p) < 500 * 1048576: cand.append(('zip', p, e[:-4]))
+            if os.path.exists(mnt + '/index.html'): cand.append(('dir', mnt, 'Juego del pendrive'))
+        vistos = set()
+        for k, p, n in cand[:30]:
+            if p in vistos: continue
+            vistos.add(p); USB['msg'] = 'Copiando «%s»…' % n
+            try:
+                m = guardar_juego(n, origen_dir=p if k == 'dir' else None, html_file=p if k == 'html' else None, zipf=p if k == 'zip' else None)
+                if m: nuevos.append(m)
+            except Exception: pass
+    finally:
+        subprocess.run(['umount', mnt], capture_output=True)
+    USB['n'] += 1; USB.update(estado='listo', nuevos=nuevos, msg='')
+
+def vigilar_usb():
+    os.makedirs(JU, exist_ok=True)
+    root = os.path.basename(os.path.realpath([l.split()[0] for l in leer('/proc/mounts').splitlines() if l.split()[1] == '/'][0])) if leer('/proc/mounts') else ''
+    while True:
+        try:
+            for b in glob.glob('/sys/block/sd*'):
+                name = os.path.basename(b)
+                if root.startswith(name): continue
+                if leer(b + '/removable').strip() != '1' and '/usb' not in os.path.realpath(b): continue
+                parts = sorted(glob.glob(b + '/' + name + '[0-9]*')) or [b]
+                for pt in parts:
+                    dev = '/dev/' + os.path.basename(pt); clave = dev + ':' + leer(pt + '/size').strip()
+                    if clave in USB['visto'] or leer(pt + '/size').strip() in ('', '0'): continue
+                    USB['visto'].add(clave); leer_pendrive(dev)
+            # si se quita el pendrive, se olvida para poder volver a leerlo al meterlo otra vez
+            USB['visto'] = set(c for c in USB['visto'] if os.path.exists('/sys/class/block/' + os.path.basename(c.split(':')[0])))
+        except Exception: pass
+        time.sleep(3)
+
+threading.Thread(target=vigilar_usb, daemon=True).start()
+
+
 # ---------------- servidor de la consola (solo dentro del portátil) ----------------
 class H(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k): super().__init__(*a, directory=APP, **k)
+    def translate_path(self, path):
+        if path.startswith('/juegos-usb/'):
+            rel = urllib.parse.unquote(path.split('?')[0][len('/juegos-usb/'):])
+            p = os.path.normpath(os.path.join(JU, rel))
+            return p if p.startswith(JU) else JU
+        return super().translate_path(path)
+    def juego_usb_html(self):
+        p = self.translate_path(self.path)
+        if os.path.isdir(p): p = os.path.join(p, 'index.html')
+        if not (p.lower().endswith(('.html', '.htm')) and os.path.isfile(p)): return False
+        h = leer(p); inj = '<script src="/games/nova-audio.js"></script>'
+        tail = '<script src="/games/nova-pad.js"></script><script>try{NovaPad.adapt(%s)}catch(e){}</script>' % MG_PAD
+        import re
+        h = re.sub(r'<head[^>]*>', lambda m: m.group(0) + inj, h, count=1, flags=re.I) if re.search(r'<head[^>]*>', h, re.I) else inj + h
+        i = h.lower().rfind('</body>'); h = h[:i] + tail + h[i:] if i >= 0 else h + tail
+        b = h.encode('utf-8', 'replace'); self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b); return True
     def log_message(self, *a): pass
     def end_headers(self):
         self.send_header('Cache-Control', 'no-store'); super().end_headers()
@@ -310,6 +418,9 @@ class H(http.server.SimpleHTTPRequestHandler):
             self.send_response(204); self.end_headers(); return
         self.send_response(404); self.end_headers()
     def do_GET(self):
+        if self.path.startswith('/juegos-usb/') and self.juego_usb_html(): return
+        if self.path.startswith('/__nova/usb'):
+            return self.json({'estado': USB['estado'], 'msg': USB['msg'], 'n': USB['n'], 'nuevos': USB['nuevos'], 'juegos': juegos_usb()})
         if self.path.startswith('/__nova/opciones'): return self.json(OPC)
         if self.path.startswith('/__nova/update/'):
             a = self.path[15:].split('?')[0]
