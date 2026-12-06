@@ -33,12 +33,6 @@ button{background:#2a3c78;color:#fff;border:0;border-radius:8px;padding:9px 14px
       <div class="c"><h3>Arranque</h3><div class="big" id="arr">–</div><div class="sub" id="arrS"></div></div>
       <div class="c"><h3>Sistema</h3><div class="big" id="ver">–</div><div class="sub" id="up"></div></div>
     </div>
-    <div class="c" style="margin-top:12px"><h3>Pruebas de rendimiento (juegos retro, se aplican al momento)</h3>
-      <label>Tamaño en pantalla <select id="o_escala" onchange="opc()"><option value="">Pantalla completa</option><option value="2">Mediano (x2)</option><option value="1">Pequeño (x1)</option></select></label> &nbsp;
-      <label>Consola detrás <select id="o_fondo" onchange="opc()"><option value="">Normal</option><option value="ocultar">Ocultar mientras juegas</option></select></label> &nbsp;
-      <label>FPS <select id="o_fps30" onchange="opc()"><option value="">Automático</option><option value="1">30 fijos</option></select></label> &nbsp;
-      <label>Escalado <select id="o_suave" onchange="opc()"><option value="">Píxeles nítidos</option><option value="1">Suave</option></select></label>
-    </div>
     <details open><summary>Lo que más gasta ahora mismo</summary><pre id="ps"></pre></details>
     <details><summary>Lo que más tarda al encender</summary><pre id="lb"></pre></details>
     <details><summary>Registro de Chromium (la consola)</summary><pre id="lc"></pre></details>
@@ -91,7 +85,6 @@ function copiar() {
   if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(ok);
   else { const a = document.createElement('textarea'); a.value = txt; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); ok(); }
 }
-async function opc() { const p = ['escala', 'fondo', 'fps30', 'suave'].map(k => k + '=' + encodeURIComponent($('o_' + k).value)).join('&'); try { const o = await pedir('/opciones?' + p); $('msg').textContent = 'Opciones: ' + JSON.stringify(o); } catch (e) {} }
 async function accion(a, q) { if (!confirm(q)) return; try { await pedir('/accion?a=' + a); $('msg').textContent = 'Hecho: ' + a; } catch (e) { $('msg').textContent = 'No se pudo.'; } }
 if (PIN) tick(); else $('info').textContent = 'Escribe el PIN';
 </script></body></html>

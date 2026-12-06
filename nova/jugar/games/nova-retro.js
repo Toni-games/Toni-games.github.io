@@ -16,20 +16,15 @@
     document.head.appendChild(st);
     const c = R.canvas = document.createElement('canvas'); c.id = 'rc'; c.width = R.W; c.height = R.H; document.body.appendChild(c);
     R.ctx = c.getContext('2d', { alpha: false }); R.ctx.imageSmoothingEnabled = false;
-    const fit = () => { let s = Math.min(innerWidth / R.W, innerHeight / R.H); if (R.opc.escala > 0) s = Math.min(s, +R.opc.escala); const w = Math.floor(R.W * s), h = Math.floor(R.H * s); c.style.width = w + 'px'; c.style.height = h + 'px'; c.style.left = ((innerWidth - w) >> 1) + 'px'; c.style.top = ((innerHeight - h) >> 1) + 'px'; };
+    const fit = () => { let s = Math.min(innerWidth / R.W, innerHeight / R.H); const w = Math.floor(R.W * s), h = Math.floor(R.H * s); c.style.width = w + 'px'; c.style.height = h + 'px'; c.style.left = ((innerWidth - w) >> 1) + 'px'; c.style.top = ((innerHeight - h) >> 1) + 'px'; };
     addEventListener('resize', fit); fit();
     R.showFps = /[?&]fps=1/.test(location.search); try { if (localStorage.getItem('novaFps') === '1') R.showFps = true; } catch (e) {}
     return R.ctx;
   };
 
   // ---------- Bucle a 60 pasos por segundo ----------
-  R.fps = 60; R.half = false; R.opc = {};
-  // Pruebas de rendimiento desde NOVA Connect (el portátil guarda las opciones en su servidor)
-  R.aplicarOpc = function (o) {
-    const prev = JSON.stringify(R.opc); R.opc = o || {}; if (JSON.stringify(R.opc) === prev) return;
-    const c = R.canvas; if (c) { c.style.imageRendering = R.opc.suave === '1' ? 'auto' : 'pixelated'; dispatchEvent(new Event('resize')); }
-  };
-  if (location.port === '8080') { const leer = () => fetch('/__nova/opciones', { cache: 'no-store' }).then(r => r.json()).then(R.aplicarOpc).catch(() => {}); leer(); setInterval(leer, 1500); }
+  R.fps = 60; R.half = false;
+
   // Si el ordenador no llega a 60, dibuja a 30 fijos (más suave que 40 a trompicones); el juego sigue calculando a 60.
   // SELECT muestra/oculta el contador: FPS · ms de cálculo · ms de dibujo · modo 30/60.
   R.loop = function (update, draw) {
@@ -55,7 +50,7 @@
         // decide el modo: lento 2 s seguidos -> 30; con mucho margen 4 s -> 60
         if (!R.half) { slow = R.fps < 50 && msU + msD > 11 ? slow + 1 : 0; if (slow >= 2) { R.half = true; slow = 0; } }
         else { fast = (msU + msD) < 6 || R.drawFps < 24 ? fast + 1 : 0; if (fast >= 4) { R.half = false; fast = 0; } } }
-      odd = !odd; if ((R.half || R.opc.fps30 === '1') && odd) return;
+      odd = !odd; if (R.half && odd) return;
       R.ctx.setTransform(1, 0, 0, 1, 0, 0);
       draw(); dc++;
       msD = msD * 0.9 + (performance.now() - t1) * 0.1;
