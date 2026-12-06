@@ -289,6 +289,8 @@ html.lite *, html.lite *::before, html.lite *::after { backdrop-filter: none !im
   <div class="set"><button class="srow" id="mgUp"><span>＋ Subir juegos HTML</span><span class="v">›</span></button><input type="file" id="mgFile" accept=".html,.htm,text/html" multiple hidden></div>
   <div class="grid" id="mgGrid" style="margin-top:22px"></div></div>
 <div id="mp" class="scr panel"><h1>🌐 Multijugador</h1><p class="hint">Juega con un amigo en otro ordenador o en otra consola NOVA, por internet. Uno crea la partida y el otro se une con el código de 4 números.</p><div id="mpBox"></div></div>
+<div id="pnt" class="scr panel"><h1>📺 Pantalla</h1><p class="hint">Mira la pantalla de otra consola NOVA en esta, o enseña la tuya en otra. Solo hace falta un código de 4 números.</p><div id="pntBox"></div></div>
+<div id="pv" style="display:none;position:fixed;inset:0;z-index:99999;background:#000;cursor:pointer"><video id="pvVid" autoplay playsinline style="width:100%;height:100%;object-fit:contain"></video><div id="pvMsg" style="position:absolute;left:0;right:0;top:44%;text-align:center;color:#fff;font:600 26px system-ui">Conectando…</div><div id="pvTip" style="position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:#000a;color:#fff;padding:8px 18px;border-radius:20px;font:15px system-ui;transition:opacity .6s"></div></div>
 <div id="conn" class="scr panel"><h1>NOVA Connect</h1><p class="hint">Mira los datos de este portátil desde otro ordenador de tu wifi, sin cables.</p>
 <div id="connBox" style="display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap;margin-top:10px">
 <div style="flex:1;min-width:320px"><div id="connEst" style="font-size:22px;font-weight:800;margin-bottom:12px">Desactivado</div>
@@ -844,15 +846,15 @@ function symOf(p, i) { const t = isStd(p) ? SYM_STD : SYM_GEN; const k = Object.
 
 // ================== NAVEGACIÓN ==================
 let screen = 'boot', running = null, rowSel = 0, zone = 'row', lock = 0, rep = 0, focusEl = null, backTo = [];
-const PANELS = ['boot', 'user', 'home', 'mp', 'conn', 'lib', 'store', 'sdet', 'tros', 'ctls', 'sets', 'musp', 'clas', 'myg'];
-const items = () => [...owned().filter(g => !g.classic).map(g => ({ type: 'game', g })), { type: 'shop' }, { type: 'mp' }, { type: 'mine' }, ...(CATALOG.some(g => g.classic) ? [{ type: 'classic' }] : []), { type: 'lib' }, ...(NOVA_OS ? [{ type: 'conn' }] : []), { type: 'set' }];
+const PANELS = ['boot', 'user', 'home', 'mp', 'pnt', 'conn', 'lib', 'store', 'sdet', 'tros', 'ctls', 'sets', 'musp', 'clas', 'myg'];
+const items = () => [...owned().filter(g => !g.classic).map(g => ({ type: 'game', g })), { type: 'shop' }, { type: 'mp' }, { type: 'pnt' }, { type: 'mine' }, ...(CATALOG.some(g => g.classic) ? [{ type: 'classic' }] : []), { type: 'lib' }, ...(NOVA_OS ? [{ type: 'conn' }] : []), { type: 'set' }];
 function show(id) { for (const s of PANELS) $(s).classList.toggle('on', s === id); screen = id; musicLevel(); document.querySelectorAll('#top .tab').forEach(t => t.classList.remove('sel')); }
 function openPanel(id, render) { if (screen !== id && PANELS.includes(screen) && screen !== 'boot' && screen !== 'user') backTo.push(screen); show(id); render && render(); }
 function setF(el) { document.querySelectorAll('.f').forEach(e => e.classList.remove('f')); focusEl = el; if (el) { el.classList.add('f'); el.scrollIntoView && el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }
 function zoneEls() {
   const q = s => [...document.querySelectorAll(s)].filter(e => e.offsetParent);
   if (screen === 'home') return zone === 'top' ? q('[data-nav="top"]') : zone === 'row' ? q('#row .tile') : zone === 'act' ? q('[data-nav="act"]') : q('#cards .card');
-  if (screen === 'user') return q('.av'); if (screen === 'lib') return q('#libGrid .gcard'); if (screen === 'conn') return q('#connBtn'); if (screen === 'mp') return q('#mpBox button'); if (screen === 'clas') return q('#clasGrid .gcard'); if (screen === 'myg') return q('#mgUp, #mgGrid button'); if (screen === 'store') return q('#storeHero,#storeGrid .gcard');
+  if (screen === 'user') return q('.av'); if (screen === 'lib') return q('#libGrid .gcard'); if (screen === 'conn') return q('#connBtn'); if (screen === 'mp') return q('#mpBox button'); if (screen === 'pnt') return q('#pntBox button'); if (screen === 'clas') return q('#clasGrid .gcard'); if (screen === 'myg') return q('#mgUp, #mgGrid button'); if (screen === 'store') return q('#storeHero,#storeGrid .gcard');
   if (screen === 'sdet') return q('#sdBtns button'); if (screen === 'tros') return q('.tr'); if (screen === 'sets') return q('#sets button.srow'); if (screen === 'musp') return q('#musp button');
   if (screen === 'quick') return q('.qo'); if (screen === 'dl') return q('#dl button'); if (screen === 'upd') return q('#upd button'); if (screen === 'ctls') return [];
   return [];
@@ -876,6 +878,7 @@ function move(dx, dy) {
 }
 function accept() { if (focusEl && focusEl.offsetParent) { sfx.ok(); focusEl.click(); } }
 function back() {
+  if (PV.open) { pvClose(); return; }
   if (screen === 'upd') { if (UPD.preg) updLater(); return; }
   if (capture) { capture = null; updSettings(); return; }
   if (cal) { cal = null; updCal(); return; }
@@ -903,7 +906,7 @@ function renderUser() {
   $('avatars').innerHTML = `<button class="av"><div class="pic" style="background:${COLS[cfg.col]}">${cfg.name[0].toUpperCase()}</div><span>${cfg.name}</span></button><button class="av"><div class="pic" style="background:rgba(255,255,255,.1)">+</div><span>Invitado</span></button>`;
   const avs = document.querySelectorAll('.av'); avs[0].onclick = () => enterHome(cfg.name); avs[1].onclick = () => enterHome('Invitado'); setF(avs[0]);
 }
-function enterHome(n) { who = n; meUpd(); goHome(); checkTrophies(true); dailyGift(); if (NOVA_OS) setTimeout(updCheck, 4000); }
+function enterHome(n) { who = n; meUpd(); goHome(); checkTrophies(true); dailyGift(); if (NOVA_OS) setTimeout(updCheck, 4000); if (cfg.pntAuto && !PS.on) setTimeout(() => psStart(true), 3000); }
 function meUpd() { const pic = $('me').querySelector('.pic'); pic.style.background = who === 'Invitado' ? 'rgba(255,255,255,.15)' : COLS[cfg.col]; pic.textContent = who[0]; $('me').querySelector('span').textContent = who; updWallet(); }
 function dailyGift() { const d = new Date().toDateString(); if (cfg.gift !== d) { cfg.gift = d; store(); updWallet(); if (0) setTimeout(() => toast('🎁', 'Regalo diario: +100 💎', 'Vuelve mañana para otro regalo.'), 1200); } }
 function renderRow() {
@@ -916,6 +919,7 @@ function renderRow() {
     if (it.type === 'classic') return `<button class="tile sys${sel}" style="background:linear-gradient(135deg,#5a3aa0,#1a1a3a)">🕹️<div class="name">Juegos clásicos</div></button>`;
     if (it.type === 'mine') return `<button class="tile sys${sel}" style="background:linear-gradient(135deg,#1f8a5a,#103a2a)">📁<div class="name">Mis juegos HTML</div></button>`;
     if (it.type === 'lib') return `<button class="tile sys${sel}">▦<div class="name">Biblioteca</div></button>`;
+    if (it.type === 'pnt') return `<button class="tile sys${sel}" style="background:linear-gradient(135deg,#1fb6a0,#0b2b40)">📺<div class="name">Pantalla</div></button>`;
     if (it.type === 'mp') return `<button class="tile sys${sel}" style="background:linear-gradient(135deg,#8a3dff,#1a1050)">🌐<div class="name">Multijugador</div></button>`;
     if (it.type === 'conn') return `<button class="tile sys${sel}" style="background:linear-gradient(135deg,#1a6a9a,#0a2040)">📡<div class="name">NOVA Connect</div></button>`;
     return `<button class="tile sys${sel}">⚙️<div class="name">Ajustes</div></button>`;
@@ -944,11 +948,11 @@ function renderHero() {
     $('cards').querySelectorAll('.card').forEach(c => c.onclick = () => openTrophies(g));
   } else {
     setBg('');
-    const t = { classic: ['Juegos clásicos', 'Todos tus juegos de antes: Turbo Total, Escape del Museo, NEOVA, Tony City, Cubiverso, Picaterra y muchos más.'], mine: ['Mis juegos HTML', 'Sube tus propios juegos en HTML y juégalos en NOVA con el mando.'], shop: ['Tienda NOVA', `Consigue juegos nuevos. Tienes gemas 💎 infinitas.`], soon: ['Hueco libre', 'Aquí irá un juego nuevo. Mira la Tienda para conseguir más.'], lib: ['Biblioteca', 'Todos tus juegos instalados.'], mp: ['Multijugador', 'Juega online con un amigo: uno crea la partida y el otro se une con un código de 4 números, desde su ordenador o su consola.'], conn: ['NOVA Connect', 'Mira el procesador, la memoria y los FPS de este portátil desde otro ordenador de tu wifi.'], set: ['Ajustes', 'Mando, sonido, pantalla y perfil.'] }[it.type];
+    const t = { classic: ['Juegos clásicos', 'Todos tus juegos de antes: Turbo Total, Escape del Museo, NEOVA, Tony City, Cubiverso, Picaterra y muchos más.'], pnt: ['Pantalla', 'Mira la pantalla de otra consola NOVA aquí, o enseña la tuya en otro ordenador. Con un código de 4 números.'], mine: ['Mis juegos HTML', 'Sube tus propios juegos en HTML y juégalos en NOVA con el mando.'], shop: ['Tienda NOVA', `Consigue juegos nuevos. Tienes gemas 💎 infinitas.`], soon: ['Hueco libre', 'Aquí irá un juego nuevo. Mira la Tienda para conseguir más.'], lib: ['Biblioteca', 'Todos tus juegos instalados.'], mp: ['Multijugador', 'Juega online con un amigo: uno crea la partida y el otro se une con un código de 4 números, desde su ordenador o su consola.'], conn: ['NOVA Connect', 'Mira el procesador, la memoria y los FPS de este portátil desde otro ordenador de tu wifi.'], set: ['Ajustes', 'Mando, sonido, pantalla y perfil.'] }[it.type];
     $('hTitle').textContent = t[0]; $('hTitle').style.cssText = ''; $('hMeta').innerHTML = ''; $('hDesc').textContent = t[1]; $('hBtns').style.display = 'none'; $('cards').innerHTML = '';
   }
 }
-function activate(it) { if (it.type === 'classic') { openClassics(); return; } if (it.type === 'mine') { openMine(); return; } if (it.type === 'game') launch(it.g); else if (it.type === 'lib') openPanel('lib', renderLib); else if (it.type === 'conn') openPanel('conn', connRefresh); else if (it.type === 'mp') openPanel('mp', mpMain); else if (it.type === 'set') openSettings(); else if (it.type === 'shop') openStore(); else openStore(); }
+function activate(it) { if (it.type === 'classic') { openClassics(); return; } if (it.type === 'mine') { openMine(); return; } if (it.type === 'game') launch(it.g); else if (it.type === 'lib') openPanel('lib', renderLib); else if (it.type === 'conn') openPanel('conn', connRefresh); else if (it.type === 'mp') openPanel('mp', mpMain); else if (it.type === 'pnt') openPanel('pnt', psMain); else if (it.type === 'set') openSettings(); else if (it.type === 'shop') openStore(); else openStore(); }
 
 // ================== BIBLIOTECA, TROFEOS Y CONTROLES ==================
 const gcard = (g, extra) => `<button class="gcard${g.soon ? ' soon' : ''}"><div class="art" style="${g.tile ? `background-image:url('${g.tile}')` : 'background:linear-gradient(135deg,#0a2a4a,#2a0a4a)'}">${g.tile ? `<div class="lg" style="color:${g.tcol}">${g.title}</div>` : `<div class="lg" style="color:${g.tcol};bottom:auto;font-size:30px">${g.title}</div>`}${extra || ''}</div><p>${g.short}</p>`;
@@ -1508,6 +1512,85 @@ async function mpJoin(code) {
     conn.on('close', () => { if (MP.role === 'guest') { try { frameWin().__setStatus('🌐 La partida ha terminado', 'Tu amigo ha salido. Pulsa el botón del menú de NOVA para salir.'); } catch (e) {} mpEnd(); } });
   });
 }
+// ===== PANTALLA: ver la pantalla de otra consola NOVA (o enseñar la tuya) con un código de 4 números =====
+const PS_PREFIX = 'novapantalla-tg-';
+const PS = { peer: null, stream: null, calls: [], code: '', typed: '', on: false };
+const PV = { open: false, peer: null, call: null, code: '' };
+function psBox(html) { $('pntBox').innerHTML = html; const b = $('pntBox').querySelector('button'); if (b) setF(b); }
+function psCode() { if (!/^\d{4}$/.test(cfg.pntCode || '')) { cfg.pntCode = String(1000 + Math.floor(Math.random() * 9000)); store(); } return cfg.pntCode; }
+function psMain() {
+  const big = 'font-size:20px;padding:18px 28px';
+  psBox(`<div style="display:flex;gap:16px;margin-top:14px;flex-wrap:wrap"><button class="srow" id="psVer" style="${big}">📺 Ver otra consola</button><button class="srow" id="psDar" style="${big}">${PS.on ? '⏹ Dejar de compartir' : '📤 Compartir mi pantalla'}</button></div>
+    ${PS.on ? `<p style="margin-top:16px">Compartiendo con el código <b style="font-size:30px;color:#ffcd57;letter-spacing:6px">${PS.code}</b> · ${PS.calls.length ? PS.calls.length + ' viéndola ahora' : 'nadie la está viendo'}</p>` : ''}
+    <button class="srow" id="psAuto" style="margin-top:14px">${cfg.pntAuto ? '✅' : '⬜'} Compartir siempre al encender (código ${psCode()})</button>
+    <p style="opacity:.65;margin-top:14px;font-size:15px">En la consola que quieres ver: <b>Compartir mi pantalla</b>. En la otra: <b>Ver otra consola</b> y escribe el código. Las dos necesitan internet. Para salir de la pantalla: Esc o el botón B.</p>`);
+  $('psVer').onclick = () => { PS.typed = ''; psKeypad(); };
+  $('psDar').onclick = () => { if (PS.on) { psStop(); psMain(); } else psStart(false); };
+  $('psAuto').onclick = () => { cfg.pntAuto = !cfg.pntAuto; store(); psMain(); setF($('psAuto')); if (cfg.pntAuto && !PS.on) psStart(true); };
+}
+async function psCapture() {
+  if (PS.stream && PS.stream.active) return PS.stream;
+  const lite = NOVA_LITE;
+  PS.stream = await navigator.mediaDevices.getDisplayMedia({ video: { width: { ideal: lite ? 640 : 1280 }, height: { ideal: lite ? 360 : 720 }, frameRate: { ideal: lite ? 20 : 30, max: 30 } }, audio: true, preferCurrentTab: true, selfBrowserSurface: 'include', systemAudio: 'exclude', surfaceSwitching: 'exclude' });
+  PS.stream.getVideoTracks()[0].addEventListener('ended', () => { psStop(); toast('📺', 'Pantalla', 'Has dejado de compartir'); if (screen === 'pnt') psMain(); });
+  return PS.stream;
+}
+async function psStart(quiet) {
+  if (!quiet) psBox('<p>Preparando…</p>');
+  try { await psCapture(); } catch (e) { const m = NOVA_OS ? 'Reinicia la consola una vez y vuelve a probar.' : 'Tienes que elegir esta pestaña/ventana y darle a Compartir.'; if (quiet) toast('📺', 'No se pudo compartir la pantalla', m); else { psBox(`<p>No se pudo compartir la pantalla (${e.name || 'error'}).</p><p style="opacity:.7">${m}</p><button class="srow" id="psBack">Volver</button>`); $('psBack').onclick = psMain; } return; }
+  try { await mpLib(); } catch (e) { psStop(); if (!quiet) { psBox('<p>No se pudo cargar la conexión. ¿Hay internet?</p><button class="srow" id="psBack">Volver</button>'); $('psBack').onclick = psMain; } return; }
+  PS.code = psCode(); PS.on = true;
+  const abrir = (tries) => {
+    const peer = PS.peer = new Peer(PS_PREFIX + PS.code, mpOpts());
+    peer.on('open', () => { if (screen === 'pnt') psMain(); else if (!quiet) toast('📺', 'Compartiendo pantalla', 'Código ' + PS.code); });
+    peer.on('connection', conn => conn.on('open', () => {
+      if (!PS.stream) return;
+      const call = peer.call(conn.peer, PS.stream); PS.calls.push(call);
+      try { const snd = call.peerConnection.getSenders().find(x => x.track && x.track.kind === 'video'); if (snd) { const pr = snd.getParameters(); pr.encodings = pr.encodings && pr.encodings.length ? pr.encodings : [{}]; pr.encodings[0].maxBitrate = NOVA_LITE ? 1200000 : 3000000; snd.setParameters(pr).catch(() => {}); } } catch (e) {}
+      const fuera = () => { PS.calls = PS.calls.filter(c => c !== call); if (screen === 'pnt') psMain(); };
+      call.on('close', fuera); conn.on('close', fuera);
+      toast('📺', 'Alguien está viendo tu pantalla', 'Código ' + PS.code); if (screen === 'pnt') psMain();
+    }));
+    peer.on('disconnected', () => { try { if (PS.on) peer.reconnect(); } catch (e) {} });
+    peer.on('error', e => {
+      if (e.type === 'unavailable-id') { try { peer.destroy(); } catch (x) {} if (tries < 8 && PS.on) setTimeout(() => abrir(tries + 1), 4000); return; }   // el servidor aún recuerda el código de antes: esperamos un poco
+      if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type) && PS.on) { try { peer.destroy(); } catch (x) {} setTimeout(() => PS.on && abrir(0), 8000); }
+    });
+  };
+  abrir(0);
+}
+function psStop() { PS.on = false; PS.calls.forEach(c => { try { c.close(); } catch (e) {} }); PS.calls = []; try { PS.peer && PS.peer.destroy(); } catch (e) {} PS.peer = null; if (PS.stream) { PS.stream.getTracks().forEach(t => t.stop()); PS.stream = null; } }
+function psKeypad() {
+  const d = PS.typed.padEnd(4, '·');
+  psBox(`<div style="text-align:center"><p style="opacity:.7;margin:4px">Escribe el código de la otra consola:</p><div style="font-size:72px;font-weight:900;letter-spacing:18px;color:#ffcd57;margin:4px 0 10px">${d}</div>
+    <div style="display:grid;grid-template-columns:repeat(5,64px);gap:8px;justify-content:center">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(n => `<button class="srow" data-n="${n}" style="font-size:26px;justify-content:center">${n}</button>`).join('')}</div>
+    <div style="display:flex;gap:10px;justify-content:center;margin-top:10px"><button class="srow" id="psDel">⌫ Borrar</button><button class="srow" id="psGo" style="background:#1fb6a0">Ver</button><button class="srow" id="psBack">Volver</button></div></div>`);
+  $('pntBox').querySelectorAll('[data-n]').forEach(b => b.onclick = () => { if (PS.typed.length < 4) PS.typed += b.dataset.n; const k = b.dataset.n; psKeypad(); setF($('pntBox').querySelector(`[data-n="${k}"]`)); });
+  $('psDel').onclick = () => { PS.typed = PS.typed.slice(0, -1); psKeypad(); setF($('psDel')); };
+  $('psGo').onclick = () => { if (PS.typed.length === 4) pvOpen(PS.typed); else toast('📺', 'Faltan números', 'El código tiene 4 números'); };
+  $('psBack').onclick = psMain; if (PS.typed.length === 4) setF($('psGo'));
+}
+addEventListener('keydown', e => {
+  if (PV.open) { if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); pvClose(); } else if (e.key === 'f' || e.key === 'F') { try { document.fullscreenElement ? document.exitFullscreen() : $('pv').requestFullscreen(); } catch (x) {} } return; }
+  if (screen !== 'pnt' || !$('pntBox').querySelector('[data-n]')) return;
+  if (/^\d$/.test(e.key) && PS.typed.length < 4) { PS.typed += e.key; psKeypad(); } else if (e.key === 'Backspace' && PS.typed) { e.stopPropagation(); PS.typed = PS.typed.slice(0, -1); psKeypad(); } else if (e.key === 'Enter' && PS.typed.length === 4) { e.preventDefault(); e.stopPropagation(); pvOpen(PS.typed); }
+}, true);
+function pvMsg(t) { $('pvMsg').textContent = t; $('pvMsg').style.display = t ? '' : 'none'; }
+async function pvOpen(code) {
+  if (PS.on && code === PS.code) { toast('📺', 'Ese es tu propio código', 'Escribe el de la otra consola'); return; }
+  PV.open = true; PV.code = code; $('pv').style.display = 'block'; pvMsg('Conectando con la consola ' + code + '…');
+  $('pvTip').textContent = 'Pantalla de la consola ' + code + ' · F: pantalla completa · Esc o B: salir'; $('pvTip').style.opacity = 1; setTimeout(() => { $('pvTip').style.opacity = 0; }, 6000);
+  try { if (ac && ac.state === 'running') ac.suspend(); } catch (e) {}
+  try { await mpLib(); } catch (e) { pvMsg('No se pudo cargar la conexión. ¿Hay internet?'); return; }
+  const peer = PV.peer = new Peer(undefined, mpOpts()), v = $('pvVid');
+  let ok = false; setTimeout(() => { if (PV.open && PV.peer === peer && !ok) pvMsg('No llega la imagen… ¿la otra consola está compartiendo con el código ' + code + '?'); }, 15000);
+  peer.on('call', call => { PV.call = call; call.answer(); call.on('stream', s => { ok = true; v.srcObject = s; v.muted = false; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); $('pvTip').textContent = 'Haz clic para activar el sonido'; $('pvTip').style.opacity = 1; }); }); call.on('close', () => { if (PV.open && PV.peer === peer) pvMsg('La otra consola ha dejado de compartir.'); }); });
+  v.onplaying = () => pvMsg('');
+  peer.on('open', () => { const c = peer.connect(PS_PREFIX + code); c.on('close', () => { if (PV.open && PV.peer === peer) pvMsg('Se ha cortado la conexión.'); }); });
+  peer.on('error', e => { if (PV.peer !== peer) return; pvMsg(e.type === 'peer-unavailable' ? 'No hay ninguna consola compartiendo con el código ' + code + '.' : 'Error de conexión (' + e.type + '). ¿Hay internet?'); });
+}
+$('pv').onclick = () => { const v = $('pvVid'); if (v.muted) { v.muted = false; v.play().catch(() => {}); $('pvTip').style.opacity = 0; } };
+function pvClose() { PV.open = false; try { PV.call && PV.call.close(); } catch (e) {} try { PV.peer && PV.peer.destroy(); } catch (e) {} PV.peer = PV.call = null; const v = $('pvVid'); v.pause(); v.srcObject = null; $('pv').style.display = 'none'; try { document.fullscreenElement && document.exitFullscreen(); } catch (e) {} try { ac && ac.state === 'suspended' && !running && ac.resume(); } catch (e) {} sfx.back(); lock = performance.now() + 300; }
 // ===== NOVA PANTALLA: la consola se ve también en la pantalla de un ordenador de casa =====
 const PNT = { pcs: {}, stream: null, asking: null, no: new Set() };
 async function pntStream() {
@@ -1555,6 +1638,7 @@ function tick() {
   if (NOVA_LITE && ac) { if (inGame && !playKind && ac.state === 'running') ac.suspend(); else if (!inGame && ac.state === 'suspended') ac.resume(); }
   troT -= dt; if (troT <= 0 && screen !== 'boot' && screen !== 'user') { troT = inGame && NOVA_LITE ? 30 : 3; checkTrophies(); store(); }
   readPad();
+  if (PV.open) { if (pad && hit('back')) pvClose(); return; }
   if (!pad || performance.now() < lock || capture || cal) return;
   if (screen === 'boot') { if (hit('any')) bootPress(); return; }
   if (hit('menu') && running) { if (screen === 'game') openQuick(); else if (screen === 'quick') closeQuick(); else if (screen === 'ctls' && ctlFromGame) back(); else resumeGame(); lock = performance.now() + 400; return; }
