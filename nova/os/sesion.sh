@@ -5,15 +5,23 @@ xset s off; xset -dpms; xset s noblank
 xsetroot -solid '#05070f' 2>/dev/null
 command -v feh >/dev/null && { feh -F -Z --hide-pointer -B black /opt/nova/logo.png & LOGO=$!; }
 unclutter -idle 2 -root &
-# sonido: búfer un poco más grande (sin cortes) y sin ajustes raros que puedan dejarlo mudo
-mkdir -p ~/.config/pulse; printf 'default-fragments = 4\ndefault-fragment-size-msec = 25\n' > ~/.config/pulse/daemon.conf
-pulseaudio -k 2>/dev/null; sleep 0.5
-pulseaudio --start --exit-idle-time=-1 2>/dev/null
-if ! pactl info >/dev/null 2>&1; then rm -f ~/.config/pulse/daemon.conf; pulseaudio -k 2>/dev/null; sleep 0.5; pulseaudio --start --exit-idle-time=-1 2>/dev/null; echo "$(date +%T) pulseaudio no arrancaba: config por defecto" >> "$LOG"; fi
-for c in Master PCM Speaker Headphone Front 'Beep'; do amixer -q sset "$c" 90% unmute 2>/dev/null; done
+# D-Bus de la sesión (sin él Chromium da errores y el sonido de systemd no se puede controlar)
+export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+[ -S "$XDG_RUNTIME_DIR/bus" ] && export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+# Sonido: UN solo pulseaudio (antes había dos peleándose por la tarjeta y el sonido iba a una salida "nula")
+mkdir -p ~/.config/pulse; printf 'default-fragments = 4\ndefault-fragment-size-msec = 25\nexit-idle-time = -1\n' > ~/.config/pulse/daemon.conf
+systemctl --user stop pulseaudio.socket pulseaudio.service 2>/dev/null
+pkill -9 -x pulseaudio 2>/dev/null; sleep 1
+for c in Master PCM Speaker Headphone Front; do amixer -q sset "$c" 90% unmute 2>/dev/null; done
 amixer -q sset 'Auto-Mute Mode' Enabled 2>/dev/null
+systemctl --user start pulseaudio.socket pulseaudio.service 2>/dev/null || pulseaudio --start 2>/dev/null
+for i in $(seq 1 20); do pactl info >/dev/null 2>&1 && break; sleep 0.5; done
+if pactl list short sinks 2>/dev/null | grep -q auto_null; then   # la tarjeta estaba ocupada: liberarla y volver a probar
+  echo "$(date +%T) sonido en salida nula: libero la tarjeta" >> "$LOG"; for d in /proc/[0-9]*; do ls -l $d/fd 2>/dev/null | grep -q "/dev/snd/pcm" && kill -9 ${d#/proc/} 2>/dev/null; done; sleep 1
+  systemctl --user restart pulseaudio.service 2>/dev/null; sleep 2
+fi
 pactl set-sink-mute @DEFAULT_SINK@ 0 2>/dev/null; pactl set-sink-volume @DEFAULT_SINK@ 90% 2>/dev/null
-echo "$(date +%T) sonido: $(pactl info 2>/dev/null | grep -i 'default sink' || echo 'pulseaudio NO funciona')" >> "$LOG"
+echo "$(date +%T) sonido: $(pactl list short sinks 2>/dev/null | cut -f2 | tr '\n' ' ')" >> "$LOG"
 # Resolución interna más baja (640x376): la tarjeta gráfica la amplía a toda la pantalla gratis,
 # y Chromium dibuja 2,5 veces menos píxeles. La consola se sigue viendo con el mismo tamaño.
 ESCALA=1

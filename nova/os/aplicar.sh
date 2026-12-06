@@ -60,3 +60,7 @@ fi
 touch /opt/nova/.ajustes-2
 fi
 true
+
+# zram ya lo pone NOVA: el servicio zramswap de Debian fallaba en cada arranque
+if [ ! -f /opt/nova/.ajustes-3 ]; then systemctl disable zramswap.service >/dev/null 2>&1; touch /opt/nova/.ajustes-3; fi
+true

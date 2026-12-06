@@ -90,16 +90,27 @@ def sonido():
         'mezclador': '\n'.join(l for l in cmd(['amixer', '-c', '0', 'scontents']).splitlines() if 'Simple' in l or '[' in l)[:2500],
     }
 
+def como_sesion(c, t=10):
+    u, uid = usuario()
+    return cmd(['runuser', '-u', u, '--', 'env', 'XDG_RUNTIME_DIR=/run/user/%d' % uid, 'DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/%d/bus' % uid] + c, t)
+
 def arreglar_sonido():
+    u, uid = usuario()
+    try:
+        os.makedirs('/home/%s/.config/pulse' % u, exist_ok=True)
+        open('/home/%s/.config/pulse/daemon.conf' % u, 'w').write('default-fragments = 4\ndefault-fragment-size-msec = 25\nexit-idle-time = -1\n')
+    except Exception: pass
+    como_sesion(['systemctl', '--user', 'stop', 'pulseaudio.socket', 'pulseaudio.service'])
+    cmd(['pkill', '-9', '-x', 'pulseaudio']); time.sleep(1)
+    for d in glob.glob('/proc/[0-9]*/fd/*'):              # si algo se quedó con la tarjeta, la suelta
+        try:
+            if os.readlink(d).startswith('/dev/snd/pcm'): os.kill(int(d.split('/')[2]), 9)
+        except Exception: pass
     for c in ['Master', 'PCM', 'Speaker', 'Headphone', 'Front']: cmd(['amixer', '-q', '-c', '0', 'sset', c, '90%', 'unmute'])
     cmd(['amixer', '-q', '-c', '0', 'sset', 'Auto-Mute Mode', 'Enabled'])
-    u, uid = usuario(); h = '/home/%s/.config/pulse/daemon.conf' % u
-    try: open(h, 'w').write('default-fragments = 4\ndefault-fragment-size-msec = 25\n')
-    except Exception: pass
-    como_usuario(['pulseaudio', '-k']); time.sleep(1)
-    como_usuario(['pulseaudio', '--start', '--exit-idle-time=-1'], 10); time.sleep(1)
+    como_sesion(['systemctl', '--user', 'start', 'pulseaudio.socket', 'pulseaudio.service']); time.sleep(2)
     como_usuario(['pactl', 'set-sink-mute', '@DEFAULT_SINK@', '0']); como_usuario(['pactl', 'set-sink-volume', '@DEFAULT_SINK@', '90%'])
-    cmd(['pkill', '-f', 'chromium'])          # la consola se vuelve a abrir sola con el sonido nuevo
+    cmd(['pkill', '-f', 'chromium'])          # la consola se vuelve a abrir sola y se conecta al sonido nuevo
 
 def probar_sonido():
     for c in ['Master', 'PCM', 'Speaker', 'Headphone', 'Front']: cmd(['amixer', '-q', '-c', '0', 'sset', c, '90%', 'unmute'])
