@@ -221,6 +221,16 @@ body.playing.showExit #exitBtn { opacity: 1; transform: translateX(-50%) scale(1
 #sdBtns { display: flex; gap: 12px; margin: 26px 0; }
 #sdTro { display: flex; gap: 8px; flex-wrap: wrap; }
 #sdTro i { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; font-style: normal; font-size: 20px; background: rgba(255,255,255,.08); }
+#upd { position: fixed; inset: 0; z-index: 60; display: none; place-items: center; background: rgba(2,4,10,.9); }
+#upd.on { display: grid; }
+#upd .box { width: 560px; padding: 34px; border-radius: 22px; background: #0d1628; border: 1px solid var(--line); text-align: center; }
+#upd h3 { margin: 14px 0 6px; font-size: 24px; } #upd small { color: var(--dim); font-size: 15px; }
+#upd .yn { display: flex; gap: 12px; justify-content: center; margin-top: 22px; }
+#upd .yn button { padding: 12px 26px; border-radius: 12px; border: 0; background: rgba(255,255,255,.1); color: #fff; font: 700 17px inherit; }
+#upd .yn button.f { background: #3d8bff; }
+#upd .ring { width: 64px; height: 64px; margin: 4px auto; border-radius: 50%; border: 6px solid rgba(255,255,255,.12); border-top-color: #3d8bff; animation: updg 1s linear infinite; }
+@keyframes updg { to { transform: rotate(360deg); } }
+#upd .bar2 { height: 12px; margin-top: 18px; border-radius: 8px; background: rgba(255,255,255,.1); overflow: hidden; } #upd .bar2 u { display: block; height: 100%; width: 0; background: linear-gradient(90deg,#3d8bff,#8a5cff); transition: width .3s; }
 #dl { position: fixed; inset: 0; z-index: 48; display: grid; place-items: center; background: rgba(2,4,10,.82); backdrop-filter: blur(6px); }
 #dl .box { width: 520px; padding: 30px; border-radius: 22px; background: #0d1628; border: 1px solid var(--line); text-align: center; }
 #dl .box img { width: 140px; height: 140px; object-fit: cover; border-radius: 18px; }
@@ -351,6 +361,7 @@ html.lite *, html.lite *::before, html.lite *::after { backdrop-filter: none !im
   <button class="qo" id="qHome"><span>⌂</span>Ir al inicio</button>
   <button class="qo" id="qClose"><span>✕</span>Salir del juego</button>
 </div></div></div>
+<div id="upd"><div class="box" id="updBox"></div></div>
 <div id="dl" class="scr"><div class="box" id="dlBox"></div></div>
 <div id="toast"><span class="i"></span><div><b></b><small></small></div></div>
 <button id="inBtn"></button>
@@ -775,7 +786,7 @@ function zoneEls() {
   if (screen === 'home') return zone === 'top' ? q('[data-nav="top"]') : zone === 'row' ? q('#row .tile') : zone === 'act' ? q('[data-nav="act"]') : q('#cards .card');
   if (screen === 'user') return q('.av'); if (screen === 'lib') return q('#libGrid .gcard'); if (screen === 'conn') return q('#connBtn'); if (screen === 'clas') return q('#clasGrid .gcard'); if (screen === 'myg') return q('#mgUp, #mgGrid button'); if (screen === 'store') return q('#storeHero,#storeGrid .gcard');
   if (screen === 'sdet') return q('#sdBtns button'); if (screen === 'tros') return q('.tr'); if (screen === 'sets') return q('#sets button.srow'); if (screen === 'musp') return q('#musp button');
-  if (screen === 'quick') return q('.qo'); if (screen === 'dl') return q('#dl button'); if (screen === 'ctls') return [];
+  if (screen === 'quick') return q('.qo'); if (screen === 'dl') return q('#dl button'); if (screen === 'upd') return q('#upd button'); if (screen === 'ctls') return [];
   return [];
 }
 function move(dx, dy) {
@@ -797,6 +808,7 @@ function move(dx, dy) {
 }
 function accept() { if (focusEl && focusEl.offsetParent) { sfx.ok(); focusEl.click(); } }
 function back() {
+  if (screen === 'upd') { if (UPD.preg) updLater(); return; }
   if (capture) { capture = null; updSettings(); return; }
   if (cal) { cal = null; updCal(); return; }
   if (screen === 'dl') { if (delOpen) { $('dlNo').click(); return; } if (!dlBusy) closeDl(); return; }
@@ -823,7 +835,7 @@ function renderUser() {
   $('avatars').innerHTML = `<button class="av"><div class="pic" style="background:${COLS[cfg.col]}">${cfg.name[0].toUpperCase()}</div><span>${cfg.name}</span></button><button class="av"><div class="pic" style="background:rgba(255,255,255,.1)">+</div><span>Invitado</span></button>`;
   const avs = document.querySelectorAll('.av'); avs[0].onclick = () => enterHome(cfg.name); avs[1].onclick = () => enterHome('Invitado'); setF(avs[0]);
 }
-function enterHome(n) { who = n; meUpd(); goHome(); checkTrophies(true); dailyGift(); }
+function enterHome(n) { who = n; meUpd(); goHome(); checkTrophies(true); dailyGift(); if (NOVA_OS) setTimeout(updCheck, 4000); }
 function meUpd() { const pic = $('me').querySelector('.pic'); pic.style.background = who === 'Invitado' ? 'rgba(255,255,255,.15)' : COLS[cfg.col]; pic.textContent = who[0]; $('me').querySelector('span').textContent = who; updWallet(); }
 function dailyGift() { const d = new Date().toDateString(); if (cfg.gift !== d) { cfg.gift = d; store(); updWallet(); if (0) setTimeout(() => toast('🎁', 'Regalo diario: +100 💎', 'Vuelve mañana para otro regalo.'), 1200); } }
 function renderRow() {
@@ -1268,6 +1280,36 @@ addEventListener('keydown', e => {
   else if (k === 'Enter' || k === ' ') { e.preventDefault(); accept(); } else if (k === 'Escape' || k === 'Backspace') back();
   if (k.startsWith('Arrow') || k === 'Tab') e.preventDefault();
 });
+// ===== Actualizaciones sin apagar (NOVA OS) =====
+const UPD = { preg: false, saltada: null, prevScreen: null, prevF: null, iv: null };
+const updApi = a => fetch('/__nova/update/' + a, { cache: 'no-store' }).then(r => r.json());
+function updShow(html) { $('updBox').innerHTML = html; $('upd').classList.add('on'); if (screen !== 'upd') { UPD.prevScreen = screen; UPD.prevF = focusEl; } screen = 'upd'; }
+function updHide() { $('upd').classList.remove('on'); screen = UPD.prevScreen || 'home'; if (UPD.prevF) setF(UPD.prevF); UPD.preg = false; }
+function updLater() { UPD.saltada = UPD.remota; sfx.back(); updHide(); }
+async function updCheck() {
+  if (!NOVA_OS || screen !== 'home' || UPD.busy) return;
+  let e; try { e = await updApi('buscar'); } catch (x) { return; }
+  if (!e || !e.hay || e.remota === UPD.saltada || screen !== 'home') return;
+  UPD.remota = e.remota; UPD.preg = true; sfx.ok();
+  updShow(`<div style="font-size:54px">⬇️</div><h3>Hay una actualización nueva</h3><small>NOVA ${e.local || '?'} → <b style="color:#7fd0ff">NOVA ${e.remota}</b><br>Se instala sin apagar la consola. Tarda 1 o 2 minutos.</small><div class="yn"><button id="updYes">Actualizar ahora</button><button id="updNo">Más tarde</button></div>`);
+  $('updYes').onclick = updStart; $('updNo').onclick = updLater; setF($('updYes'));
+}
+async function updStart() {
+  UPD.preg = false; UPD.busy = true;
+  updShow(`<div class="ring"></div><h3 id="updT">Preparando…</h3><small id="updS">No apagues la consola</small><div class="bar2"><u id="updBar"></u></div>`);
+  try { await updApi('empezar'); } catch (x) {}
+  const FASES = { buscando: 'Buscando la actualización…', descargando: 'Descargando datos nuevos…', instalando: 'Instalando…', listo: '¡Actualizado!' };
+  let fallos = 0;
+  UPD.iv = setInterval(async () => {
+    let e; try { e = await updApi('estado'); fallos = 0; } catch (x) { if (++fallos > 3) $('updS').textContent = 'Reiniciando la consola…'; return; }
+    $('updT').textContent = FASES[e.fase] || 'Actualizando…'; $('updBar').style.width = (e.pct || 0) + '%';
+    $('updS').textContent = e.fase === 'descargando' ? `${Math.floor(e.pct || 0)} % · ${e.msg || ''} · No apagues la consola` : e.fase === 'error' ? 'No se pudo: ' + (e.msg || '') : e.fase === 'listo' ? `Ya tienes NOVA ${e.version}. Reiniciando la consola…` : (e.msg || 'No apagues la consola');
+    if (e.fase === 'error') { clearInterval(UPD.iv); UPD.busy = false; $('updBox').insertAdjacentHTML('beforeend', '<div class="yn"><button id="updOk">Vale</button></div>'); $('updOk').onclick = updHide; setF($('updOk')); UPD.preg = true; }
+    if (e.fase === 'listo') { clearInterval(UPD.iv); sfx.trophy(); const rg = document.querySelector('#upd .ring'); if (rg) rg.outerHTML = '<div style="font-size:58px">✅</div>'; setTimeout(updReload, 2500); }
+  }, 600);
+}
+function updReload() { fetch('/index.html', { cache: 'no-store' }).then(r => { if (r.ok) location.reload(); else throw 0; }).catch(() => setTimeout(updReload, 1500)); }
+if (NOVA_OS) { setTimeout(updCheck, 20000); setInterval(updCheck, 30 * 60000); }
 let lastT = performance.now(), troT = 0;
 function tick() {
   requestAnimationFrame(tick);

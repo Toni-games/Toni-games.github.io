@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # NOVA OS: sirve la consola en http://127.0.0.1:8080, deja que el botón ⏻ apague o reinicie el portátil
 # y, si activas NOVA Connect en la consola, enseña los datos del portátil a otro ordenador de tu wifi (puerto 8765, con PIN).
+import sys, shutil, zipfile, urllib.request, hashlib
 import http.server, socketserver, subprocess, threading, json, os, glob, random, socket, time, urllib.parse
 
 APP = '/opt/nova/app'
@@ -136,6 +137,9 @@ class LAN(http.server.BaseHTTPRequestHandler):
                 if k in q: v = q[k][0][:12]; (OPC.__setitem__(k, v) if v else OPC.pop(k, None))
             return self.enviar(200, json.dumps(OPC))
         if u.path == '/accion':
+            if q.get('a', [''])[0] == 'actualizar':
+                if not UPD['busy']: UPD['busy'] = True; threading.Thread(target=actualizar_ya, daemon=True).start()
+                return self.enviar(200, '{"ok":true}')
             c = ACCIONES.get(q.get('a', [''])[0])
             if not c: return self.enviar(404, '{"error":"no existe"}')
             subprocess.Popen(c); return self.enviar(200, '{"ok":true}')
@@ -160,6 +164,67 @@ def connect_estado():
     return {'on': CON['on'], 'ip': mi_ip(), 'puerto': CONNECT_PORT, 'pin': CON['pin'] if CON['on'] else '', 'viendo': vivos}
 
 
+# ---------------- actualizaciones sin apagar ----------------
+URL_OS = 'https://toni-games.github.io/nova/os'
+SCRIPTS = ['nova-servidor.py', 'actualizar.sh', 'aplicar.sh', 'sesion.sh', 'logo.png', 'r', 'r2']
+UPD = {'fase': 'nada', 'pct': 0, 'msg': '', 'version': '', 'remota': '', 'busy': False}
+
+def ver_local(): return (leer('/opt/nova/version.txt').strip() or '0')
+def ver_remota():
+    with urllib.request.urlopen(URL_OS + '/version.txt?t=%d' % time.time(), timeout=8) as r: return r.read().decode().strip()
+def num(v):
+    try: return int(v)
+    except Exception: return 0
+
+def bajar(url, dest, cb=None):
+    with urllib.request.urlopen(url, timeout=30) as r, open(dest, 'wb') as f:
+        tot = int(r.headers.get('Content-Length') or 0); n = 0
+        while True:
+            b = r.read(65536)
+            if not b: break
+            f.write(b); n += len(b)
+            if cb: cb(n, tot)
+
+def actualizar_ya():
+    D = '/opt/nova/live'
+    try:
+        UPD.update(fase='buscando', pct=0, msg='')
+        rem = ver_remota(); UPD['remota'] = rem
+        shutil.rmtree(D, ignore_errors=True); os.makedirs(D)
+        def prog(n, tot):
+            UPD['pct'] = round(n * 100 / tot, 1) if tot else 0
+            UPD['msg'] = '%.1f de %.1f MB' % (n / 1048576, tot / 1048576) if tot else '%.1f MB' % (n / 1048576)
+        UPD.update(fase='descargando', pct=0)
+        bajar(URL_OS + '/nova-os.zip?v=' + rem, D + '/nova-os.zip', prog)
+        for f in SCRIPTS:
+            try: bajar(URL_OS + '/' + f + '?v=' + rem, D + '/' + f)
+            except Exception: pass
+        UPD.update(fase='instalando', pct=100, msg='Poniendo los archivos nuevos…')
+        with zipfile.ZipFile(D + '/nova-os.zip') as z: z.extractall(D + '/x')
+        if not os.path.exists(D + '/x/app/index.html'): raise Exception('la descarga está incompleta')
+        shutil.rmtree('/opt/nova/app.vieja', ignore_errors=True)
+        os.rename('/opt/nova/app', '/opt/nova/app.vieja'); os.rename(D + '/x/app', '/opt/nova/app')
+        viejo_srv = leer('/opt/nova/nova-servidor.py')
+        for f in SCRIPTS:
+            src = D + '/' + f
+            if os.path.exists(src) and os.path.getsize(src) > 0:
+                shutil.copyfile(src, '/opt/nova/' + f)
+                if not f.endswith('.png'): os.chmod('/opt/nova/' + f, 0o755)
+        shutil.copyfile(D + '/x/version.txt', '/opt/nova/version.txt')
+        shutil.rmtree('/opt/nova/nueva', ignore_errors=True)       # la que esperaba al próximo encendido ya no hace falta
+        shutil.rmtree('/opt/nova/app.vieja', ignore_errors=True); shutil.rmtree(D, ignore_errors=True)
+        UPD.update(fase='listo', version=ver_local(), msg='')
+        if leer('/opt/nova/nova-servidor.py') != viejo_srv:       # el propio servidor cambió: se reinicia solo
+            def rein():
+                time.sleep(4); os.execv(sys.executable, [sys.executable, '/opt/nova/nova-servidor.py'])
+            threading.Thread(target=rein, daemon=True).start()
+    except Exception as e:
+        if not os.path.exists('/opt/nova/app') and os.path.exists('/opt/nova/app.vieja'): os.rename('/opt/nova/app.vieja', '/opt/nova/app')
+        UPD.update(fase='error', msg=str(e)[:120])
+    finally:
+        UPD['busy'] = False
+
+
 # ---------------- servidor de la consola (solo dentro del portátil) ----------------
 class H(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k): super().__init__(*a, directory=APP, **k)
@@ -179,6 +244,16 @@ class H(http.server.SimpleHTTPRequestHandler):
         self.send_response(404); self.end_headers()
     def do_GET(self):
         if self.path.startswith('/__nova/opciones'): return self.json(OPC)
+        if self.path.startswith('/__nova/update/'):
+            a = self.path[15:].split('?')[0]
+            if a == 'buscar':
+                try: r = ver_remota()
+                except Exception as e: return self.json({'hay': False, 'error': str(e)[:80]})
+                l = ver_local(); return self.json({'hay': num(r) > num(l), 'local': l, 'remota': r})
+            if a == 'empezar' and not UPD['busy']:
+                UPD['busy'] = True; UPD.update(fase='buscando', pct=0, msg='')
+                threading.Thread(target=actualizar_ya, daemon=True).start()
+            return self.json(dict((k, v) for k, v in UPD.items()))
         if self.path.startswith('/__nova/listo'):
             if 's' not in LISTO:
                 try: LISTO['s'] = round(float(leer('/proc/uptime').split()[0]))
