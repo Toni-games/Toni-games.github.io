@@ -82,6 +82,8 @@
     b.a = keys.Space || keys.Enter; b.b = keys.Backspace || keys.KeyX; b.x = keys.KeyE; b.y = keys.KeyQ; b.l1 = keys.ShiftLeft || keys.ShiftRight; b.r1 = keys.KeyR || keys.KeyF; b.l2 = keys.KeyC; b.r2 = keys.KeyV; b.start = keys.Escape || keys.KeyP; b.select = keys.KeyM;
     b.up = keys.ArrowUp || keys.KeyW; b.dup = keys.KeyB; b.ddown = keys.KeyH; b.dleft = keys.KeyG; b.dright = keys.KeyT; b.down = keys.ArrowDown || keys.KeyS; b.left = keys.ArrowLeft || keys.KeyA; b.right = keys.ArrowRight || keys.KeyD;
     I.l2v = b.l2 ? 1 : 0; I.r2v = b.r2 ? 1 : 0;
+    locPoll();
+    if (soloMando() || LOC.devs.some(d => d && d.type !== 'pad')) { lx = ly = rx = ry = 0; for (const k in b) b[k] = false; b.start = keys.Escape; I.l2v = I.r2v = 0; }   // el teclado es de los jugadores 2/3
     // Mando
     const p = getPad(); I.pad = !!p;
     if (p) {
@@ -121,6 +123,47 @@
     set(s) { if (!s) return; P2.lx = s.lx || 0; P2.ly = s.ly || 0; P2.btn = s.b || {}; P2.seen = performance.now(); },
     held: n => !!P2.btn[n], hit: n => !!P2.btn[n] && !P2.prev[n], step() { P2.prev = Object.assign({}, P2.btn); },
     get connected() { return performance.now() - P2.seen < 3000; } };
+  // ---- Varios jugadores en la MISMA consola (hasta 3): mando 2/3, o el teclado partido en dos zonas ----
+  //  Jugador 1: el mando principal.  Se unen pulsando: otro mando → ✕/A · teclado izquierda (WASD) → F · teclado derecha (flechas) → L
+  P2.local = false;
+  const P3 = K.p3 = { on: false, local: false, lx: 0, ly: 0, btn: {}, prev: {}, seen: 0,
+    set(s) { if (!s) return; P3.lx = s.lx || 0; P3.ly = s.ly || 0; P3.btn = s.b || {}; P3.seen = performance.now(); },
+    held: n => !!P3.btn[n], hit: n => !!P3.btn[n] && !P3.prev[n], step() { P3.prev = Object.assign({}, P3.btn); },
+    get connected() { return performance.now() - P3.seen < 3000; } };
+  const LOC = K.local = { devs: [null, null, null], prevJ: {}, get n() { return 1 + LOC.devs.filter(Boolean).length; } };
+  function rawPads() { let a = []; try { a = Array.from(Navigator.prototype.getGamepads.call(navigator) || []); } catch (e) {} if (!a.some(Boolean)) { try { a = Array.from(parent.Navigator.prototype.getGamepads.call(parent.navigator) || []); } catch (e) {} } return a.filter(p => p && p.connected !== false); }
+  function readRaw(p) {
+    const std = p.mapping === 'standard', T = std ? STD : GEN, B = n => !!(p.buttons[T[n]] && p.buttons[T[n]].pressed), ax = p.axes;
+    const hat = ax[9], hOn = !std && hat != null && Math.abs(hat) <= 1.01, n = v => hOn && Math.abs(hat - v) < 0.12;
+    const du = (std && p.buttons[12] && p.buttons[12].pressed) || n(-1) || n(-0.7143) || n(1), dd = (std && p.buttons[13] && p.buttons[13].pressed) || n(0.1429) || n(-0.1429) || n(0.4286);
+    const dl = (std && p.buttons[14] && p.buttons[14].pressed) || n(0.7143) || n(0.4286) || n(1), dr = (std && p.buttons[15] && p.buttons[15].pressed) || n(-0.4286) || n(-0.1429) || n(-0.7143);
+    let lx = dz(ax[0] || 0, 0.18) + (dr ? 1 : 0) - (dl ? 1 : 0), ly = dz(ax[1] || 0, 0.18) + (dd ? 1 : 0) - (du ? 1 : 0); const m = Math.hypot(lx, ly); if (m > 1) { lx /= m; ly /= m; }
+    const b = {}; for (const k of ['a', 'b', 'x', 'y', 'l1', 'r1', 'l2', 'r2', 'select', 'start']) b[k] = B(k);
+    const nm = novaBtns(p); if (nm) { if (nm.ok != null && p.buttons[nm.ok] && p.buttons[nm.ok].pressed) b.a = true; if (nm.back != null && p.buttons[nm.back] && p.buttons[nm.back].pressed) b.b = true; }
+    if (!std) for (let i = 0; i < 4; i++) if (p.buttons[i] && p.buttons[i].pressed && i !== (nm && nm.back != null ? nm.back : T.b)) b.a = b.a || i === (nm && nm.ok != null ? nm.ok : T.a);
+    b.up = du || ly < -0.5; b.down = dd || ly > 0.5; b.left = dl || lx < -0.5; b.right = dr || lx > 0.5;
+    return { lx, ly, b };
+  }
+  function readZone(z) {
+    const L = z === 'kbL', k = L ? { u: 'KeyW', d: 'KeyS', l: 'KeyA', r: 'KeyD', a: 'KeyF', b: 'KeyG', x: 'KeyR', y: 'KeyT' } : { u: 'ArrowUp', d: 'ArrowDown', l: 'ArrowLeft', r: 'ArrowRight', a: 'KeyL', b: 'KeyK', x: 'KeyO', y: 'KeyI' };
+    const lx = (keys[k.r] ? 1 : 0) - (keys[k.l] ? 1 : 0), ly = (keys[k.d] ? 1 : 0) - (keys[k.u] ? 1 : 0);
+    return { lx, ly, b: { a: !!keys[k.a], b: !!keys[k.b], x: !!keys[k.x], y: !!keys[k.y], r2: !!keys[k.a], up: ly < 0, down: ly > 0, left: lx < 0, right: lx > 0 } };
+  }
+  const NOMB = { kbL: 'teclado (WASD + F)', kbR: 'teclado (flechas + L)' };
+  let smT = 0, smV = false; function soloMando() { const n = performance.now(); if (n - smT > 1000) { smT = n; try { smV = !!window.__novaInputLock && localStorage.getItem('novaInput') !== 'teclado'; } catch (e) { smV = false; } } return smV; }
+  function locPoll() {
+    if (window.__novaMuted) return;
+    const pads = rawPads(), p1 = pads[0], taken = new Set(LOC.devs.filter(Boolean).map(d => d.key)), cand = [];
+    for (const p of pads.slice(1)) { const r = readRaw(p); cand.push({ key: 'pad' + p.index, type: 'pad', index: p.index, j: r.b.a || r.b.start }); }
+    if (p1) { cand.push({ key: 'kbL', type: 'kbL', j: !!keys.KeyF }); cand.push({ key: 'kbR', type: 'kbR', j: !!keys.KeyL }); }
+    for (const c of cand) {
+      if (c.j && !LOC.prevJ[c.key] && !taken.has(c.key)) { const slot = LOC.devs.indexOf(null, 1); if (slot > 0) { LOC.devs[slot] = c; taken.add(c.key); setTimeout(() => { try { K.onJoin && K.onJoin(); } catch (e) {} }, 50); K.msg('JUGADOR ' + (slot + 1) + ' SE UNE', c.type === 'pad' ? 'con otro mando' : 'con el ' + NOMB[c.type], 1600); try { K.sfx('pickup'); } catch (e) {} } }
+      LOC.prevJ[c.key] = c.j;
+    }
+    for (let i = 1; i < 3; i++) { const d = LOC.devs[i]; if (!d) continue; const P = i === 1 ? P2 : P3;
+      let st = null; if (d.type === 'pad') { const p = pads.find(q => q.index === d.index); st = p ? readRaw(p) : { lx: 0, ly: 0, b: {} }; } else st = readZone(d.type);
+      P.local = true; P.set(st); }
+  }
   K.snapshot = () => ({ lx: +I.lx.toFixed(2), ly: +I.ly.toFixed(2), b: Object.fromEntries(Object.entries(I.btn).filter(([k, v]) => v && typeof v !== 'object').map(([k]) => [k, 1])) });
   K.audioStream = () => { try { if (!K.ac) return null; const d = K.ac.createMediaStreamDestination(); K.master.connect(d); return d.stream; } catch (e) { return null; } };
   K.rumble = (ms, s, w) => { try { const p = I.padRef; if (p && p.vibrationActuator) p.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: s || 0.5, weakMagnitude: w || 0.5 }); } catch (e) {} };

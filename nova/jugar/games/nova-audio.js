@@ -29,9 +29,11 @@
   const css = document.createElement('style'); css.textContent = 'html.novaMando, html.novaMando * { cursor: none !important; }';
   (document.head || document.documentElement).appendChild(css);
   const cur = () => document.documentElement.classList.toggle('novaMando', mando()); cur(); setInterval(cur, 1000);
+  const ZONA = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyR', 'KeyT', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyL', 'KeyK', 'KeyO', 'KeyI']);
   const EV = ['keydown', 'keyup', 'keypress', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'wheel', 'mousemove', 'pointerdown', 'pointerup', 'pointermove', 'touchstart'];
   for (const t of EV) window.addEventListener(t, e => {
     if (!e.isTrusted || !mando()) return;
+    if ((t === 'keydown' || t === 'keyup') && ZONA.has(e.code)) return;   // teclas de los jugadores 2 y 3 en la misma consola
     const tg = e.target; if (tg && tg.closest && tg.closest('input:not([type=range]):not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable=true]')) return; // escribir con el teclado sí se puede
     if (t === 'keydown' && (e.code === 'Tab' || e.code === 'Home')) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     e.stopImmediatePropagation(); if (t !== 'mousemove' && t !== 'pointermove' && e.cancelable) e.preventDefault();

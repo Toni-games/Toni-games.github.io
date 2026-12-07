@@ -1,17 +1,17 @@
 // COMETAS PIXEL · nave que gira en el espacio y rompe rocas en trozos cada vez más pequeños (NOVA RETRO)
 R.init();
 const SAVE = 'rcometasSave', S = K.load(SAVE, { best: 0, wave: 0, games: 0 });
-let ship, ships, rocks, shots, ufo, ushots, score, lives, wave, state, inv, stars, ext, two = false;
-const P2 = K.p2, SCOL = ['#73eff7', '#ff9cb0'];
+let ship, ships, rocks, shots, ufo, ushots, score, lives, wave, state, inv, stars, ext, two = false, np = 1;
+const P2 = K.p2, P3 = K.p3, SCOL = ['#73eff7', '#ff9cb0', '#a7f070'];
 const wrap = o => { o.x = (o.x + R.W) % R.W; o.y = (o.y + R.H) % R.H; };
 function rockShape(r) { const n = 9, pts = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, rr = r * (0.7 + Math.random() * 0.4); pts.push([Math.cos(a) * rr, Math.sin(a) * rr]); } return pts; }
 function addRock(x, y, size) { const a = Math.random() * 6.283, sp = (18 + Math.random() * 22) * (4 - size) * 0.6 + wave * 2; rocks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, size, r: [0, 5, 9, 15][size], pts: rockShape([0, 5, 9, 15][size]), rot: 0, vr: (Math.random() - 0.5) * 2, col: R.pick(['#94b0c2', '#c79a6b', '#566c86']) }); }
 function newWave() { wave++; for (let i = 0; i < 3 + wave; i++) { let x, y; do { x = Math.random() * R.W; y = Math.random() * R.H; } while (Math.hypot(x - ship.x, y - ship.y) < 60); addRock(x, y, 3); } K.msg('OLEADA ' + wave, '', 900); }
-function start(dos) { if (dos !== undefined) two = !!dos; ships = (two ? [0, 1] : [0]).map(i => ({ i, x: R.W / 2 + (two ? (i ? 30 : -30) : 0), y: R.H / 2, vx: 0, vy: 0, a: -Math.PI / 2, cd: 0, inv: 2 })); ship = ships[0]; rocks = []; shots = []; ushots = []; ufo = null; score = 0; lives = 3; wave = 0; inv = 2; ext = 10000; state = 'play'; stars = Array.from({ length: 50 }, () => ({ x: Math.random() * R.W, y: Math.random() * R.H, c: R.pick(['#29366f', '#566c86', '#94b0c2']) })); R.clearParts(); newWave(); R.music([[147, 175, 220], [131, 165, 196], [117, 147, 175], [131, 165, 196]], 116, 'sawtooth'); }
+function start(dos) { if (dos !== undefined) { np = dos === true ? 2 : dos ? dos : 1; two = np > 1; } ships = [0, 1, 2].slice(0, np).map(i => ({ i, x: R.W / 2 + (np === 1 ? 0 : np === 2 ? (i ? 30 : -30) : (i - 1) * 40), y: R.H / 2 + (i === 2 ? 20 : 0), vx: 0, vy: 0, a: -Math.PI / 2, cd: 0, inv: 2 })); ship = ships[0]; rocks = []; shots = []; ushots = []; ufo = null; score = 0; lives = 3; wave = 0; inv = 2; ext = 10000; state = 'play'; stars = Array.from({ length: 50 }, () => ({ x: Math.random() * R.W, y: Math.random() * R.H, c: R.pick(['#29366f', '#566c86', '#94b0c2']) })); R.clearParts(); newWave(); R.music([[147, 175, 220], [131, 165, 196], [117, 147, 175], [131, 165, 196]], 116, 'sawtooth'); }
 function boom(x, y, n, c) { R.puff(x, y, n, c || ['#ffcd75', '#ef7d57', '#94b0c2'], 60, 0.6); K.sfx('boom'); }
 function update(dt) {
   if (state !== 'play') return;
-  const I = K.input, IN = [{ lx: I.lx, ly: I.ly, held: K.held, hit: K.hit }, { lx: P2.lx, ly: P2.ly, held: P2.held, hit: P2.hit }];
+  const I = K.input, IN = [{ lx: I.lx, ly: I.ly, held: K.held, hit: K.hit }, { lx: P2.lx, ly: P2.ly, held: P2.held, hit: P2.hit }, { lx: P3.lx, ly: P3.ly, held: P3.held, hit: P3.hit }];
   for (const sp of ships) {
     if (sp.dead) continue; const c = IN[sp.i]; sp.inv -= dt; sp.cd -= dt;
     const st = Math.hypot(c.lx, c.ly);
@@ -66,9 +66,10 @@ function draw() {
   R.text(String(score).padStart(6, '0'), 4, 3, '#fff'); R.text('OLEADA ' + wave, R.W / 2, 3, '#94b0c2', { align: 'center' }); R.text('△'.repeat(Math.max(0, lives)), R.W - 4, 3, '#73eff7', { align: 'right' });
 }
 function title() {
+  K.onJoin = () => { if (K.menuOpen && (typeof state === 'undefined' || state === 'menu' || state === 'title')) title(); };
   state = 'menu'; K.stopMusic();
   K.menu({ title: 'COMETAS PIXEL', color: '#73eff7', sub: 'Rompe los cometas: los grandes se parten en dos medianos y los medianos en pequeños. Cuidado con el platillo.', html: `Récord <b>${S.best}</b> · Mejor oleada <b>${S.wave}</b>`,
-    items: [...(P2.on ? [{ t: '🌐 Partida online (2 jugadores, en equipo)', fn: () => start(true) }] : []), { t: 'Jugar', fn: () => start(false) }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml([['LS', 'Girar la nave (empujando del todo acelera)'], ['R2 ○ L1', 'Propulsor'], ['✕ □ R1', 'Disparar'], ['△', 'Hiperespacio (salto al azar)'], ['START', 'Pausa']]), items: [{ t: 'Volver', fn: title }], back: title }) }] });
+    items: [...(K.local.n > 1 ? [{ t: '👥 ' + K.local.n + ' jugadores en esta consola', fn: () => start(K.local.n) }] : []), ...(P2.on ? [{ t: '🌐 Partida online (2 jugadores, en equipo)', fn: () => start(true) }] : []), { t: 'Jugar', fn: () => start(false) }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml([['LS', 'Girar la nave (empujando del todo acelera)'], ['R2 ○ L1', 'Propulsor'], ['✕ □ R1', 'Disparar'], ['△', 'Hiperespacio (salto al azar)'], ['START', 'Pausa']]), items: [{ t: 'Volver', fn: title }], back: title }) }] });
 }
 R.pauseMenu('PAUSA', '#73eff7', () => start(), [{ t: 'Menú', fn: title }]);
 start(); state = 'menu'; R.loop(update, draw); title();

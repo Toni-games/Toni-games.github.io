@@ -166,9 +166,10 @@ function draw() {
   [me, me2].forEach((m, k) => { if (m && charges[k] >= 0) R.bar(m.x - 8, m.y - 19, 16, 4, charges[k], charges[k] > 0.8 ? '#ef7d57' : '#ffcd75'); });
 }
 function title() {
+  K.onJoin = () => { if (K.menuOpen && (typeof state === 'undefined' || state === 'menu' || state === 'title')) title(); };
   state = 'menu'; K.stopMusic();
   K.menu({ title: 'GOL PIXEL', color: '#a7f070', sub: 'Fútbol 4 contra 4: pasa, regatea y chuta a puerta.', html: `Ganados <b>${S.wins}</b> · Goles <b>${S.goals}</b>`,
-    items: [...(P2.on ? [{ t: '🌐 Partido online (2 jugadores)', fn: () => start(1, true) }] : []), { t: 'Partido fácil', fn: () => start(0, false) }, { t: 'Partido normal', fn: () => start(1) }, { t: 'Partido difícil', fn: () => start(2) },
+    items: [...(K.local.n > 1 ? [{ t: '👥 2 jugadores en esta consola', fn: () => start(1, true) }] : []), ...(P2.on ? [{ t: '🌐 Partido online (2 jugadores)', fn: () => start(1, true) }] : []), { t: 'Partido fácil', fn: () => start(0, false) }, { t: 'Partido normal', fn: () => start(1, false) }, { t: 'Partido difícil', fn: () => start(2, false) },
       { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml([['LS', 'Mover'], ['✕', 'Pasar · sin balón: entrada'], ['□', 'Chutar (mantén para más fuerza)'], ['R1', 'Correr'], ['L1 △', 'Cambiar de jugador'], ['START', 'Pausa']]), items: [{ t: 'Volver', fn: title }], back: title }) }] });
 }
 R.pauseMenu('PAUSA', '#a7f070', () => start(), [{ t: 'Menú', fn: title }]);
