@@ -164,6 +164,27 @@
       let st = null; if (d.type === 'pad') { const p = pads.find(q => q.index === d.index); st = p ? readRaw(p) : { lx: 0, ly: 0, b: {} }; } else st = readZone(d.type);
       P.local = true; P.set(st); }
   }
+  // ---- Pantalla partida para los juegos 3D (1 = completa · 2 = arriba/abajo · 3 = arriba + dos abajo) ----
+  const SPL = { labs: [] };
+  K.players = () => [0, 1, 2].filter(i => i === 0 || K.local.devs[i]);          // jugadores de esta consola (0 = el del mando principal)
+  K.pad = i => i === 1 ? K.p2 : i === 2 ? K.p3 : { lx: I.lx, ly: I.ly, rx: I.rx, ry: I.ry, held: K.held, hit: K.hit, l2v: I.l2v, r2v: I.r2v };
+  K.joinHint = () => { const n = K.players().length; return `<div style="margin-top:8px;font-size:13px;opacity:.85">${n > 1 ? '👥 <b>' + n + ' jugadores</b> en esta consola' : '👥 Más jugadores'} · se unen con: otro mando ✕ · teclado <b>F</b> (WASD) · teclado <b>L</b> (flechas)</div>`; };
+  K.splitRender = function (renderer, scene, cams, texts) {
+    const n = cams.length, W = innerWidth, H = innerHeight;
+    const vp = n === 1 ? [[0, 0, W, H]] : n === 2 ? [[0, H / 2, W, H / 2], [0, 0, W, H / 2]] : [[0, H / 2, W, H / 2], [0, 0, W / 2, H / 2], [W / 2, 0, W / 2, H / 2]];
+    renderer.setScissorTest(n > 1); document.body.classList.toggle('ksplit', n > 1);
+    cams.forEach((c, i) => { const [x, y, w, h] = vp[i]; if (Math.abs(c.aspect - w / h) > 1e-3) { c.aspect = w / h; c.updateProjectionMatrix(); } renderer.setViewport(x, y, w, h); if (n > 1) renderer.setScissor(x, y, w, h); renderer.render(scene, c); });
+    renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H);
+    // etiquetas J1/J2/J3 y líneas que separan las pantallas
+    for (let i = 0; i < 3; i++) {
+      let d = SPL.labs[i]; if (!d) { d = SPL.labs[i] = document.createElement('div'); d.style.cssText = 'position:fixed;z-index:40;pointer-events:none;font:800 15px Inter,system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:4px 10px;border-radius:8px;text-shadow:0 1px 2px #000'; document.body.appendChild(d); }
+      if (n < 2 || i >= n) { d.style.display = 'none'; continue; }
+      const [x, y, w, h] = vp[i]; d.style.display = ''; d.style.left = (x + 10) + 'px'; d.style.top = (H - y - h + (i === 0 ? 10 : 10)) + 'px';
+      d.style.borderLeft = '4px solid ' + ['#4aa8ff', '#ff5a8a', '#5ae07a'][i]; d.textContent = 'J' + (i + 1) + (texts && texts[i] ? ' · ' + texts[i] : '');
+    }
+    if (!SPL.line) { SPL.line = document.createElement('div'); SPL.line.style.cssText = 'position:fixed;inset:0;z-index:39;pointer-events:none'; document.body.appendChild(SPL.line); }
+    SPL.line.innerHTML = n < 2 ? '' : '<div style="position:absolute;left:0;right:0;top:50%;height:3px;margin-top:-1px;background:#000"></div>' + (n === 3 ? '<div style="position:absolute;left:50%;top:50%;bottom:0;width:3px;margin-left:-1px;background:#000"></div>' : '');
+  };
   K.snapshot = () => ({ lx: +I.lx.toFixed(2), ly: +I.ly.toFixed(2), b: Object.fromEntries(Object.entries(I.btn).filter(([k, v]) => v && typeof v !== 'object').map(([k]) => [k, 1])) });
   K.audioStream = () => { try { if (!K.ac) return null; const d = K.ac.createMediaStreamDestination(); K.master.connect(d); return d.stream; } catch (e) { return null; } };
   K.rumble = (ms, s, w) => { try { const p = I.padRef; if (p && p.vibrationActuator) p.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: s || 0.5, weakMagnitude: w || 0.5 }); } catch (e) {} };
@@ -298,5 +319,5 @@
   K.skyDome = (scene, top, bot, r) => { const t = K.canvasTex(16, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, top); gr.addColorStop(0.55, bot); gr.addColorStop(1, bot); g.fillStyle = gr; g.fillRect(0, 0, w, h); }); const m = new THREE.Mesh(new THREE.SphereGeometry(r || 500, 24, 12), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false })); scene.add(m); return m; };
   // Bucle principal con pausa automática
   K.paused = false;
-  K.loop = function (fn) { let last = performance.now(); const f = () => { requestAnimationFrame(f); const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; K.pollInput(); fn(dt, now / 1000); }; requestAnimationFrame(f); };
+  K.loop = function (fn) { let last = performance.now(); const f = () => { requestAnimationFrame(f); const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; K.pollInput(); fn(dt, now / 1000); K.p2.step(); K.p3.step(); }; requestAnimationFrame(f); };
 })();
