@@ -47,7 +47,7 @@ for i in $(seq 1 40); do wget -q -T 1 -t 1 -O /dev/null http://127.0.0.1:8080/in
 BASE="--kiosk --start-fullscreen --noerrdialogs --disable-infobars --no-first-run --no-default-browser-check --test-type
  --disable-session-crashed-bubble --password-store=basic --autoplay-policy=no-user-gesture-required --disable-gpu
  --disable-extensions --disable-background-networking --disable-component-update --disable-sync --disable-default-apps
- --disable-features=Translate,MediaRouter,OptimizationHints,AutofillServerCommunication --renderer-process-limit=1 --num-raster-threads=2 --disable-smooth-scrolling --audio-buffer-size=2048
+ --disable-features=Translate,MediaRouter,OptimizationHints,AutofillServerCommunication,WebRtcHideLocalIpsWithMdns --renderer-process-limit=1 --num-raster-threads=2 --disable-smooth-scrolling --audio-buffer-size=2048
  --enable-low-end-device-mode --auto-accept-this-tab-capture --disk-cache-size=16777216 --js-flags=--max-old-space-size=160 --check-for-update-interval=31536000"
 MODOS=("" "--no-zygote --no-sandbox" "--single-process --no-sandbox")
 fallos=0

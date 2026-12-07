@@ -1583,10 +1583,21 @@ async function pvOpen(code) {
   try { if (ac && ac.state === 'running') ac.suspend(); } catch (e) {}
   try { await mpLib(); } catch (e) { pvMsg('No se pudo cargar la conexión. ¿Hay internet?'); return; }
   const peer = PV.peer = new Peer(undefined, mpOpts()), v = $('pvVid');
-  let ok = false; setTimeout(() => { if (PV.open && PV.peer === peer && !ok) pvMsg('No llega la imagen… ¿la otra consola está compartiendo con el código ' + code + '?'); }, 15000);
+  let ok = false; setTimeout(() => { if (PV.open && PV.peer === peer && !ok && paso === 'imagen') pvMsg('Conectado, pero no llega la imagen. En la otra consola, pulsa Dejar de compartir y vuelve a Compartir.'); else if (PV.open && PV.peer === peer && paso === 'servidor') pvMsg('No se puede llegar al servidor de conexión. ¿Hay internet?'); }, 25000);
   peer.on('call', call => { PV.call = call; call.answer(); call.on('stream', s => { ok = true; v.srcObject = s; v.muted = false; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); $('pvTip').textContent = 'Haz clic para activar el sonido'; $('pvTip').style.opacity = 1; }); }); call.on('close', () => { if (PV.open && PV.peer === peer) pvMsg('La otra consola ha dejado de compartir.'); }); });
   v.onplaying = () => pvMsg('');
-  peer.on('open', () => { const c = peer.connect(PS_PREFIX + code); c.on('close', () => { if (PV.open && PV.peer === peer) pvMsg('Se ha cortado la conexión.'); }); });
+  let paso = 'servidor';
+  peer.on('open', () => {
+    paso = 'conexion'; pvMsg('Conectando con la consola ' + code + '…');
+    const c = peer.connect(PS_PREFIX + code), t0 = performance.now();
+    c.on('open', () => { paso = 'imagen'; if (!ok) pvMsg('Conectado. Esperando la imagen…'); });
+    c.on('close', () => { if (PV.open && PV.peer === peer) pvMsg('Se ha cortado la conexión.'); });
+    const iv = setInterval(() => {
+      if (!PV.open || PV.peer !== peer || ok) { clearInterval(iv); return; }
+      const st = c.peerConnection && c.peerConnection.iceConnectionState;
+      if (st === 'failed' || (paso === 'conexion' && performance.now() - t0 > 20000)) { clearInterval(iv); pvMsg('La consola ' + code + ' existe, pero los dos aparatos no consiguen conectarse por la red. Comprueba que la consola tiene la última versión y que la has reiniciado una vez después de actualizar.'); }
+    }, 1000);
+  });
   peer.on('error', e => { if (PV.peer !== peer) return; pvMsg(e.type === 'peer-unavailable' ? 'No hay ninguna consola compartiendo con el código ' + code + '.' : 'Error de conexión (' + e.type + '). ¿Hay internet?'); });
 }
 $('pv').onclick = () => { const v = $('pvVid'); if (v.muted) { v.muted = false; v.play().catch(() => {}); $('pvTip').style.opacity = 0; } };
