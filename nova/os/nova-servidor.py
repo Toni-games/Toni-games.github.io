@@ -197,7 +197,7 @@ class LAN(http.server.BaseHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path); q = urllib.parse.parse_qs(u.query); pid = q.get('id', [''])[0][:40]
         if u.path == '/pantalla/pedir':
             d = self.cuerpo(); pant_limpiar()
-            if pid: PANT[pid] = {'ip': self.client_address[0], 'nombre': str(d.get('nombre', ''))[:40], 't': time.time(), 'offer': None, 'answer': None}
+            if pid: PANT[pid] = {'ip': self.client_address[0], 'nombre': str(d.get('nombre', ''))[:40], 'codigo': str(d.get('codigo', ''))[:4], 't': time.time(), 'offer': None, 'answer': None}
             return self.enviar(200, '{"ok":true}')
         if u.path == '/pantalla/respuesta' and pid in PANT:
             PANT[pid]['answer'] = self.cuerpo().get('sdp'); PANT[pid]['t'] = time.time(); return self.enviar(200, '{"ok":true}')
@@ -459,7 +459,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         if self.path.startswith('/__nova/usb'):
             return self.json({'estado': USB['estado'], 'msg': USB['msg'], 'n': USB['n'], 'nuevos': USB['nuevos'], 'juegos': juegos_usb()})
         if self.path.startswith('/__nova/pantalla/estado'):
-            pant_limpiar(); return self.json([{'id': k, 'ip': v['ip'], 'nombre': v['nombre'], 'oferta': bool(v['offer']), 'answer': v['answer']} for k, v in PANT.items()])
+            pant_limpiar(); return self.json([{'id': k, 'ip': v['ip'], 'nombre': v['nombre'], 'oferta': bool(v['offer']), 'answer': v['answer'], 'codigo': v.get('codigo', '')} for k, v in PANT.items()])
         if self.path.startswith('/__nova/opciones'): return self.json(OPC)
         if self.path.startswith('/__nova/update/'):
             a = self.path[15:].split('?')[0]

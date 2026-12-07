@@ -1521,7 +1521,7 @@ function psCode() { if (!/^\d{4}$/.test(cfg.pntCode || '')) { cfg.pntCode = Stri
 function psMain() {
   const big = 'font-size:20px;padding:18px 28px';
   psBox(`<div style="display:flex;gap:16px;margin-top:14px;flex-wrap:wrap"><button class="srow" id="psVer" style="${big}">📺 Ver otra consola</button><button class="srow" id="psDar" style="${big}">${PS.on ? '⏹ Dejar de compartir' : '📤 Compartir mi pantalla'}</button></div>
-    ${PS.on ? `<p style="margin-top:16px">Compartiendo con el código <b style="font-size:30px;color:#ffcd57;letter-spacing:6px">${PS.code}</b> · ${PS.calls.length ? PS.calls.length + ' viéndola ahora' : 'nadie la está viendo'}</p>` : ''}
+    ${PS.on ? `<p style="margin-top:16px">Compartiendo con el código <b style="font-size:30px;color:#ffcd57;letter-spacing:6px">${PS.code}</b> · ${PS.calls.length + Object.keys(PNT.pcs).length ? (PS.calls.length + Object.keys(PNT.pcs).length) + ' viéndola ahora' : 'nadie la está viendo'}</p>${PS.net === 'error' ? '<p style="opacity:.7;font-size:14px">Por internet no se puede ahora (el servidor no responde), pero desde tu wifi de casa sí funciona.</p>' : ''}` : ''}
     <button class="srow" id="psAuto" style="margin-top:14px">${cfg.pntAuto ? '✅' : '⬜'} Compartir siempre al encender (código ${psCode()})</button>
     <p style="opacity:.65;margin-top:14px;font-size:15px">En la consola que quieres ver: <b>Compartir mi pantalla</b>. En la otra: <b>Ver otra consola</b> y escribe el código. Las dos necesitan internet. Para salir de la pantalla: Esc o el botón B.</p>`);
   $('psVer').onclick = () => { PS.typed = ''; psKeypad(); };
@@ -1539,10 +1539,11 @@ async function psStart(quiet) {
   if (!quiet) psBox('<p>Preparando…</p>');
   try { await psCapture(); } catch (e) { const m = NOVA_OS ? 'Reinicia la consola una vez y vuelve a probar.' : 'Tienes que elegir esta pestaña/ventana y darle a Compartir.'; if (quiet) toast('📺', 'No se pudo compartir la pantalla', m); else { psBox(`<p>No se pudo compartir la pantalla (${e.name || 'error'}).</p><p style="opacity:.7">${m}</p><button class="srow" id="psBack">Volver</button>`); $('psBack').onclick = psMain; } return; }
   try { await mpLib(); } catch (e) { psStop(); if (!quiet) { psBox('<p>No se pudo cargar la conexión. ¿Hay internet?</p><button class="srow" id="psBack">Volver</button>'); $('psBack').onclick = psMain; } return; }
-  PS.code = psCode(); PS.on = true;
+  PS.code = psCode(); PS.on = true; PS.net = '';
+  if (screen === 'pnt') psMain(); else if (!quiet) toast('📺', 'Compartiendo pantalla', 'Código ' + PS.code);
   const abrir = (tries) => {
     const peer = PS.peer = new Peer(PS_PREFIX + PS.code, mpOpts());
-    peer.on('open', () => { if (screen === 'pnt') psMain(); else if (!quiet) toast('📺', 'Compartiendo pantalla', 'Código ' + PS.code); });
+    peer.on('open', () => { PS.net = 'ok'; if (screen === 'pnt') psMain(); });
     peer.on('connection', conn => conn.on('open', () => {
       if (!PS.stream) return;
       const call = peer.call(conn.peer, PS.stream); PS.calls.push(call);
@@ -1554,7 +1555,7 @@ async function psStart(quiet) {
     peer.on('disconnected', () => { try { if (PS.on) peer.reconnect(); } catch (e) {} });
     peer.on('error', e => {
       if (e.type === 'unavailable-id') { try { peer.destroy(); } catch (x) {} if (tries < 8 && PS.on) setTimeout(() => abrir(tries + 1), 4000); return; }   // el servidor aún recuerda el código de antes: esperamos un poco
-      if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type) && PS.on) { try { peer.destroy(); } catch (x) {} setTimeout(() => PS.on && abrir(0), 8000); }
+      if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type) && PS.on) { PS.net = 'error'; if (screen === 'pnt') psMain(); try { peer.destroy(); } catch (x) {} setTimeout(() => PS.on && abrir(0), 8000); }
     });
   };
   abrir(0);
@@ -1576,35 +1577,87 @@ addEventListener('keydown', e => {
   if (/^\d$/.test(e.key) && PS.typed.length < 4) { PS.typed += e.key; psKeypad(); } else if (e.key === 'Backspace' && PS.typed) { e.stopPropagation(); PS.typed = PS.typed.slice(0, -1); psKeypad(); } else if (e.key === 'Enter' && PS.typed.length === 4) { e.preventDefault(); e.stopPropagation(); pvOpen(PS.typed); }
 }, true);
 function pvMsg(t) { $('pvMsg').textContent = t; $('pvMsg').style.display = t ? '' : 'none'; }
+function pvShow(s) {
+  if (!PV.open || PV.ok) return; PV.ok = true; const v = $('pvVid');
+  v.srcObject = s; v.muted = false; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); $('pvTip').textContent = 'Haz clic para activar el sonido'; $('pvTip').style.opacity = 1; });
+}
+function pvFail() {   // solo se muestra el error cuando han fallado los dos caminos (wifi de casa e internet)
+  if (!PV.open || PV.ok || !PV.lanFail || !PV.netFail) return;
+  pvMsg(PV.netFail + (PV.lanVista ? '' : ' Tampoco encuentro la consola en tu wifi.'));
+}
+async function pvMisIps() {   // la IP de este aparato en el wifi de casa (para buscar la consola en la misma red)
+  const ips = new Set();
+  try { const pc = new RTCPeerConnection({ iceServers: [] }); pc.createDataChannel('x'); pc.onicecandidate = e => { const m = e.candidate && /(\d+\.\d+\.\d+\.\d+)/.exec(e.candidate.candidate); if (m) ips.add(m[1]); };
+    await pc.setLocalDescription(await pc.createOffer()); await new Promise(r => setTimeout(r, 1200)); pc.close(); } catch (e) {}
+  return [...ips].filter(ip => /^(192\.168|10\.|172\.(1[6-9]|2\d|3[01]))/.test(ip));
+}
+async function pvHola(ip, ms) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
+  try { const r = await fetch('http://' + ip + ':8765/hola', { signal: ac.signal, cache: 'no-store' }); const j = await r.json(); return j && j.nova ? ip : null; } catch (e) { return null; } finally { clearTimeout(t); }
+}
+async function pvBuscarLan() {
+  if (cfg.pntLan && await pvHola(cfg.pntLan, 1500)) return cfg.pntLan;
+  let redes = (await pvMisIps()).map(ip => ip.split('.').slice(0, 3).join('.'));
+  if (!redes.length) redes = ['192.168.1', '192.168.0'];
+  for (const red of [...new Set(redes)]) {
+    for (let a = 1; a < 255; a += 64) {
+      const lote = []; for (let b = a; b < Math.min(255, a + 64); b++) lote.push(pvHola(red + '.' + b, 1800));
+      const hit = (await Promise.all(lote)).find(Boolean); if (hit) { cfg.pntLan = hit; store(); return hit; }
+      if (!PV.open || PV.ok) return null;
+    }
+  }
+  return null;
+}
+async function pvLan(code, tok) {
+  const ip = await pvBuscarLan(); if (!PV.open || PV.tok !== tok || PV.ok) return;
+  if (!ip) { PV.lanFail = true; pvFail(); return; }
+  PV.lanVista = true; if (!PV.ok) pvMsg('Consola encontrada en tu wifi. Conectando…');
+  const base = 'http://' + ip + ':8765', id = 'v' + Math.random().toString(36).slice(2, 10);
+  const pedir = () => fetch(base + '/pantalla/pedir?id=' + id, { method: 'POST', body: JSON.stringify({ nombre: 'NOVA', codigo: code }) }).catch(() => {});
+  await pedir(); const t0 = performance.now(); let pc = null;
+  while (PV.open && PV.tok === tok && !PV.ok && performance.now() - t0 < 25000) {
+    await new Promise(r => setTimeout(r, 700));
+    let o = null; try { o = await (await fetch(base + '/pantalla/oferta?id=' + id, { cache: 'no-store' })).json(); } catch (e) { continue; }
+    if (!o.existe) { await pedir(); continue; }
+    if (!o.offer || pc) continue;
+    pc = new RTCPeerConnection({ iceServers: [] }); PV.lanPc = pc;
+    pc.ontrack = e => pvShow(e.streams[0] || new MediaStream([e.track]));
+    await pc.setRemoteDescription(o.offer); await pc.setLocalDescription(await pc.createAnswer()); await pntIce(pc);
+    await fetch(base + '/pantalla/respuesta?id=' + id, { method: 'POST', body: JSON.stringify({ sdp: pc.localDescription }) }).catch(() => {});
+  }
+  if (!PV.ok && PV.tok === tok) { PV.lanFail = true; if (!pc) PV.netFail = PV.netFail; pvFail(); if (!pc && PV.open && !PV.netFail) pvMsg('La consola está en tu wifi, pero no está compartiendo con el código ' + code + '. Pulsa Compartir mi pantalla en ella.'); }
+}
 async function pvOpen(code) {
   if (PS.on && code === PS.code) { toast('📺', 'Ese es tu propio código', 'Escribe el de la otra consola'); return; }
-  PV.open = true; PV.code = code; $('pv').style.display = 'block'; pvMsg('Conectando con la consola ' + code + '…');
+  const tok = Math.random(); Object.assign(PV, { open: true, code, ok: false, tok, lanFail: false, netFail: null, lanVista: false, lanPc: null });
+  $('pv').style.display = 'block'; pvMsg('Buscando la consola ' + code + '…');
   $('pvTip').textContent = 'Pantalla de la consola ' + code + ' · F: pantalla completa · Esc o B: salir'; $('pvTip').style.opacity = 1; setTimeout(() => { $('pvTip').style.opacity = 0; }, 6000);
   try { if (ac && ac.state === 'running') ac.suspend(); } catch (e) {}
-  try { await mpLib(); } catch (e) { pvMsg('No se pudo cargar la conexión. ¿Hay internet?'); return; }
-  const peer = PV.peer = new Peer(undefined, mpOpts()), v = $('pvVid');
-  let ok = false; setTimeout(() => { if (PV.open && PV.peer === peer && !ok && paso === 'imagen') pvMsg('Conectado, pero no llega la imagen. En la otra consola, pulsa Dejar de compartir y vuelve a Compartir.'); else if (PV.open && PV.peer === peer && paso === 'servidor') pvMsg('No se puede llegar al servidor de conexión. ¿Hay internet?'); }, 25000);
-  peer.on('call', call => { PV.call = call; call.answer(); call.on('stream', s => { ok = true; v.srcObject = s; v.muted = false; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); $('pvTip').textContent = 'Haz clic para activar el sonido'; $('pvTip').style.opacity = 1; }); }); call.on('close', () => { if (PV.open && PV.peer === peer) pvMsg('La otra consola ha dejado de compartir.'); }); });
-  v.onplaying = () => pvMsg('');
-  let paso = 'servidor';
+  $('pvVid').onplaying = () => pvMsg('');
+  pvLan(code, tok);   // camino 1: directo por el wifi de casa (con el servidor del portátil)
+  // camino 2: por internet (servidor público de PeerJS)
+  try { await mpLib(); } catch (e) { PV.netFail = 'No se pudo cargar la conexión por internet.'; pvFail(); return; }
+  if (!PV.open || PV.tok !== tok) return;
+  const peer = PV.peer = new Peer(undefined, mpOpts());
+  peer.on('call', call => { PV.call = call; call.answer(); call.on('stream', pvShow); call.on('close', () => { if (PV.open && PV.peer === peer && PV.ok && !PV.lanPc) pvMsg('La otra consola ha dejado de compartir.'); }); });
   peer.on('open', () => {
-    paso = 'conexion'; pvMsg('Conectando con la consola ' + code + '…');
-    const c = peer.connect(PS_PREFIX + code), t0 = performance.now();
-    c.on('open', () => { paso = 'imagen'; if (!ok) pvMsg('Conectado. Esperando la imagen…'); });
-    c.on('close', () => { if (PV.open && PV.peer === peer) pvMsg('Se ha cortado la conexión.'); });
+    const c = peer.connect(PS_PREFIX + code), t1 = performance.now();
+    c.on('close', () => { if (PV.open && PV.peer === peer && PV.ok && !PV.lanPc) pvMsg('Se ha cortado la conexión.'); });
     const iv = setInterval(() => {
-      if (!PV.open || PV.peer !== peer || ok) { clearInterval(iv); return; }
+      if (!PV.open || PV.peer !== peer || PV.ok) { clearInterval(iv); return; }
       const st = c.peerConnection && c.peerConnection.iceConnectionState;
-      if (st === 'failed' || (paso === 'conexion' && performance.now() - t0 > 20000)) { clearInterval(iv); pvMsg('La consola ' + code + ' existe, pero los dos aparatos no consiguen conectarse por la red. Comprueba que la consola tiene la última versión y que la has reiniciado una vez después de actualizar.'); }
+      if (st === 'failed' || (!c.open && performance.now() - t1 > 20000)) { clearInterval(iv); PV.netFail = 'La consola ' + code + ' existe, pero no se consigue conectar por internet.'; pvFail(); }
     }, 1000);
   });
-  peer.on('error', e => { if (PV.peer !== peer) return; pvMsg(e.type === 'peer-unavailable' ? 'No hay ninguna consola compartiendo con el código ' + code + '.' : 'Error de conexión (' + e.type + '). ¿Hay internet?'); });
+  peer.on('error', e => { if (PV.peer !== peer || PV.ok) return; PV.netFail = e.type === 'peer-unavailable' ? 'No hay ninguna consola compartiendo con el código ' + code + '.' : 'El servidor de conexión por internet no responde (' + e.type + ').'; pvFail(); });
+  setTimeout(() => { if (PV.open && PV.tok === tok && !PV.ok && !PV.netFail) { PV.netFail = 'No llega la imagen por internet.'; pvFail(); } }, 30000);
 }
 $('pv').onclick = () => { const v = $('pvVid'); if (v.muted) { v.muted = false; v.play().catch(() => {}); $('pvTip').style.opacity = 0; } };
-function pvClose() { PV.open = false; try { PV.call && PV.call.close(); } catch (e) {} try { PV.peer && PV.peer.destroy(); } catch (e) {} PV.peer = PV.call = null; const v = $('pvVid'); v.pause(); v.srcObject = null; $('pv').style.display = 'none'; try { document.fullscreenElement && document.exitFullscreen(); } catch (e) {} try { ac && ac.state === 'suspended' && !running && ac.resume(); } catch (e) {} sfx.back(); lock = performance.now() + 300; }
+function pvClose() { PV.open = false; PV.tok = 0; try { PV.lanPc && PV.lanPc.close(); } catch (e) {} PV.lanPc = null; try { PV.call && PV.call.close(); } catch (e) {} try { PV.peer && PV.peer.destroy(); } catch (e) {} PV.peer = PV.call = null; const v = $('pvVid'); v.pause(); v.srcObject = null; $('pv').style.display = 'none'; try { document.fullscreenElement && document.exitFullscreen(); } catch (e) {} try { ac && ac.state === 'suspended' && !running && ac.resume(); } catch (e) {} sfx.back(); lock = performance.now() + 300; }
 // ===== NOVA PANTALLA: la consola se ve también en la pantalla de un ordenador de casa =====
 const PNT = { pcs: {}, stream: null, asking: null, no: new Set() };
 async function pntStream() {
+  if (PS.stream && PS.stream.active) return PS.stream;
   if (PNT.stream && PNT.stream.active) return PNT.stream;
   PNT.stream = await navigator.mediaDevices.getDisplayMedia({ video: { width: { ideal: 640 }, height: { ideal: 375 }, frameRate: { ideal: 20, max: 24 } }, audio: true, preferCurrentTab: true, selfBrowserSurface: 'include', systemAudio: 'exclude' });
   return PNT.stream;
@@ -1618,7 +1671,7 @@ async function pntStart(r) {
   await pc.setLocalDescription(await pc.createOffer()); await pntIce(pc);
   await fetch('/__nova/pantalla/oferta?id=' + r.id, { method: 'POST', body: JSON.stringify({ sdp: pc.localDescription }) });
 }
-function pntDrop(id) { const x = PNT.pcs[id]; if (x) try { x.pc.close(); } catch (e) {} delete PNT.pcs[id]; if (!Object.keys(PNT.pcs).length && PNT.stream) { PNT.stream.getTracks().forEach(t => t.stop()); PNT.stream = null; } }
+function pntDrop(id) { const x = PNT.pcs[id]; if (x) try { x.pc.close(); } catch (e) {} delete PNT.pcs[id]; if (!Object.keys(PNT.pcs).length && PNT.stream && PNT.stream !== PS.stream) { PNT.stream.getTracks().forEach(t => t.stop()); PNT.stream = null; } }
 async function pntPoll() {
   let l; try { l = await (await fetch('/__nova/pantalla/estado', { cache: 'no-store' })).json(); } catch (e) { return; }
   const ids = new Set(l.map(r => r.id)); for (const id in PNT.pcs) if (!ids.has(id)) pntDrop(id);
@@ -1626,6 +1679,7 @@ async function pntPoll() {
     const x = PNT.pcs[r.id];
     if (x && r.answer && !x.answered) { x.answered = true; try { await x.pc.setRemoteDescription(r.answer); } catch (e) {} continue; }
     if (x || PNT.no.has(r.id) || r.oferta) continue;
+    if (r.codigo) { if (PS.on && r.codigo === PS.code) pntStart(r); continue; }   // app Pantalla (con código): sin preguntar
     cfg.pantallas = cfg.pantallas || [];
     if (cfg.pantallas.includes(r.ip)) { pntStart(r); continue; }
     if (PNT.asking || screen === 'boot' || screen === 'user' || screen === 'upd') continue;
