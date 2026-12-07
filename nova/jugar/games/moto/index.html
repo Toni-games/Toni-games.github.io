@@ -66,11 +66,11 @@ function mkBike(i, me) {
   const b = { g, wheels, rider, me, i, x: 0, y: 0, z: 0, yaw: 0, sp: 0, vy: 0, pitch: 0, onG: true, nitro: 50, lap: 0, prog: 0, lastI: 0, crash: 0, flips: 0, airT: 0, ai: { skill: R(0.86, 1.0), off: R(-5, 5) } };
   bikes.push(b); return b;
 }
-let HUM = [0], me, st = 'menu', laps = 3, raceT = 0, cd = 0, finished = [], hudT = 0;
+let MPN = 1, HUM = [0], me, st = 'menu', laps = 3, raceT = 0, cd = 0, finished = [], hudT = 0;
 const save = K.load('motoSave', { wins: 0, best: 0, flips: 0, races: 0 });
 function start() {
   for (const b of bikes) scene.remove(b.g); bikes.length = 0; finished = [];
-  me = mkBike(0, true); HUM = K.players(); for (let i = 1; i < 6; i++) { const b = mkBike(i, HUM.includes(i)); if (b.me) b.pl = i; }
+  me = mkBike(0, true); HUM = K.players().slice(0, MPN); for (let i = 1; i < 6; i++) { const b = mkBike(i, HUM.includes(i)); if (b.me) b.pl = i; }
   me.pl = 0; for (const b of bikes) if (b.me && !b.cam) { b.cam = b === me ? camera : new THREE.PerspectiveCamera(70, 1, 0.1, 900); }
   const a = WP[LEN - 2], b = WP[LEN - 1], ang = Math.atan2(b.x - a.x, b.z - a.z), nx = Math.cos(ang), nz = -Math.sin(ang);
   bikes.forEach((bk, i) => { const row = Math.floor(i / 3), col = i % 3 - 1; bk.x = b.x - Math.sin(ang) * (4 + row * 5) + nx * col * 5; bk.z = b.z - Math.cos(ang) * (4 + row * 5) + nz * col * 5; bk.yaw = ang; bk.y = H(bk.x, bk.z); bk.lastI = LEN - 1; bk.lap = -1; bk.prog = -1; bk.done = false; });
@@ -114,7 +114,7 @@ function aiInp(b) { const t = WP[(b.lastI + 3) % LEN], dx = t.x + b.ai.off * 0.3
 function end() { st = 'over'; K.stopMusic(); const pos = finished.indexOf(me) + 1; const hm = bikes.filter(b => b.me), multi = hm.length > 1, txt = hm.map(b => 'J' + (b.pl + 1) + ' ' + (finished.indexOf(b) + 1) + 'º').join(' · '); save.races++; if (pos === 1) save.wins++; K.save('motoSave', save); K.sfx(pos === 1 ? 'win' : pos <= 3 ? 'trophy' : 'lose');
   setTimeout(() => K.menu({ title: multi ? (finished.find(b => b.me) ? '🏆 ¡GANA J' + (finished.find(b => b.me).pl + 1) + '!' : 'FIN') : pos === 1 ? '🏆 ¡HAS GANADO!' : `PUESTO ${pos}º`, color: pos === 1 ? '#ffd84a' : '#fff', sub: multi ? txt : `Tiempo ${raceT.toFixed(1)} s · Volteretas totales ${save.flips}`, items: [{ t: 'Otra carrera', fn: start }, { t: 'Menú principal', fn: mainMenu }] }), 1800); }
 const CTRL = [['R2', 'Acelerar'], ['L2', 'Frenar'], ['🕹izq ↔', 'Girar'], ['🕹izq ↕', 'En el aire: inclinar (volteretas)'], ['✕ / R1', 'Nitro'], ['▶', 'Pausa']];
-function mainMenu() { st = 'menu'; K.stopMusic(); K.menu({ title: 'MOTO SALVAJE', color: '#ff8a2b', sub: 'Motocross por el desierto contra 5 rivales: rampas enormes, volteretas en el aire para ganar nitro y 3 vueltas. ¡Aterriza recto o te caes!', html: K.joinHint() + `Victorias: <b>${save.wins}</b> · Volteretas: <b>${save.flips}</b>`, items: [{ t: K.players().length > 1 ? '▶ CORRER · ' + K.players().length + ' jugadores' : '▶ CORRER', fn: start }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL), items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
+function mainMenu() { st = 'menu'; K.stopMusic(); K.menu({ title: 'MOTO SALVAJE', color: '#ff8a2b', sub: 'Motocross por el desierto contra 5 rivales: rampas enormes, volteretas en el aire para ganar nitro y 3 vueltas. ¡Aterriza recto o te caes!', html: K.joinHint() + `Victorias: <b>${save.wins}</b> · Volteretas: <b>${save.flips}</b>`, items: [{ t: '▶ CORRER', fn: () => { MPN = 1; start(); } }, ...K.mpItem(n => { MPN = n; start(); }, mainMenu, { split: true }), { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL), items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
 function pause() { if (st !== 'play') return; st = 'pause'; K.paused = true; K.menu({ title: 'PAUSA', items: [{ t: 'Continuar', fn: () => { st = 'play'; K.paused = false; } }, { t: 'Abandonar', fn: () => { K.paused = false; mainMenu(); } }], back: () => { st = 'play'; K.paused = false; } }); }
 K.onBlur = () => pause();
 let engT = 0;

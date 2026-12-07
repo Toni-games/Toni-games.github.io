@@ -148,7 +148,7 @@ function title() {
   K.onJoin = () => { if (K.menuOpen && (typeof state === 'undefined' || state === 'menu' || state === 'title')) title(); };
   state = 'menu'; K.stopMusic();
   K.menu({ title: 'BOMBAS PIXEL', color: '#ef7d57', sub: 'Pon bombas, rompe ladrillos, coge mejoras y sé el último en pie contra 3 robots.', html: `Partidas ganadas <b>${S.wins}</b>`,
-    items: [...(K.local.n > 1 ? [{ t: '👥 ' + K.local.n + ' jugadores en esta consola', fn: () => start(K.local.n) }] : []), ...(P2.on ? [{ t: '🌐 Partida online (2 jugadores)', fn: () => start(true) }] : []), { t: 'Jugar', fn: () => start(false) }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml([['LS ✚', 'Moverse'], ['✕ □', 'Poner bomba'], ['START', 'Pausa']]) + '<br>Mejoras: <b>B</b> más bombas · <b>+</b> más alcance · <b>S</b> más velocidad', items: [{ t: 'Volver', fn: title }], back: title }) }] });
+    items: [...K.mpItem(n => start(n), title), ...(P2.on ? [{ t: '🌐 Partida online (2 jugadores)', fn: () => start(true) }] : []), { t: 'Jugar', fn: () => start(false) }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml([['LS ✚', 'Moverse'], ['✕ □', 'Poner bomba'], ['START', 'Pausa']]) + '<br>Mejoras: <b>B</b> más bombas · <b>+</b> más alcance · <b>S</b> más velocidad', items: [{ t: 'Volver', fn: title }], back: title }) }] });
 }
 R.pauseMenu('PAUSA', '#ef7d57', () => start(), [{ t: 'Menú', fn: title }]);
 wins = [0, 0, 0, 0]; round = 1; newRound(); state = 'menu';

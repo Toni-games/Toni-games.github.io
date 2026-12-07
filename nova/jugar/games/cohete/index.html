@@ -10,6 +10,7 @@
 #sb .a{background:#2a7aff;padding:4px 22px;border-radius:12px 0 0 12px}#sb .b{background:#ff7a1a;padding:4px 22px;border-radius:0 12px 12px 0}#sb .t{background:rgba(0,0,0,.6);padding:4px 18px;font-size:28px}
 #boost{position:absolute;right:30px;bottom:26px;width:110px;height:110px;border-radius:50%;background:conic-gradient(#ffb020 var(--p,100%),rgba(0,0,0,.45) 0);display:flex;align-items:center;justify-content:center}
 #boost b{width:86px;height:86px;border-radius:50%;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;font-size:32px}
+.ksplit #boost,.ksplit #spd{display:none}
 #spd{position:absolute;left:30px;bottom:26px;font-size:26px}
 </style>
 </head>
@@ -69,7 +70,7 @@ function mkCar(team, me) {
   const c = { g, team, me, x: 0, y: 0.0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, roll: 0, boost: 33, onG: true, jumps: 0, flipT: 0, flipDir: [0, 0], fire, wheels, ai: { role: 0, t: 0 }, dodgeAvail: false, airT: 0 };
   cars.push(c); return c;
 }
-let me, mode = '3v3', st = 'menu', score = [0, 0], timeLeft = 300, kick = 0, replayT = 0, overtime = false, ballCam = true;
+let MPN = 1, me, mode = '3v3', st = 'menu', score = [0, 0], timeLeft = 300, kick = 0, replayT = 0, overtime = false, ballCam = true;
 const save = K.load('coheteSave', { wins: 0, goals: 0, games: 0, saves: 0 });
 function kickoff() {
   const n = cars.length / 2, spots = [[0, 50], [-18, 60], [18, 60], [-30, 70]];
@@ -81,6 +82,9 @@ function start(m) {
   const n = m === '1v1' ? 1 : m === '2v2' ? 2 : 3;
   me = mkCar(0, true); for (let i = 1; i < n; i++) mkCar(0); for (let i = 0; i < n; i++) mkCar(1);
   cars.forEach((c, i) => c.ai.role = i % 3);
+  // Varios jugadores en esta consola: J2 en el equipo naranja (contra ti), J3 contigo en el azul (si no cabe, en el naranja)
+  me.pl = 0; me.cam = camera; me.camPos = camPos;
+  for (const pl of K.players().slice(1, MPN)) { const want = pl === 1 ? 1 : 0, c = cars.find(x => !x.me && x.team === want) || cars.find(x => !x.me); if (c) { c.me = true; c.pl = pl; c.cam = new THREE.PerspectiveCamera(80, 1, 0.1, 900); c.camPos = new THREE.Vector3(0, 30, 60); } }
   score = [0, 0]; timeLeft = 180; overtime = false; st = 'play'; kickoff(); hud();
   K.music({ bpm: 140, chords: [[220, 277, 330], [196, 247, 294], [175, 220, 262], [196, 247, 294]], bass: 'square', leadType: 'sawtooth', drums: true });
 }
@@ -183,7 +187,7 @@ function aiInput(c, dt) {
   return inp;
 }
 const CTRL = [['R2', 'Acelerar'], ['L2', 'Frenar / marcha atrás'], ['🕹izq', 'Girar · en el aire, inclinar'], ['3 (✕)', 'Saltar · 2 veces = doble salto / voltereta con dirección'], ['2 (○)', 'Turbo (o R1)'], ['L1', 'Derrape'], ['4', 'Cámara balón ON/OFF'], ['▶', 'Pausa']];
-function mainMenu() { st = 'menu'; K.stopMusic(); K.menu({ title: 'COHETE GOL', color: '#ffb020', sub: 'Fútbol con coches turbo. Salta, vuela con el turbo y mete el balón gigante en la portería rival.', html: `Victorias: <b>${save.wins}</b> · Goles: <b>${save.goals}</b> · Partidos: ${save.games}`, items: [{ t: '▶ 3 contra 3', fn: () => start('3v3') }, { t: '2 contra 2', fn: () => start('2v2') }, { t: '1 contra 1', fn: () => start('1v1') }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL), items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
+function mainMenu() { st = 'menu'; K.stopMusic(); K.menu({ title: 'COHETE GOL', color: '#ffb020', sub: 'Fútbol con coches turbo. Salta, vuela con el turbo y mete el balón gigante en la portería rival.', html: K.joinHint() + `Victorias: <b>${save.wins}</b> · Goles: <b>${save.goals}</b> · Partidos: ${save.games}`, items: [...K.mpItem(n => { MPN = n; start(n > 2 ? '3v3' : '2v2'); }, mainMenu, { split: true }), { t: '▶ 3 contra 3', fn: () => { MPN = 1; start('3v3'); } }, { t: '2 contra 2', fn: () => { MPN = 1; start('2v2'); } }, { t: '1 contra 1', fn: () => { MPN = 1; start('1v1'); } }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL), items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
 function pause() { if (st !== 'play') return; st = 'pause'; K.paused = true; K.menu({ title: 'PAUSA', items: [{ t: 'Continuar', fn: () => { st = 'play'; K.paused = false; } }, { t: 'Abandonar', fn: () => { K.paused = false; mainMenu(); } }], back: () => { st = 'play'; K.paused = false; } }); }
 K.onBlur = () => pause();
 let camPos = new THREE.Vector3(0, 30, 60), hudT = 0;
@@ -198,11 +202,12 @@ K.loop((dt, t) => {
     else {
       timeLeft -= overtime ? -dt : dt;
       if (!overtime && timeLeft <= 0) { if (score[0] === score[1]) { overtime = true; timeLeft = 0; K.msg('¡PRÓRROGA!', 'Gol de oro', 2000); } else if (ball.y < BR + 0.5) endMatch(); }
-      const air = !me.onG;
-      const minp = { thr: (K.held('r2') ? 1 : 0) - (K.held('l2') ? 1 : 0), steer: I.lx, boost: K.held('b') || K.held('r1'), jump: K.hit('a'), pitch: -I.ly, drift: K.held('l1') };
-      if (air && Math.abs(I.ly) > 0.3 && minp.jump) minp.thr = -I.ly;
-      if (!air && minp.thr === 0 && Math.abs(I.ly) > 0.5) minp.thr = -I.ly;
-      drive(me, minp, dt);
+      for (const c of cars) if (c.me) { const C = K.pad(c.pl), air = !c.onG, kb = c.pl > 0;
+        const minp = { thr: (C.held('r2') ? 1 : 0) - (C.held('l2') ? 1 : 0), steer: C.lx, boost: C.held('b') || C.held('r1') || (kb && C.held('x')), jump: C.hit('a'), pitch: -C.ly, drift: C.held('l1') };
+        if (kb && minp.thr === 0) minp.thr = -C.ly > 0.3 ? 1 : -C.ly < -0.3 ? -1 : 0;
+        if (air && Math.abs(C.ly) > 0.3 && minp.jump) minp.thr = -C.ly;
+        if (!air && minp.thr === 0 && Math.abs(C.ly) > 0.5) minp.thr = -C.ly;
+        drive(c, minp, dt); }
       for (const c of cars) if (!c.me) drive(c, aiInput(c, dt), dt);
       // Choques entre coches
       for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) { const a = cars[i], b = cars[j], dx = b.x - a.x, dz = b.z - a.z, dy = b.y - a.y, d = Math.hypot(dx, dz); if (d < 2.8 && Math.abs(dy) < 1.6 && d > 0.01) { const nx = dx / d, nz = dz / d, o = (2.8 - d) / 2; a.x -= nx * o; a.z -= nz * o; b.x += nx * o; b.z += nz * o; const rv = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz; if (rv < 0) { a.vx += nx * rv * 0.8; a.vz += nz * rv * 0.8; b.vx -= nx * rv * 0.8; b.vz -= nz * rv * 0.8; if (Math.abs(rv) > 8) { K.noise(0.15, 0.2, 600); if (a.me || b.me) K.rumble(120, 0.6, 0.6); } } } }
@@ -210,7 +215,8 @@ K.loop((dt, t) => {
       ballStep(dt);
     }
     hudT -= dt; if (hudT <= 0) { hudT = 0.1; hud(); }
-    // Cámara
+    // Cámara (una por jugador)
+    for (const me of cars.filter(c => c.me)) { const camera = me.cam, camPos = me.camPos;
     const fx = Math.sin(me.yaw), fz = Math.cos(me.yaw); let lx, lz;
     if (ballCam && ballM.visible) { const dx = ball.x - me.x, dz = ball.z - me.z, d = Math.hypot(dx, dz) || 1; lx = dx / d; lz = dz / d; } else { lx = fx; lz = fz; }
     const tgt = new THREE.Vector3(me.x - lx * 11, me.y + 4.5, me.z - lz * 11); camPos.lerp(tgt, Math.min(1, dt * 7));
@@ -218,10 +224,13 @@ K.loop((dt, t) => {
     camera.position.copy(camPos);
     if (ballCam && ballM.visible) camera.lookAt((me.x + ball.x) / 2 * 0.4 + me.x * 0.6, Math.min(me.y + 2 + ball.y * 0.2, 10), (me.z + ball.z) / 2 * 0.4 + me.z * 0.6 + lz * 3); else camera.lookAt(me.x + fx * 6, me.y + 1.5, me.z + fz * 6);
     if (st === 'play') { camera.fov = K.lerp(camera.fov, me.fire.visible ? 92 : 80, dt * 4); camera.updateProjectionMatrix(); }
+    }
   } else if (st === 'menu') { camera.position.set(Math.cos(t * 0.1) * 90, 40, Math.sin(t * 0.1) * 120); camera.lookAt(0, 0, 0); ballStep(dt); }
   FX.update(dt);
-  renderer.render(scene, camera);
+  const hums = st !== 'menu' ? cars.filter(c => c.me && c.cam).sort((a, b) => a.pl - b.pl) : [];
+  if (hums.length > 1) K.splitRender(renderer, scene, hums.map(c => c.cam), hums.map(c => (c.team ? 'NARANJA ' : 'AZUL ') + score[0] + '-' + score[1] + ' · turbo ' + Math.round(c.boost))); else K.splitRender(renderer, scene, [camera]);
 });
+K.onJoin = () => { if (st === 'menu') mainMenu(); };
 mainMenu();
 if (location.hash === '#debug') window.__g = { get st() { return st; }, get score() { return score.join('-'); }, get ball() { return [ball.x | 0, ball.y | 0, ball.z | 0].join(','); }, get me() { return me && [me.x | 0, me.z | 0, Math.round(me.boost)].join(','); }, get cars() { return cars.map(c => (c.me ? '*' : '') + c.team + ':' + (c.x | 0) + ',' + (c.z | 0)).join(' ') + ' cam ' + (camera.position.x | 0) + ',' + (camera.position.z | 0); } };
 }

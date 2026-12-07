@@ -77,7 +77,7 @@ function title() {
   K.onJoin = () => { if (K.menuOpen && (typeof state === 'undefined' || state === 'menu' || state === 'title')) title(); };
   state = 'menu'; K.stopMusic();
   K.menu({ title: 'SERPIENTE PIXEL', color: '#a7f070', sub: 'Come frutas, crece y no te muerdas la cola. Los bordes dan la vuelta.', html: `Récord <b>${S.best}</b> · Frutas <b>${S.fruits}</b>`,
-    items: [...(K.local.n > 1 ? [{ t: '👥 ' + K.local.n + ' jugadores en esta consola', fn: () => start(0, K.local.n) }] : []), ...(P2.on ? [{ t: '🌐 Partida online (2 jugadores)', fn: () => start(1, true) }] : []), { t: 'Campo abierto', fn: () => start(0, false) }, { t: 'Con muros', fn: () => start(1, false) }, { t: 'Con portales', fn: () => start(2, false) },
+    items: [...K.mpItem(n => start(0, n), title), ...(P2.on ? [{ t: '🌐 Partida online (2 jugadores)', fn: () => start(1, true) }] : []), { t: 'Campo abierto', fn: () => start(0, false) }, { t: 'Con muros', fn: () => start(1, false) }, { t: 'Con portales', fn: () => start(2, false) },
       { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml([['LS ✚', 'Girar'], ['✕ R2', 'Acelerar (mantén)'], ['START', 'Pausa']]) + '<br>Fruta dorada: +3 · Verde: +5 · F fantasma: atraviesas todo · L: más lenta · ★ +100', items: [{ t: 'Volver', fn: title }], back: title }) }] });
 }
 R.pauseMenu('PAUSA', '#a7f070', () => start(), [{ t: 'Menú', fn: title }]);

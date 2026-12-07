@@ -80,7 +80,7 @@ function reset() {
   K.music({ bpm: 128, chords: [[220, 277, 330], [247, 311, 370], [196, 247, 294], [220, 277, 330]], bass: 'sawtooth', leadType: 'square' });
 }
 function trickMsg(t, s) { const e = $('trick'); e.innerHTML = t + (s ? `<small>${s}</small>` : ''); e.classList.add('on'); trickT = 1.6; }
-function hud() { $('sc').textContent = Math.floor(score); $('dist').textContent = Math.floor(-R.z) + ' m · Récord ' + save.best; $('lives').textContent = '❤'.repeat(Math.max(0, lives)); $('combo').textContent = combo > 1 ? 'COMBO ×' + combo : ''; }
+function hud() { $('sc').textContent = (K.turn ? K.turnLabel() + ' · ' : '') + Math.floor(score); $('dist').textContent = Math.floor(-R.z) + ' m · Récord ' + save.best; $('lives').textContent = '❤'.repeat(Math.max(0, lives)); $('combo').textContent = combo > 1 ? 'COMBO ×' + combo : ''; }
 function crash(hard) {
   if (inv > 0) return; R.v *= hard ? 0.15 : 0.35; R.air = false; R.spin = 0; R.flip = 0; crashT = hard ? 1.4 : 0.8; combo = 1; inv = 2; K.rumble(400, 1, 0.6);
   FX.emit(R.x, R.y + 1, R.z, 0xffffff, 60, 9, 0.9, 6, 1); K.noise(0.5, 0.4, 500, 'lowpass');
@@ -90,6 +90,7 @@ function crash(hard) {
 function over() {
   st = 'over'; K.stopMusic(); K.sfx('lose'); const dist = Math.floor(-R.z), rec = score > save.best;
   save.best = Math.max(save.best, Math.floor(score)); save.dist = Math.max(save.dist, dist); save.games++; K.save('descensoSave', save);
+  if (K.turnOver(score, reset, mainMenu)) return;
   setTimeout(() => K.menu({ title: rec ? '¡RÉCORD!' : 'FIN DEL DESCENSO', color: rec ? '#ffd84a' : '#9fd8ff', sub: `Puntos: <b>${Math.floor(score)}</b> · ${dist} m · Mejor truco: ${save.bestTrick}`, items: [{ t: 'Bajar otra vez', fn: reset }, { t: 'Menú principal', fn: mainMenu }] }), 1100);
 }
 function land() {
@@ -107,7 +108,7 @@ function land() {
   R.spin = 0; R.flip = 0; R.grab = 0; hud();
 }
 const CTRL = [['🕹izq ✚', 'Girar a los lados · abajo para frenar'], ['3', 'Saltar (en las rampas, salto enorme)'], ['🕹der L1 R1', 'En el aire: girar (360°, 720°…)'], ['1 / 🕹der arriba', 'En el aire: mortal'], ['4', 'En el aire: agarrar la tabla (mantener)'], ['▶', 'Pausa'], ['Teclado', 'A/D girar · Espacio saltar · J/L girar en el aire · Q mortal · E agarre']];
-function mainMenu() { st = 'menu'; K.stopMusic(); K.menu({ title: 'DESCENSO', color: '#9fd8ff', sub: 'Snowboard montaña abajo al atardecer. Esquiva árboles, pasa entre las banderas y haz trucos imposibles en las rampas.', html: `Récord: <b>${save.best}</b> puntos · Mejor truco: <b>${save.bestTrick}</b>`, items: [{ t: '▶ JUGAR', fn: reset }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL) + '<p>Aterriza con la tabla recta o te caerás. Encadenar trucos sube el combo.</p>', items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
+function mainMenu() { K.turn = null; st = 'menu'; K.stopMusic(); K.menu({ title: 'DESCENSO', color: '#9fd8ff', sub: 'Snowboard montaña abajo al atardecer. Esquiva árboles, pasa entre las banderas y haz trucos imposibles en las rampas.', html: K.joinHint() + `Récord: <b>${save.best}</b> puntos · Mejor truco: <b>${save.bestTrick}</b>`, items: [...K.turnItem(reset, mainMenu), { t: '▶ JUGAR', fn: reset }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL) + '<p>Aterriza con la tabla recta o te caerás. Encadenar trucos sube el combo.</p>', items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
 function pause() { if (st !== 'play') return; st = 'pause'; K.paused = true; K.menu({ title: 'PAUSA', items: [{ t: 'Continuar', fn: () => { st = 'play'; K.paused = false; } }, { t: 'Reiniciar', fn: () => { K.paused = false; reset(); } }, { t: 'Salir al menú', fn: () => { K.paused = false; mainMenu(); } }], back: () => { st = 'play'; K.paused = false; } }); }
 K.onBlur = () => pause();
 reset(); st = 'menu'; K.stopMusic();
@@ -167,6 +168,7 @@ K.loop((dt, t) => {
   FX.update(dt);
   renderer.render(scene, camera);
 });
+K.onJoin = () => { if (st === 'menu') mainMenu(); };
 mainMenu();
 if (location.hash === '#debug') window.__g = { get st() { return st; }, get score() { return Math.floor(score); }, get z() { return Math.floor(R.z); }, get lives() { return lives; } };
 }

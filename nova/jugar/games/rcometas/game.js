@@ -69,7 +69,7 @@ function title() {
   K.onJoin = () => { if (K.menuOpen && (typeof state === 'undefined' || state === 'menu' || state === 'title')) title(); };
   state = 'menu'; K.stopMusic();
   K.menu({ title: 'COMETAS PIXEL', color: '#73eff7', sub: 'Rompe los cometas: los grandes se parten en dos medianos y los medianos en pequeños. Cuidado con el platillo.', html: `Récord <b>${S.best}</b> · Mejor oleada <b>${S.wave}</b>`,
-    items: [...(K.local.n > 1 ? [{ t: '👥 ' + K.local.n + ' jugadores en esta consola', fn: () => start(K.local.n) }] : []), ...(P2.on ? [{ t: '🌐 Partida online (2 jugadores, en equipo)', fn: () => start(true) }] : []), { t: 'Jugar', fn: () => start(false) }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml([['LS', 'Girar la nave (empujando del todo acelera)'], ['R2 ○ L1', 'Propulsor'], ['✕ □ R1', 'Disparar'], ['△', 'Hiperespacio (salto al azar)'], ['START', 'Pausa']]), items: [{ t: 'Volver', fn: title }], back: title }) }] });
+    items: [...K.mpItem(n => start(n), title), ...(P2.on ? [{ t: '🌐 Partida online (2 jugadores, en equipo)', fn: () => start(true) }] : []), { t: 'Jugar', fn: () => start(false) }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml([['LS', 'Girar la nave (empujando del todo acelera)'], ['R2 ○ L1', 'Propulsor'], ['✕ □ R1', 'Disparar'], ['△', 'Hiperespacio (salto al azar)'], ['START', 'Pausa']]), items: [{ t: 'Volver', fn: title }], back: title }) }] });
 }
 R.pauseMenu('PAUSA', '#73eff7', () => start(), [{ t: 'Menú', fn: title }]);
 start(); state = 'menu'; R.loop(update, draw); title();

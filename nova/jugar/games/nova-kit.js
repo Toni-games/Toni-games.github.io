@@ -111,6 +111,7 @@
     const rm = Math.hypot(rx, ry); if (rm > 1) { rx /= rm; ry /= rm; }
     // Multijugador cooperativo: en los juegos de un solo personaje, el amigo también lo maneja (mando compartido)
     const P = K.p2; if (P && P.merge && P.connected) { lx = Math.max(-1, Math.min(1, lx + P.lx)); ly = Math.max(-1, Math.min(1, ly + P.ly)); for (const k in P.btn) if (P.btn[k]) b[k] = true; }
+    if (K.turn) for (const Q of [K.p2, K.p3]) if (Q && Q.local && Q.connected) { lx = Math.max(-1, Math.min(1, lx + Q.lx)); ly = Math.max(-1, Math.min(1, ly + Q.ly)); for (const k in Q.btn) if (Q.btn[k]) b[k] = true; }
     I.lx = lx; I.ly = ly; I.rx = rx; I.ry = ry; I.btn = b;
     if (Object.values(b).some(Boolean)) K.audioInit();
     if (K.menuOpen) menuTick();
@@ -169,6 +170,34 @@
   K.players = () => [0, 1, 2].filter(i => i === 0 || K.local.devs[i]);          // jugadores de esta consola (0 = el del mando principal)
   K.pad = i => i === 1 ? K.p2 : i === 2 ? K.p3 : { lx: I.lx, ly: I.ly, rx: I.rx, ry: I.ry, held: K.held, hit: K.hit, l2v: I.l2v, r2v: I.r2v };
   K.joinHint = () => { const n = K.players().length; return `<div style="margin-top:8px;font-size:13px;opacity:.85">${n > 1 ? '👥 <b>' + n + ' jugadores</b> en esta consola' : '👥 Más jugadores'} · se unen con: otro mando ✕ · teclado <b>F</b> (WASD) · teclado <b>L</b> (flechas)</div>`; };
+  // ---- Modo POR TURNOS (juegos de puntos de un solo jugador): juega J1, luego J2, luego J3 y se comparan ----
+  K.turn = null;
+  K.turnItem = (go, back) => K.mpItem(go, back, { turns: true });
+  // Botón «👥 MULTIJUGADOR» de cada juego: abre la sala donde se ve quién está y cómo unirse
+  K.mpItem = (go, back, o) => [{ t: '👥 MULTIJUGADOR', fn: () => K.lobby(go, back, o) }];
+  K.lobby = function (go, back, o) {
+    o = o || {}; const prevJ = K.onJoin, max = o.max || 3, leave = () => { K.onJoin = prevJ; };
+    const DEV = d => d.type === 'pad' ? '🎮 Otro mando' : d.type === 'kbL' ? '⌨️ Teclado · WASD (acción F)' : '⌨️ Teclado · flechas (acción L)';
+    const show = () => {
+      const n = Math.min(max, K.players().length), hayMando = !!K.input.pad, cols = ['#4aa8ff', '#ff5a8a', '#5ae07a'];
+      const slots = [0, 1, 2].slice(0, max).map(i => { const d = K.local.devs[i]; const on = i === 0 || d;
+        return `<div style="display:flex;align-items:center;gap:10px;margin:6px auto;max-width:420px;padding:8px 12px;border-radius:10px;background:${on ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.04)'};border-left:5px solid ${cols[i]};opacity:${on ? 1 : 0.6}"><b style="color:${cols[i]}">J${i + 1}</b><span>${i === 0 ? (hayMando ? '🎮 Mando principal' : '⌨️ Teclado') : d ? DEV(d) : 'Esperando…'}</span></div>`; }).join('');
+      const como = `<div style="margin-top:10px;font-size:14px;line-height:1.6">Para unirte pulsa:<br><b>✕ / A</b> en otro mando · <b>F</b> en el teclado (te mueves con WASD) · <b>L</b> en el teclado (te mueves con las flechas)${hayMando ? '' : '<br><span style="color:#ffcd75">Para que se unan con el teclado, el J1 tiene que jugar con mando.</span>'}</div>`;
+      K.menu({ title: '👥 MULTIJUGADOR', color: '#ffd84a', sub: o.turns ? 'Por turnos: juega J1, luego J2' + (max > 2 ? ' y J3' : '') + ', y gana quien haga más ' + (o.unit || 'puntos') + '.' : 'Hasta ' + max + ' jugadores a la vez en esta consola' + (o.split ? ', con la pantalla partida.' : '.'), html: slots + como,
+        items: [...(n > 1 ? [{ t: '▶ EMPEZAR · ' + n + ' jugadores', fn: () => { leave(); if (o.turns) { K.turn = { n, cur: 0, sc: [] }; K.msg('TURNO DE J1', 'Luego J2' + (n > 2 ? ' y J3' : ''), 1800); } go(n); } }] : []), { t: 'Volver', fn: () => { leave(); back(); } }],
+        back: () => { leave(); back(); } });
+    };
+    K.onJoin = show; show();
+  };
+  K.turnLabel = () => K.turn ? 'J' + (K.turn.cur + 1) : '';
+  K.turnOver = function (score, again, menu, unit) {   // devuelve true si el modo por turnos se encarga del final
+    const T = K.turn; if (!T) return false; T.sc[T.cur] = Math.floor(score || 0); unit = unit || 'puntos';
+    if (T.cur < T.n - 1) { T.cur++; setTimeout(() => K.menu({ title: 'TURNO DE J' + (T.cur + 1), color: ['#4aa8ff', '#ff5a8a', '#5ae07a'][T.cur], sub: 'J' + T.cur + ' ha hecho ' + T.sc[T.cur - 1] + ' ' + unit + '.', items: [{ t: '▶ ¡Empezar!', fn: again }] }), 900); return true; }
+    const ord = T.sc.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]); K.turn = null;
+    setTimeout(() => K.menu({ title: '🏆 ¡GANA J' + (ord[0][1] + 1) + '!', color: '#ffd84a', html: ord.map(([v, i], k) => `${k + 1}º · <b>J${i + 1}</b> · ${v} ${unit}`).join('<br>'),
+      items: [{ t: '👥 Otra ronda', fn: () => { K.turn = { n: T.n, cur: 0, sc: [] }; K.msg('TURNO DE J1', '', 1400); again(); } }, { t: 'Menú', fn: menu }] }), 900);
+    return true;
+  };
   K.splitRender = function (renderer, scene, cams, texts) {
     const n = cams.length, W = innerWidth, H = innerHeight;
     const vp = n === 1 ? [[0, 0, W, H]] : n === 2 ? [[0, H / 2, W, H / 2], [0, 0, W, H / 2]] : [[0, H / 2, W, H / 2], [0, 0, W / 2, H / 2], [W / 2, 0, W / 2, H / 2]];

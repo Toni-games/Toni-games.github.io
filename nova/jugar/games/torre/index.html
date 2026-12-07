@@ -109,10 +109,11 @@ function lose(why) {
 function gameOver() {
   st = 'over'; K.stopMusic(); K.sfx('lose');
   const rec = best > save.best; save.best = Math.max(save.best, best); save.coins += nCoins; save.games++; save.ck = Math.max(save.ck, Math.floor(best / 30)); K.save('torreSave', save);
+  if (K.turnOver(best, reset, mainMenu, 'metros')) return;
   setTimeout(() => K.menu({ title: rec ? '¡NUEVO RÉCORD!' : 'FIN DE LA SUBIDA', color: rec ? '#ffd84a' : '#ff8ad8', sub: `Altura: <b>${Math.floor(best)} m</b> · Monedas: ${nCoins} · Récord: ${Math.floor(save.best)} m`, items: [{ t: 'Volver a subir', fn: reset }, { t: 'Menú principal', fn: mainMenu }] }), 700);
 }
 const CTRL = [['🕹izq ✚', 'Correr alrededor de la torre'], ['3', 'Saltar (en el aire: doble salto)'], ['R1 L1', 'Impulso en el aire'], ['🕹der', 'Mirar arriba/abajo y girar la cámara'], ['▶', 'Pausa'], ['Teclado', 'A/D correr · Espacio saltar · Mayús impulso']];
-function mainMenu() { st = 'menu'; K.stopMusic(); K.menu({ title: 'TORRE CELESTE', color: '#ffd84a', sub: 'Sube por una torre infinita saltando entre plataformas. ¡Cuidado con la niebla morada que sube sin parar!', html: `Récord: <b>${Math.floor(save.best)} m</b>`, items: [{ t: '▶ JUGAR', fn: reset }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL) + '<p>Plataformas: <b style="color:#3ab0ff">azul</b> se mueve · <b style="color:#e8b070">marrón</b> se cae · <b style="color:#ff9ae8">rosa</b> te lanza muy alto · <b>blanca</b> es un mirador (punto de control)</p>', items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
+function mainMenu() { K.turn = null; st = 'menu'; K.stopMusic(); K.menu({ title: 'TORRE CELESTE', color: '#ffd84a', sub: 'Sube por una torre infinita saltando entre plataformas. ¡Cuidado con la niebla morada que sube sin parar!', html: K.joinHint() + `Récord: <b>${Math.floor(save.best)} m</b>`, items: [...K.turnItem(reset, mainMenu), { t: '▶ JUGAR', fn: reset }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL) + '<p>Plataformas: <b style="color:#3ab0ff">azul</b> se mueve · <b style="color:#e8b070">marrón</b> se cae · <b style="color:#ff9ae8">rosa</b> te lanza muy alto · <b>blanca</b> es un mirador (punto de control)</p>', items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
 function pause() { if (st !== 'play') return; st = 'pause'; K.paused = true; K.menu({ title: 'PAUSA', items: [{ t: 'Continuar', fn: () => { st = 'play'; K.paused = false; } }, { t: 'Reiniciar', fn: () => { K.paused = false; reset(); } }, { t: 'Salir al menú', fn: () => { K.paused = false; mainMenu(); } }], back: () => { st = 'play'; K.paused = false; } }); }
 K.onBlur = () => pause();
 const skyCols = [[0, 0x9fd8ff], [120, 0xffb37a], [240, 0x4a2a7a], [360, 0x0a0a2a], [600, 0x020208]], cA = new THREE.Color(), cB = new THREE.Color();
@@ -193,6 +194,7 @@ K.loop((dt, t) => {
   FX.update(dt);
   renderer.render(scene, camera);
 });
+K.onJoin = () => { if (typeof st === 'undefined' || st === 'menu') mainMenu(); };
 mainMenu();
 if (location.hash === '#debug') window.__g = { get st() { return st; }, get y() { return H.y; }, get best() { return best; }, get fog() { return fogY; } };
 }

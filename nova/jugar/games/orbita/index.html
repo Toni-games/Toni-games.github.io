@@ -114,12 +114,13 @@ function bomb() {
 function gameOver() {
   st = 'over'; K.stopMusic(); K.sfx('lose');
   const rec = score > save.best; save.best = Math.max(save.best, score); save.wave = Math.max(save.wave, wave); save.kills += kills; save.games++; K.save('orbitaSave', save);
+  if (K.turnOver(score, reset, mainMenu, 'puntos')) return;
   setTimeout(() => K.menu({ title: rec ? '¡RÉCORD!' : 'FIN DE LA PARTIDA', color: rec ? '#ffcc00' : '#ff5ad6', sub: `Puntos: <b>${score}</b> · Oleada ${wave} · Récord: ${save.best}`, items: [{ t: 'Jugar otra vez', fn: reset }, { t: 'Menú principal', fn: mainMenu }] }), 900);
 }
 function hud() { $('score').textContent = score; $('mult').textContent = '×' + mult.toFixed(1); $('wave').innerHTML = 'OLEADA ' + wave + '<br><small style="font-size:14px;color:#9ab">Récord ' + save.best + '</small>'; $('lives').textContent = '▲'.repeat(Math.max(0, lives)); $('bombs').textContent = '💣 ' + bombs;
   $('pw').textContent = [pw.triple > 0 ? 'TRIPLE ' + Math.ceil(pw.triple) : '', pw.rapid > 0 ? 'RÁPIDO ' + Math.ceil(pw.rapid) : '', pw.shield > 0 ? 'ESCUDO' : ''].filter(Boolean).join(' · '); }
 const CTRL = [['🕹izq', 'Mover la nave'], ['🕹der', 'Apuntar y disparar'], ['L1', 'Impulso rápido (esquivar)'], ['R1 R2 3', 'Disparar hacia delante'], ['4 1', 'Bomba (limpia la zona)'], ['▶', 'Pausa'], ['Teclado', 'WASD mover · ratón apuntar · clic disparar · Mayús impulso · E bomba']];
-function mainMenu() { st = 'menu'; K.stopMusic(); K.menu({ title: 'ÓRBITA', color: '#22e5ff', sub: 'Shooter de doble joystick en una arena de neón. Sobrevive a las oleadas, sube el multiplicador y derrota a los jefes.', html: `Récord: <b>${save.best}</b> · Mejor oleada: <b>${save.wave}</b>`, items: [{ t: '▶ JUGAR', fn: reset }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL), items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
+function mainMenu() { K.turn = null; st = 'menu'; K.stopMusic(); K.menu({ title: 'ÓRBITA', color: '#22e5ff', sub: 'Shooter de doble joystick en una arena de neón. Sobrevive a las oleadas, sube el multiplicador y derrota a los jefes.', html: K.joinHint() + `Récord: <b>${save.best}</b> · Mejor oleada: <b>${save.wave}</b>`, items: [...K.turnItem(reset, mainMenu), { t: '▶ JUGAR', fn: reset }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL), items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
 function pause() { if (st !== 'play') return; st = 'pause'; K.paused = true; K.menu({ title: 'PAUSA', items: [{ t: 'Continuar', fn: () => { st = 'play'; K.paused = false; } }, { t: 'Reiniciar', fn: () => { K.paused = false; reset(); } }, { t: 'Salir al menú', fn: () => { K.paused = false; mainMenu(); } }], back: () => { st = 'play'; K.paused = false; } }); }
 K.onBlur = () => pause();
 let camX = 0, camZ = 0;
@@ -186,6 +187,7 @@ K.loop((dt, t) => {
   camera.position.set(camX * 1.4 + (Math.random() - 0.5) * shake, 48 + (Math.random() - 0.5) * shake, camZ * 1.4 + 25); camera.lookAt(camX * 1.4, 0, camZ * 1.4 + 2); shake = Math.max(0, shake - dt * 2);
   renderer.render(scene, camera);
 });
+K.onJoin = () => { if (typeof st === 'undefined' || st === 'menu') mainMenu(); };
 mainMenu();
 if (location.hash === '#debug') window.__g = { get st() { return st; }, P, enemies, get score() { return score; }, reset };
 }

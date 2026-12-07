@@ -67,7 +67,7 @@ function title() {
   K.onJoin = () => { if (K.menuOpen && (typeof state === 'undefined' || state === 'menu' || state === 'title')) title(); };
   state = 'menu'; K.stopMusic();
   K.menu({ title: 'TENIS PIXEL', color: '#a7f070', sub: 'Gana 7 puntos a la máquina. Golpea con el borde de la pala para cambiar el ángulo y pulsa ✕ justo al golpear para un remate potente.', html: `Victorias <b>${S.wins}</b> · Peloteo récord <b>${S.best}</b>`,
-    items: [...(K.local.n > 1 ? [{ t: '👥 2 jugadores en esta consola', fn: () => start(1, true) }] : []), ...(P2.on ? [{ t: '🌐 Partida online (2 jugadores)', fn: () => start(1, true) }] : []), { t: 'Fácil', fn: () => start(0) }, { t: 'Normal', fn: () => start(1) }, { t: 'Difícil', fn: () => start(2) },
+    items: [...K.mpItem(() => start(1, true), title, { max: 2 }), ...(P2.on ? [{ t: '🌐 Partida online (2 jugadores)', fn: () => start(1, true) }] : []), { t: 'Fácil', fn: () => start(0) }, { t: 'Normal', fn: () => start(1) }, { t: 'Difícil', fn: () => start(2) },
       { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml([['LS ✚', 'Subir y bajar'], ['✕ □', 'Sacar · remate potente'], ['START', 'Pausa']]) + '<br>Si te mueves al golpear, la bola sale con efecto.', items: [{ t: 'Volver', fn: title }], back: title }) }] });
 }
 R.pauseMenu('PAUSA', '#a7f070', () => start(null, two), [{ t: 'Menú', fn: title }]);

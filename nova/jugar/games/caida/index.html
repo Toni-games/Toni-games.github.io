@@ -152,6 +152,7 @@ function place(win) {
   const alive = beans.filter(b => !b.out).length;
   if (win) { save.crowns++; K.sfx('win'); K.msg('👑 ¡CORONA!', '¡Eres la última judía en pie!', 3500); } else K.sfx('lose');
   K.save('caidaSave', save);
+  if (K.turnOver(win ? 100 : round === 2 ? 50 - alive : 0, () => startRound(1), mainMenu, 'puntos')) return;
   setTimeout(() => K.menu({ title: win ? '👑 ¡HAS GANADO LA CORONA!' : round === 1 ? 'ELIMINADO EN LA CARRERA' : `ELIMINADO · quedaban ${alive}`, color: win ? '#ffe14a' : '#ff8ab0', sub: `Coronas: <b>${save.crowns}</b>`, items: [{ t: 'Jugar otra vez', fn: () => startRound(1) }, { t: 'Menú principal', fn: mainMenu }] }), win ? 3000 : 1500);
 }
 function hud() {
@@ -160,7 +161,7 @@ function hud() {
   else { $('top').textContent = `👤 Quedan ${beans.filter(b => !b.out).length}`; $('pos').textContent = ''; }
 }
 const CTRL = [['🕹izq', 'Correr'], ['🕹der', 'Cámara'], ['3 (✕)', 'Saltar'], ['4 (□) / R1', 'Lanzarse en plancha'], ['▶', 'Pausa']];
-function mainMenu() { st = 'menu'; K.stopMusic(); K.menu({ title: 'CAÍDA LOCA', color: '#ff5ab0', sub: '20 judías, una corona. Supera la carrera de obstáculos con barras giratorias, plataformas y martillos, y sobrevive a la final en los suelos que desaparecen.', html: `Coronas: <b>${save.crowns}</b> · Partidas: ${save.games}`, items: [{ t: '▶ JUGAR', fn: () => startRound(1) }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL), items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
+function mainMenu() { K.turn = null; st = 'menu'; K.stopMusic(); K.menu({ title: 'CAÍDA LOCA', color: '#ff5ab0', sub: '20 judías, una corona. Supera la carrera de obstáculos con barras giratorias, plataformas y martillos, y sobrevive a la final en los suelos que desaparecen.', html: K.joinHint() + `Coronas: <b>${save.crowns}</b> · Partidas: ${save.games}`, items: [...K.turnItem(() => startRound(1), mainMenu), { t: '▶ JUGAR', fn: () => startRound(1) }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL), items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
 function pause() { if (st !== 'play') return; st = 'pause'; K.paused = true; K.menu({ title: 'PAUSA', items: [{ t: 'Continuar', fn: () => { st = 'play'; K.paused = false; } }, { t: 'Abandonar', fn: () => { K.paused = false; mainMenu(); } }], back: () => { st = 'play'; K.paused = false; } }); }
 K.onBlur = () => pause();
 let camYaw = Math.PI, camPitch = 0.45;
@@ -187,6 +188,7 @@ K.loop((dt, t) => {
   FX.update(dt); K3.update(dt);
   renderer.render(scene, camera);
 });
+K.onJoin = () => { if (typeof st === 'undefined' || st === 'menu') mainMenu(); };
 mainMenu();
 if (location.hash === '#debug') window.__g = { get st() { return st; }, get round() { return round; }, get me() { return me && [me.x | 0, me.y | 0, me.z | 0, me.done, me.out].join(','); }, get fin() { return finished.length; } };
 }
