@@ -492,6 +492,13 @@ class H(http.server.SimpleHTTPRequestHandler):
             return
         super().do_GET()
 
-if os.environ.pop('NOVA_TRAS_ACTUALIZAR', None):   # recién actualizado sin apagar: deja el sonido bien puesto
+def ajuste_arranque():   # el arreglo del arranque lento se pone ya, sin esperar al siguiente encendido
+    try:
+        if not os.path.exists('/opt/nova/.ajustes-4'):
+            subprocess.run(['bash', '-c', "sed -n '/ajustes-4/,$p' /opt/nova/aplicar.sh | bash"], timeout=120)
+    except Exception as e:
+        print('ajuste_arranque', e)
+if os.environ.pop('NOVA_TRAS_ACTUALIZAR', None):
+    threading.Thread(target=ajuste_arranque, daemon=True).start()   # recién actualizado sin apagar: deja el sonido bien puesto
     threading.Thread(target=lambda: (time.sleep(6), arreglar_sonido()), daemon=True).start()
 S(('127.0.0.1', 8080), H).serve_forever()

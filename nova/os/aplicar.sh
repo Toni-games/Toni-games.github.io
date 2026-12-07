@@ -64,3 +64,13 @@ true
 # zram ya lo pone NOVA: el servicio zramswap de Debian fallaba en cada arranque
 if [ ! -f /opt/nova/.ajustes-3 ]; then systemctl disable zramswap.service >/dev/null 2>&1; touch /opt/nova/.ajustes-3; fi
 true
+
+# Arranque de 4 minutos: el driver de gráficos esperaba 10 s una y otra vez a una salida de TV que el portátil no tiene.
+# Se le dice al núcleo que esa salida no existe (video=SVIDEO-1:d).
+if [ ! -f /opt/nova/.ajustes-4 ] && [ -f /etc/default/grub ]; then
+  if ! grep -q 'video=SVIDEO-1:d' /etc/default/grub; then
+    sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT="\(.*\)"/GRUB_CMDLINE_LINUX_DEFAULT="\1 video=SVIDEO-1:d video=TV-1:d"/' /etc/default/grub
+  fi
+  grep -q 'video=SVIDEO-1:d' /etc/default/grub && update-grub >/dev/null 2>&1 && touch /opt/nova/.ajustes-4
+fi
+true
