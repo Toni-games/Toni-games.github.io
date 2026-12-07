@@ -1464,8 +1464,8 @@ if (NOVA_OS) { usbPoll(); setInterval(usbPoll, 3000); }
 // ===== MULTIJUGADOR ONLINE (código de 4 números) =====
 // El anfitrión juega en su consola y le manda la imagen y el sonido al invitado; el invitado le manda lo que pulsa.
 const MP_GAMES = ['rtenis', 'rgol', 'rbombas', 'rserpiente', 'rcometas', 'caja'];   // con un personaje para cada uno
-const MP_SEP = ['moto', 'cohete', 'policia', 'choque', 'gol'];   // 3D con un personaje (y una pantalla) para cada uno
-const MP_TURN = ['descenso', 'torre', 'orbita', 'caida', 'tanques', 'zombi', 'isla', 'furia', 'estelar'];
+const MP_SEP = ['moto', 'cohete', 'policia', 'choque', 'gol', 'tanques', 'zombi'];   // 3D con un personaje (y una pantalla) para cada uno
+const MP_TURN = ['descenso', 'torre', 'orbita', 'caida', 'isla', 'furia', 'estelar'];
 const MP_ALL = () => { const ok = new Set([...RETRO.map(g => g.id), 'pulso', 'gravedad', 'laberinto']); return CATALOG.filter(g => (NOVA_OS ? ok.has(g.id) : !g.nativeLaunch && g.file) && cfg.owned.includes(g.id)); };
 const mpKind = id => MP_GAMES.includes(id) || MP_SEP.includes(id) ? 0 : MP_TURN.includes(id) ? 1 : 2;   // todos los 2D: los demás, cooperativos (mando compartido)
 const MP = { guests: [], role: null, peer: null, conn: null, call: null, code: '', game: null, typed: '', ping: 0, iv: 0 };

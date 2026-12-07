@@ -7,6 +7,7 @@
 <style>
 #hud{position:fixed;inset:0;pointer-events:none;z-index:10;font-family:'Russo One','Arial Black',sans-serif;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.8)}
 #ronda{position:absolute;left:28px;bottom:22px;font-size:64px;color:#c8201a;text-shadow:0 0 18px rgba(255,0,0,.5)}
+.ksplit #ronda,.ksplit #pts,.ksplit #vida,.ksplit #arma,.ksplit .k3x{display:none}
 #pts{position:absolute;left:30px;bottom:100px;font-size:26px;color:#ffd84a}
 #vida{position:absolute;left:30px;bottom:140px;width:240px}
 #arma{position:absolute;right:28px;bottom:22px;text-align:right;font-size:34px}#arma small{display:block;font:700 15px Inter,sans-serif}
@@ -67,14 +68,19 @@ function solid(o, r) { for (const b of boxes) { if (o.x < b.x0 - r || o.x > b.x1
 // Estado
 const save = K.load('zombiSave', { best: 0, kills: 0, games: 0, rayo: 0 });
 let st = 'menu', P, zs = [], round = 0, toSpawn = 0, spawnT = 0, pts = 0, kills = 0, between = 0, cam = K3.tpsCam(camera, { dist: 4.4, h: 1.75, side: 0.85 }), cross = K3.crosshair(), hudT = 0;
-const hero = K3.humanoid({ shirt: 0x4a5a3a, pants: 0x2a2a2a, hair: 0x2a1a0a, backpack: 0x3a3020 }); scene.add(hero.g);
+let MPN = 1, PL = []; let hero = K3.humanoid({ shirt: 0x4a5a3a, pants: 0x2a2a2a, hair: 0x2a1a0a, backpack: 0x3a3020 }); scene.add(hero.g);
 function reset() {
   for (const z of zs) scene.remove(z.h.g); zs = [];
   P = { x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, yaw: 0, hp: 100, maxHp: 100, fastRel: false, guns: [{ k: 'pistola', ammo: 10, res: 60 }], sel: 0, cd: 0, relT: 0, regenT: 0 };
+  for (const q of PL.slice(1)) scene.remove(q.hero.g); hero = PL[0] ? PL[0].hero : hero; cam = PL[0] ? PL[0].cam : cam; hero.g.visible = true;
+  PL = [{ pl: 0, P, cam, camera, hero, swing: 0 }];
+  for (const pl of K.players().slice(1, MPN)) { const h = K3.humanoid({ shirt: [0, 0x8a2a4a, 0x2a6a8a][pl], pants: 0x2a2a2a, hair: 0x1a1a1a, backpack: 0x3a3020 }); scene.add(h.g); K3.gun(h, 'pistola');
+    const cm = new THREE.PerspectiveCamera(camera.fov, 1, 0.1, camera.far), Q = JSON.parse(JSON.stringify(P)); Q.x = pl === 1 ? 2 : -2;
+    PL.push({ pl, P: Q, cam: K3.tpsCam(cm, { dist: 4.4, h: 1.75, side: 0.85 }), camera: cm, hero: h, swing: 0 }); }
   round = 0; pts = 500; kills = 0; between = 2; st = 'play'; K3.gun(hero, 'pistola');
   K.music({ bpm: 96, chords: [[110, 131, 165], [104, 131, 156], [98, 117, 147], [104, 123, 156]], bass: 'sawtooth', leadType: 'triangle', drums: true }); hud();
 }
-function nextRound() { round++; toSpawn = 6 + round * 4; spawnT = 1; K.msg('RONDA ' + round, round % 5 === 0 ? '¡Vienen los gigantes!' : '', 2200); K.tone(110, 2, 'sawtooth', 0.15, 0, 55); K.noise(2, 0.2, 300, 'lowpass'); hud(); }
+function nextRound() { round++; for (const q of PL) if (q.P.down) { const a = PL.find(o => !o.P.down) || PL[0]; Object.assign(q.P, { down: false, hp: q.P.maxHp / 2, x: a.P.x + 1.5, z: a.P.z }); q.hero.g.visible = true; K.msg('J' + (q.pl + 1) + ' VUELVE', '', 1200); } toSpawn = 6 + round * 4; spawnT = 1; K.msg('RONDA ' + round, round % 5 === 0 ? '¡Vienen los gigantes!' : '', 2200); K.tone(110, 2, 'sawtooth', 0.15, 0, 55); K.noise(2, 0.2, 300, 'lowpass'); hud(); }
 function spawnZ() {
   const a = R(0, TAU), r = AR - 3, x = Math.cos(a) * r, z = Math.sin(a) * r, big = round % 5 === 0 && Math.random() < 0.25, fast = round > 2 && Math.random() < 0.2 + round * 0.02, boom = round > 3 && Math.random() < 0.08;
   const col = boom ? 0xc8d83a : big ? 0x5a7a4a : 0x6a9a5a;
@@ -97,7 +103,9 @@ function hurtZ(z, d, head) {
 }
 const drops = [];
 function drop(x, z) { const k = ['bomba', 'municion', 'puntos'][Math.floor(R(0, 3))], col = { bomba: 0xff5a3a, municion: 0x3ab0ff, puntos: 0xffd84a }[k]; const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.5), new THREE.MeshBasicMaterial({ color: col, wireframe: true })); m.position.set(x, 1, z); const l = new THREE.PointLight(col, 1, 6); m.add(l); scene.add(m); drops.push({ m, k, x, z, t: 20 }); }
-function hurtMe(d) { P.hp -= d; P.regenT = 3; K.sfx('hurt'); K3.hurtFlash(0.6); K.rumble(200, 0.8, 0.4); if (P.hp <= 0) gameOver(); hud(); }
+function hurtMe(d) { P.hp -= d; P.regenT = 3; K.sfx('hurt'); if (PL[0] && P === PL[0].P) { K3.hurtFlash(0.6); K.rumble(200, 0.8, 0.4); }
+  if (P.hp <= 0) { if (PL.length > 1) { const pp = PL.find(q => q.P === P); P.hp = 0; P.down = true; pp.hero.g.visible = false; K.msg('J' + (pp.pl + 1) + ' HA CAÍDO', 'Vuelve en la siguiente ronda', 1600); if (PL.every(q => q.P.down)) gameOver(); } else gameOver(); } hud(); }
+function nearP(z) { let b = null, bd = 1e9; for (const q of PL) if (!q.P.down) { const d = Math.hypot(q.P.x - z.x, q.P.z - z.z); if (d < bd) { bd = d; b = q.P; } } return b || P; }
 function shoot() {
   const g = P.guns[P.sel], W = WP[g.k]; if (P.cd > 0 || P.relT > 0) return; if (g.ammo <= 0) { reload(); return; }
   g.ammo--; P.cd = W.rate; K.sfx(W.snd); K.rumble(50, 0.2, 0.5); cam.aimDir(); const d = cam.dir;
@@ -119,7 +127,7 @@ function gameOver() {
   if (K.turnOver(round, reset, mainMenu, 'rondas')) return; setTimeout(() => K.menu({ title: rec ? '¡NUEVO RÉCORD!' : 'TE HAN COMIDO', color: '#c8201a', sub: `Has sobrevivido <b>${round}</b> rondas · ${kills} zombis eliminados`, items: [{ t: 'Volver a jugar', fn: reset }, { t: 'Menú principal', fn: mainMenu }] }), 1500);
 }
 const CTRL = [['🕹izq', 'Moverse (L3 correr)'], ['🕹der', 'Cámara'], ['L2', 'Apuntar'], ['R2', 'Disparar'], ['R1 L1', 'Cambiar de arma'], ['1', 'Recargar'], ['2', 'Comprar en las paredes'], ['3', 'Saltar'], ['4', 'Golpe cuerpo a cuerpo'], ['▶', 'Pausa']];
-function mainMenu() { K.turn = null; st = 'menu'; K.stopMusic(); K.menu({ title: 'NOCHE ZOMBI', color: '#c8201a', sub: 'Sobrevive a las oleadas de zombis en un pueblo de noche. Gana puntos, compra armas en las paredes y aguanta todas las rondas que puedas.', html: K.joinHint() + `Mejor ronda: <b>${save.best}</b> · Zombis eliminados: <b>${save.kills}</b>`, items: [...K.turnItem(reset, mainMenu), { t: '▶ JUGAR', fn: reset }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL), items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
+function mainMenu() { K.turn = null; st = 'menu'; K.stopMusic(); K.menu({ title: 'NOCHE ZOMBI', color: '#c8201a', sub: 'Sobrevive a las oleadas de zombis en un pueblo de noche. Gana puntos, compra armas en las paredes y aguanta todas las rondas que puedas.', html: K.joinHint() + `Mejor ronda: <b>${save.best}</b> · Zombis eliminados: <b>${save.kills}</b>`, items: [{ t: '▶ JUGAR', fn: () => { MPN = 1; reset(); } }, ...K.mpItem(n => { MPN = n; reset(); }, mainMenu, { split: true }), { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL), items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
 function pause() { if (st !== 'play') return; st = 'pause'; K.paused = true; K.menu({ title: 'PAUSA', items: [{ t: 'Continuar', fn: () => { st = 'play'; K.paused = false; } }, { t: 'Abandonar', fn: () => { K.paused = false; mainMenu(); } }], back: () => { st = 'play'; K.paused = false; } }); }
 K.onBlur = () => pause();
 reset(); st = 'menu'; K.stopMusic();
@@ -128,26 +136,30 @@ K.loop((dt, t) => {
   fps(dt); const I = K.input;
   if (st === 'play') {
     if (K.hit('start')) pause();
-    const aim = K.held('l2'), fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw);
-    const mx = fx * -I.ly - fz * I.lx, mz = fz * -I.ly + fx * I.lx, sp = (K.held('l3') && !aim ? 7.8 : 5.2) * (aim ? 0.6 : 1);
+    const padFor = pl => { if (pl === 0) return { lx: I.lx, ly: I.ly, rx: I.rx, ry: I.ry, held: K.held, hit: K.hit };
+      const Q = K.pad(pl), sh = k => k === 'r2' ? Q.held('r2') || Q.held('a') : k === 'a' || k === 'l2' || k === 'l3' ? false : Q.held(k), hh = k => k === 'r2' ? Q.hit('r2') || Q.hit('a') : k === 'a' ? false : Q.hit(k);
+      return { lx: 0, ly: Q.ly, rx: Q.lx * 0.9, ry: 0, held: sh, hit: hh }; };   // J2/J3: ↔ giran, ↕ andan, acción = disparar
+    for (const pp of PL) { if (pp.P.down) continue; P = pp.P; cam = pp.cam; hero = pp.hero; swing = pp.swing; const C = padFor(pp.pl);
+    const aim = C.held('l2'), fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw);
+    const mx = fx * -C.ly - fz * C.lx, mz = fz * -C.ly + fx * C.lx, sp = (C.held('l3') && !aim ? 7.8 : 5.2) * (aim ? 0.6 : 1);
     P.vx += (mx * sp - P.vx) * Math.min(1, dt * 12); P.vz += (mz * sp - P.vz) * Math.min(1, dt * 12);
     P.x += P.vx * dt; P.z += P.vz * dt; P.vy -= 26 * dt; P.y = Math.max(0, P.y + P.vy * dt); if (P.y === 0) P.vy = 0;
-    if (K.hit('a') && P.y === 0) P.vy = 8;
+    if (C.hit('a') && P.y === 0) P.vy = 8;
     solid(P, 0.45);
-    if (aim || Math.hypot(mx, mz) > 0.1) P.yaw += K.wrapA((aim || K.held('r2') ? cam.yaw : Math.atan2(mx, mz)) - P.yaw) * Math.min(1, dt * 14);
+    if (aim || Math.hypot(mx, mz) > 0.1) P.yaw += K.wrapA((aim || C.held('r2') ? cam.yaw : Math.atan2(mx, mz)) - P.yaw) * Math.min(1, dt * 14);
     const g = P.guns[P.sel], W = WP[g.k];
-    if (W.auto ? K.held('r2') : K.hit('r2')) { P.yaw = cam.yaw; shoot(); }
-    if (K.hit('y')) reload();
-    if (K.hit('x') && swing <= 0) { swing = 1; K.sfx('swing'); for (const z of zs) if (!z.dead && Math.hypot(z.x - (P.x + Math.sin(P.yaw)), z.z - (P.z + Math.cos(P.yaw))) < 1.8) { hurtZ(z, 150); z.vx += Math.sin(P.yaw) * 8; z.vz += Math.cos(P.yaw) * 8; } }
+    if (W.auto ? C.held('r2') : C.hit('r2')) { P.yaw = cam.yaw; shoot(); }
+    if (C.hit('y')) reload();
+    if (C.hit('x') && swing <= 0) { swing = 1; K.sfx('swing'); for (const z of zs) if (!z.dead && Math.hypot(z.x - (P.x + Math.sin(P.yaw)), z.z - (P.z + Math.cos(P.yaw))) < 1.8) { hurtZ(z, 150); z.vx += Math.sin(P.yaw) * 8; z.vz += Math.cos(P.yaw) * 8; } }
     swing = Math.max(0, swing - dt * 3);
-    if ((K.hit('r1') || K.hit('l1')) && P.guns.length > 1) { P.sel = (P.sel + (K.hit('r1') ? 1 : P.guns.length - 1)) % P.guns.length; P.relT = 0; K3.gun(hero, { rayo: 'lanza', revolver: 'pistola', ametralladora: 'fusil', ballesta: 'franco', escopeta: 'escopeta', pistola: 'pistola' }[P.guns[P.sel].k] || 'fusil'); K.sfx('move'); hud(); }
+    if ((C.hit('r1') || C.hit('l1')) && P.guns.length > 1) { P.sel = (P.sel + (C.hit('r1') ? 1 : P.guns.length - 1)) % P.guns.length; P.relT = 0; K3.gun(hero, { rayo: 'lanza', revolver: 'pistola', ametralladora: 'fusil', ballesta: 'franco', escopeta: 'escopeta', pistola: 'pistola' }[P.guns[P.sel].k] || 'fusil'); K.sfx('move'); hud(); }
     P.cd -= dt; if (P.relT > 0) { P.relT -= dt; if (P.relT <= 0) { const n = Math.min(W.mag - g.ammo, g.res); g.ammo += n; g.res -= n; hud(); } }
     P.regenT -= dt; if (P.regenT <= 0 && P.hp < P.maxHp) { P.hp = Math.min(P.maxHp, P.hp + dt * 12); if (Math.random() < 0.1) hud(); }
     // Comprar
     const near = buys.find(b => Math.hypot(b.x - P.x, b.z - P.z) < 2.8);
-    $('hint').style.display = near ? 'block' : 'none';
+    if (pp === PL[0]) $('hint').style.display = near ? 'block' : 'none';
     if (near) { const owns = WP[near.kind] ? P.guns.find(x => x.k === near.kind) : null; $('hint').textContent = `2 (○) · ${owns ? 'Munición de ' + near.label.toLowerCase() + ' · ' + Math.round(near.cost / 2) : near.label + ' · ' + near.cost} pts`;
-      if (K.hit('b')) { const price = owns ? Math.round(near.cost / 2) : near.cost;
+      if (C.hit('b')) { const price = owns ? Math.round(near.cost / 2) : near.cost;
         if (pts < price) { K.msg('Faltan puntos', '', 800); K.sfx('back'); }
         else { pts -= price; K.sfx('pickup');
           if (near.kind === 'perkVida') { if (P.maxHp > 100) { pts += price; K.msg('Ya la tienes', '', 800); } else { P.maxHp = 200; P.hp = 200; K.msg('🧃 ¡MÁS VIDA!', 'Ahora aguantas el doble', 1500); } }
@@ -156,6 +168,10 @@ K.loop((dt, t) => {
           else if (near.kind === 'municion') { for (const x of P.guns) x.res = WP[x.k].res; K.msg('¡Munición llena!', '', 900); }
           else if (owns) owns.res = WP[owns.k].res; else { P.guns.push({ k: near.kind, ammo: WP[near.kind].mag, res: WP[near.kind].res }); if (P.guns.length > 3) P.guns.splice(P.sel === 0 ? 1 : 0, 1); P.sel = P.guns.length - 1; K3.gun(hero, { rayo: 'lanza', revolver: 'pistola', ametralladora: 'fusil', ballesta: 'franco' }[near.kind] || near.kind); if (near.kind === 'rayo') save.rayo = 1; }
           hud(); } } }
+    hero.g.position.set(P.x, P.y, P.z); hero.g.rotation.y = P.yaw;
+    K3.animate(hero, dt, { speed: Math.hypot(P.vx, P.vz), air: P.y > 0, aim: aim || C.held('r2'), pitch: cam.pitch * -0.6, swing });
+    pp.swing = swing; }
+    P = PL[0].P; cam = PL[0].cam; hero = PL[0].hero;
     // Rondas
     if (between > 0) { between -= dt; if (between <= 0) nextRound(); }
     else { spawnT -= dt; if (toSpawn > 0 && spawnT <= 0 && zs.filter(z => !z.dead).length < 24) { spawnZ(); toSpawn--; spawnT = Math.max(0.4, 2 - round * 0.12); }
@@ -164,31 +180,29 @@ K.loop((dt, t) => {
     for (let i = zs.length - 1; i >= 0; i--) {
       const z = zs[i];
       if (z.dead) { z.dead -= dt; z.h.g.position.y = -(3 - z.dead) * 0.6; K3.animate(z.h, dt, { speed: 0, dead: true }); if (z.dead <= 0) { scene.remove(z.h.g); zs.splice(i, 1); } continue; }
-      const dx = P.x - z.x, dz = P.z - z.z, d = Math.hypot(dx, dz) || 1;
+      const tg = nearP(z), dx = tg.x - z.x, dz = tg.z - z.z, d = Math.hypot(dx, dz) || 1;
       z.vx += (dx / d * z.sp - z.vx) * Math.min(1, dt * 3); z.vz += (dz / d * z.sp - z.vz) * Math.min(1, dt * 3);
       for (const o of zs) if (o !== z && !o.dead) { const ox = z.x - o.x, oz = z.z - o.z, od = Math.hypot(ox, oz); if (od < 1 && od > 0.01) { z.vx += ox / od * 3; z.vz += oz / od * 3; } }
       z.x += z.vx * dt; z.z += z.vz * dt; solid(z, z.r);
-      z.atk -= dt; if (d < (z.big ? 1.9 : 1.3) && z.atk <= 0) { z.atk = 1; hurtMe(z.big ? 40 : 22); z.swing = 1; }
+      z.atk -= dt; if (d < (z.big ? 1.9 : 1.3) && z.atk <= 0) { z.atk = 1; P = tg; hurtMe(z.big ? 40 : 22); P = PL[0].P; z.swing = 1; }
       z.swing = Math.max(0, (z.swing || 0) - dt * 3);
       z.groan -= dt; if (z.groan <= 0 && d < 25) { z.groan = R(3, 7); K.tone(R(70, 110), 0.8, 'sawtooth', 0.04 * (1 - d / 25), 0, R(50, 80)); }
       z.h.g.position.set(z.x, 0, z.z); z.h.g.rotation.y = Math.atan2(dx, dz);
       K3.animate(z.h, dt, { speed: Math.hypot(z.vx, z.vz) * 0.8, swing: z.swing }); z.h.armL.rotation.x = z.h.armR.rotation.x = -1.4 + Math.sin(t * 3 + i) * 0.15 - (z.swing || 0);
     }
-    for (let i = drops.length - 1; i >= 0; i--) { const dr = drops[i]; dr.t -= dt; dr.m.rotation.y += dt * 2; if (Math.hypot(dr.x - P.x, dr.z - P.z) < 1.6) { K.sfx('pickup');
+    for (let i = drops.length - 1; i >= 0; i--) { const dr = drops[i]; dr.t -= dt; dr.m.rotation.y += dt * 2; const pk = PL.find(q => !q.P.down && Math.hypot(dr.x - q.P.x, dr.z - q.P.z) < 1.6); if (pk) { P = pk.P; K.sfx('pickup');
         if (dr.k === 'bomba') { K.sfx('boom'); K.msg('¡BOMBA NUCLEAR!', '+400 puntos', 1400); pts += 400; for (const z of zs) if (!z.dead) hurtZ(z, 99999); }
-        else if (dr.k === 'municion') { for (const x of P.guns) { x.res = WP[x.k].res; x.ammo = WP[x.k].mag; } K.msg('¡MUNICIÓN MÁXIMA!', '', 1200); } else { pts += 500; K.msg('+500 PUNTOS', '', 1000); } dr.t = 0; hud(); }
+        else if (dr.k === 'municion') { for (const x of P.guns) { x.res = WP[x.k].res; x.ammo = WP[x.k].mag; } K.msg('¡MUNICIÓN MÁXIMA!', '', 1200); } else { pts += 500; K.msg('+500 PUNTOS', '', 1000); } dr.t = 0; P = PL[0].P; hud(); }
       if (dr.t <= 0) { scene.remove(dr.m); drops.splice(i, 1); } }
-    hero.g.position.set(P.x, P.y, P.z); hero.g.rotation.y = P.yaw;
-    K3.animate(hero, dt, { speed: Math.hypot(P.vx, P.vz), air: P.y > 0, aim: aim || K.held('r2'), pitch: cam.pitch * -0.6, swing });
     flashL.intensity = Math.max(0, flashL.intensity - dt * 30);
     hudT -= dt; if (hudT <= 0) { hudT = 0.5; hud(); }
   }
   if (P) {
-    cam.update(P.x, P.y, P.z, dt, K.held('l2') && st === 'play', st === 'play' ? I.rx : 0.1, st === 'play' ? I.ry : 0);
+    for (const pp of PL) { const C = pp.pl === 0 ? { rx: I.rx, ry: I.ry, held: K.held } : { rx: K.pad(pp.pl).lx * 0.9, ry: 0, held: () => false }; pp.cam.update(pp.P.x, pp.P.y, pp.P.z, dt, C.held('l2') && st === 'play', st === 'play' ? C.rx : 0.1, st === 'play' ? C.ry : 0); }
     flash.position.set(P.x + Math.sin(P.yaw) * 0.4, P.y + 1.6, P.z + Math.cos(P.yaw) * 0.4); cam.aimDir(); flash.target.position.set(P.x + cam.dir.x * 20, P.y + 1.2 + cam.dir.y * 20, P.z + cam.dir.z * 20);
   }
   K3.update(dt); FX.update(dt);
-  renderer.render(scene, camera);
+  if (st !== 'menu' && PL.length > 1) K.splitRender(renderer, scene, PL.map(q => q.camera), PL.map(q => q.P.down ? '¡CAÍDO! vuelve en la siguiente ronda' : 'vida ' + Math.round(q.P.hp) + ' · ' + q.P.guns[q.P.sel].ammo + '/' + q.P.guns[q.P.sel].res + ' · ' + pts + ' pts'), PL.map(q => q.pl)); else K.splitRender(renderer, scene, [camera]);
 });
 K.onJoin = () => { if (typeof st === 'undefined' || st === 'menu') mainMenu(); };
 mainMenu();
