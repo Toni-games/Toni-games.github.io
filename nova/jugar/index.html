@@ -1531,7 +1531,8 @@ function psMain() {
 async function psCapture() {
   if (PS.stream && PS.stream.active) return PS.stream;
   const lite = NOVA_LITE;
-  PS.stream = await navigator.mediaDevices.getDisplayMedia({ video: { width: { ideal: lite ? 640 : 1280 }, height: { ideal: lite ? 360 : 720 }, frameRate: { ideal: lite ? 20 : 30, max: 30 } }, audio: true, preferCurrentTab: true, selfBrowserSurface: 'include', systemAudio: 'exclude', surfaceSwitching: 'exclude' });
+  PS.stream = await navigator.mediaDevices.getDisplayMedia({ video: { width: { ideal: lite ? 480 : 1280 }, height: { ideal: lite ? 270 : 720 }, frameRate: { ideal: lite ? 12 : 30, max: lite ? 12 : 30 } }, audio: true, preferCurrentTab: true, selfBrowserSurface: 'include', systemAudio: 'exclude', surfaceSwitching: 'exclude' });
+  PS.tab = PS.stream.getVideoTracks()[0]; PS.cur = PS.tab; try { PS.tab.contentHint = 'detail'; } catch (e) {}
   PS.stream.getVideoTracks()[0].addEventListener('ended', () => { psStop(); toast('📺', 'Pantalla', 'Has dejado de compartir'); if (screen === 'pnt') psMain(); });
   return PS.stream;
 }
@@ -1546,8 +1547,7 @@ async function psStart(quiet) {
     peer.on('open', () => { PS.net = 'ok'; if (screen === 'pnt') psMain(); });
     peer.on('connection', conn => conn.on('open', () => {
       if (!PS.stream) return;
-      const call = peer.call(conn.peer, PS.stream); PS.calls.push(call);
-      try { const snd = call.peerConnection.getSenders().find(x => x.track && x.track.kind === 'video'); if (snd) { const pr = snd.getParameters(); pr.encodings = pr.encodings && pr.encodings.length ? pr.encodings : [{}]; pr.encodings[0].maxBitrate = NOVA_LITE ? 1200000 : 3000000; snd.setParameters(pr).catch(() => {}); } } catch (e) {}
+      const call = peer.call(conn.peer, psOut()); PS.calls.push(call); setTimeout(() => psParams(call.peerConnection), 1500);
       const fuera = () => { PS.calls = PS.calls.filter(c => c !== call); if (screen === 'pnt') psMain(); };
       call.on('close', fuera); conn.on('close', fuera);
       toast('📺', 'Alguien está viendo tu pantalla', 'Código ' + PS.code); if (screen === 'pnt') psMain();
@@ -1560,7 +1560,7 @@ async function psStart(quiet) {
   };
   abrir(0);
 }
-function psStop() { PS.on = false; PS.calls.forEach(c => { try { c.close(); } catch (e) {} }); PS.calls = []; try { PS.peer && PS.peer.destroy(); } catch (e) {} PS.peer = null; if (PS.stream) { PS.stream.getTracks().forEach(t => t.stop()); PS.stream = null; } }
+function psStop() { psGameOff(); PS.on = false; PS.calls.forEach(c => { try { c.close(); } catch (e) {} }); PS.calls = []; try { PS.peer && PS.peer.destroy(); } catch (e) {} PS.peer = null; if (PS.stream) { PS.stream.getTracks().forEach(t => t.stop()); PS.stream = null; } }
 function psKeypad() {
   const d = PS.typed.padEnd(4, '·');
   psBox(`<div style="text-align:center"><p style="opacity:.7;margin:4px">Escribe el código de la otra consola:</p><div style="font-size:72px;font-weight:900;letter-spacing:18px;color:#ffcd57;margin:4px 0 10px">${d}</div>
@@ -1579,6 +1579,7 @@ addEventListener('keydown', e => {
 function pvMsg(t) { $('pvMsg').textContent = t; $('pvMsg').style.display = t ? '' : 'none'; }
 function pvShow(s) {
   if (!PV.open || PV.ok) return; PV.ok = true; const v = $('pvVid');
+  v.onresize = () => { v.style.imageRendering = v.videoWidth && v.videoWidth <= 480 ? 'pixelated' : ''; }; v.onloadedmetadata = v.onresize;
   v.srcObject = s; v.muted = false; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); $('pvTip').textContent = 'Haz clic para activar el sonido'; $('pvTip').style.opacity = 1; });
 }
 function pvFail() {   // solo se muestra el error cuando han fallado los dos caminos (wifi de casa e internet)
@@ -1654,6 +1655,36 @@ async function pvOpen(code) {
 }
 $('pv').onclick = () => { const v = $('pvVid'); if (v.muted) { v.muted = false; v.play().catch(() => {}); $('pvTip').style.opacity = 0; } };
 function pvClose() { PV.open = false; PV.tok = 0; try { PV.lanPc && PV.lanPc.close(); } catch (e) {} PV.lanPc = null; try { PV.call && PV.call.close(); } catch (e) {} try { PV.peer && PV.peer.destroy(); } catch (e) {} PV.peer = PV.call = null; const v = $('pvVid'); v.pause(); v.srcObject = null; $('pv').style.display = 'none'; try { document.fullscreenElement && document.exitFullscreen(); } catch (e) {} try { ac && ac.state === 'suspended' && !running && ac.resume(); } catch (e) {} sfx.back(); lock = performance.now() + 300; }
+// Lo que se manda: en los menús, la pantalla de la consola (pequeña y a pocos fotogramas, para no frenar el portátil);
+// dentro de un juego, directamente el lienzo del juego (320×180 en los retro): pesa muchísimo menos y se ve nítido.
+function psOut() { const m = new MediaStream(); if (PS.cur) m.addTrack(PS.cur); if (PS.stream) PS.stream.getAudioTracks().forEach(t => m.addTrack(t)); return m; }
+function psPcs() { return PS.calls.map(c => c.peerConnection).concat(Object.values(PNT.pcs).map(x => x.pc)).filter(Boolean); }
+function psParams(pc, scale) {
+  try { for (const sn of pc.getSenders()) { if (!sn.track || sn.track.kind !== 'video') continue; const pr = sn.getParameters(); if (!pr.encodings || !pr.encodings.length) pr.encodings = [{}];
+    const juego = PS.cur && PS.cur !== PS.tab; pr.encodings[0].maxBitrate = juego ? (NOVA_LITE ? 900000 : 2500000) : (NOVA_LITE ? 500000 : 3000000);
+    pr.encodings[0].maxFramerate = juego ? 30 : (NOVA_LITE ? 12 : 30); pr.encodings[0].scaleResolutionDownBy = scale || PS.scale || 1; pr.degradationPreference = juego ? 'maintain-framerate' : 'balanced';
+    sn.setParameters(pr).catch(() => {}); } } catch (e) {}
+}
+function psSetVideo(track, scale) {
+  PS.cur = track; PS.scale = scale || 1;
+  for (const pc of psPcs()) for (const sn of pc.getSenders()) if (sn.track && sn.track.kind === 'video' && sn.track !== track) sn.replaceTrack(track).then(() => psParams(pc), () => {});
+}
+function psGameOff() { if (PS.gameTrack) { try { PS.gameTrack.stop(); } catch (e) {} PS.gameTrack = null; PS.gameCv = null; } }
+function psGameTick() {
+  if (!PS.tab || PS.tab.readyState !== 'live') return;
+  let cv = null; if (running && frame && (screen === 'game' || screen === 'loading')) { try { const w = frameWin(); cv = w && w.document && mpCanvas(w); } catch (e) {} }
+  if (cv && cv.width > 0) {
+    if (PS.gameCv !== cv) {
+      psGameOff(); PS.gameCv = cv; PS.gameTrack = cv.captureStream(30).getVideoTracks()[0]; try { PS.gameTrack.contentHint = 'motion'; } catch (e) {}
+      psSetVideo(PS.gameTrack, Math.max(1, cv.width / 480));
+      try { PS.tab.applyConstraints({ frameRate: 1 }); } catch (e) {}   // la grabación de la pantalla casi parada mientras se juega
+    }
+  } else if (PS.cur !== PS.tab) {
+    try { PS.tab.applyConstraints({ frameRate: NOVA_LITE ? 12 : 30 }); } catch (e) {}
+    psSetVideo(PS.tab, 1); psGameOff();
+  }
+}
+setInterval(() => { if (PS.on || Object.keys(PNT.pcs).length) psGameTick(); }, 700);
 // ===== NOVA PANTALLA: la consola se ve también en la pantalla de un ordenador de casa =====
 const PNT = { pcs: {}, stream: null, asking: null, no: new Set() };
 async function pntStream() {
@@ -1666,9 +1697,10 @@ const pntIce = p => new Promise(res => { if (p.iceGatheringState === 'complete')
 async function pntStart(r) {
   let st; try { st = await pntStream(); } catch (e) { toast('🖥️', 'NOVA Pantalla', 'Reinicia el portátil una vez para activarla (' + (e.name || 'error') + ').'); PNT.no.add(r.id); return; }
   const pc = new RTCPeerConnection({ iceServers: [] }); PNT.pcs[r.id] = { pc, ip: r.ip };
-  for (const t of st.getTracks()) { const sn = pc.addTrack(t, st); if (t.kind === 'video') { try { const pr = sn.getParameters(); pr.encodings = [{ maxBitrate: 1500000, maxFramerate: 20 }]; sn.setParameters(pr); } catch (e) {} } }
+  const out = st === PS.stream ? psOut() : st;
+  for (const t of out.getTracks()) pc.addTrack(t, out);
   pc.onconnectionstatechange = () => { if (pc.connectionState === 'connected') toast('🖥️', 'NOVA Pantalla', 'Ya se ve en ' + r.ip); if (['failed', 'closed'].includes(pc.connectionState)) pntDrop(r.id); };
-  await pc.setLocalDescription(await pc.createOffer()); await pntIce(pc);
+  await pc.setLocalDescription(await pc.createOffer()); psParams(pc); await pntIce(pc);
   await fetch('/__nova/pantalla/oferta?id=' + r.id, { method: 'POST', body: JSON.stringify({ sdp: pc.localDescription }) });
 }
 function pntDrop(id) { const x = PNT.pcs[id]; if (x) try { x.pc.close(); } catch (e) {} delete PNT.pcs[id]; if (!Object.keys(PNT.pcs).length && PNT.stream && PNT.stream !== PS.stream) { PNT.stream.getTracks().forEach(t => t.stop()); PNT.stream = null; } }
