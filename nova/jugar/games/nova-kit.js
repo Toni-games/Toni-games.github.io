@@ -83,7 +83,11 @@
     b.up = keys.ArrowUp || keys.KeyW; b.dup = keys.KeyB; b.ddown = keys.KeyH; b.dleft = keys.KeyG; b.dright = keys.KeyT; b.down = keys.ArrowDown || keys.KeyS; b.left = keys.ArrowLeft || keys.KeyA; b.right = keys.ArrowRight || keys.KeyD;
     I.l2v = b.l2 ? 1 : 0; I.r2v = b.r2 ? 1 : 0;
     locPoll();
-    if (soloMando() || LOC.devs.some(d => d && d.type !== 'pad')) { lx = ly = rx = ry = 0; for (const k in b) b[k] = false; b.start = keys.Escape; I.l2v = I.r2v = 0; }   // el teclado es de los jugadores 2/3
+    const kbR = LOC.devs.some(d => d && d.type === 'kbR'), kbL = LOC.devs.some(d => d && d.type === 'kbL');
+    if (!LOC.p1pad && kbR && !kbL && !soloMando()) {   // J1 sin mando: se queda la mitad izquierda del teclado
+      lx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0); ly = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0); rx = ry = 0;
+      b.up = !!keys.KeyW; b.down = !!keys.KeyS; b.left = !!keys.KeyA; b.right = !!keys.KeyD; b.a = keys.Space || keys.KeyF; b.b = keys.KeyG || keys.KeyX; b.x = keys.KeyE || keys.KeyR; b.y = keys.KeyQ || keys.KeyT; b.r1 = false; b.l2 = b.r2 = false; I.l2v = I.r2v = 0;
+    } else if (soloMando() || LOC.devs.some(d => d && d.type !== 'pad')) { lx = ly = rx = ry = 0; for (const k in b) b[k] = false; b.start = keys.Escape; I.l2v = I.r2v = 0; }   // el teclado es de los jugadores 2/3
     // Mando
     const p = getPad(); I.pad = !!p;
     if (p) {
@@ -156,7 +160,9 @@
     if (window.__novaMuted) return;
     const pads = rawPads(), p1 = pads[0], taken = new Set(LOC.devs.filter(Boolean).map(d => d.key)), cand = [];
     for (const p of pads.slice(1)) { const r = readRaw(p); cand.push({ key: 'pad' + p.index, type: 'pad', index: p.index, j: r.b.a || r.b.start }); }
-    if (p1) { cand.push({ key: 'kbL', type: 'kbL', j: !!keys.KeyF }); cand.push({ key: 'kbR', type: 'kbR', j: !!keys.KeyL }); }
+    LOC.p1pad = !!p1;
+    if (p1) cand.push({ key: 'kbL', type: 'kbL', j: !!keys.KeyF });
+    cand.push({ key: 'kbR', type: 'kbR', j: !!keys.KeyL });
     for (const c of cand) {
       if (c.j && !LOC.prevJ[c.key] && !taken.has(c.key)) { const slot = LOC.devs.indexOf(null, 1); if (slot > 0) { LOC.devs[slot] = c; taken.add(c.key); setTimeout(() => { try { K.onJoin && K.onJoin(); } catch (e) {} }, 50); K.msg('JUGADOR ' + (slot + 1) + ' SE UNE', c.type === 'pad' ? 'con otro mando' : 'con el ' + NOMB[c.type], 1600); try { K.sfx('pickup'); } catch (e) {} } }
       LOC.prevJ[c.key] = c.j;
@@ -181,8 +187,8 @@
     const show = () => {
       const n = Math.min(max, K.players().length), hayMando = !!K.input.pad, cols = ['#4aa8ff', '#ff5a8a', '#5ae07a'];
       const slots = [0, 1, 2].slice(0, max).map(i => { const d = K.local.devs[i]; const on = i === 0 || d;
-        return `<div style="display:flex;align-items:center;gap:10px;margin:6px auto;max-width:420px;padding:8px 12px;border-radius:10px;background:${on ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.04)'};border-left:5px solid ${cols[i]};opacity:${on ? 1 : 0.6}"><b style="color:${cols[i]}">J${i + 1}</b><span>${i === 0 ? (hayMando ? '🎮 Mando principal' : '⌨️ Teclado') : d ? DEV(d) : 'Esperando…'}</span></div>`; }).join('');
-      const como = `<div style="margin-top:10px;font-size:14px;line-height:1.6">Para unirte pulsa:<br><b>✕ / A</b> en otro mando · <b>F</b> en el teclado (te mueves con WASD) · <b>L</b> en el teclado (te mueves con las flechas)${hayMando ? '' : '<br><span style="color:#ffcd75">Para que se unan con el teclado, el J1 tiene que jugar con mando.</span>'}</div>`;
+        return `<div style="display:flex;align-items:center;gap:10px;margin:6px auto;max-width:420px;padding:8px 12px;border-radius:10px;background:${on ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.04)'};border-left:5px solid ${cols[i]};opacity:${on ? 1 : 0.6}"><b style="color:${cols[i]}">J${i + 1}</b><span>${i === 0 ? (hayMando ? '🎮 Mando principal' : K.local.devs.some(x => x && x.type === 'kbR') ? '⌨️ Teclado · WASD (acción F)' : '⌨️ Teclado') : d ? DEV(d) : 'Esperando… (pulsa ' + (hayMando ? '✕, F o L' : K.local.devs.some(x => x && x.type === 'kbR') ? '✕ en un mando' : 'L en el teclado o ✕ en un mando') + ')'}</span></div>`; }).join('');
+      const como = `<div style="margin-top:10px;font-size:14px;line-height:1.6">Para unirte pulsa:<br><b>✕ / A</b> en otro mando · <b>F</b> en el teclado (te mueves con WASD) · <b>L</b> en el teclado (te mueves con las flechas)${hayMando ? '' : '<br><span style="color:#ffcd75">Sin mando: el J1 juega con WASD (acción F o Espacio) y el J2 pulsa <b>L</b> y juega con las flechas. Para un 3º jugador hace falta un mando.</span>'}</div>`;
       K.menu({ title: '👥 MULTIJUGADOR', color: '#ffd84a', sub: o.turns ? 'Por turnos: juega J1, luego J2' + (max > 2 ? ' y J3' : '') + ', y gana quien haga más ' + (o.unit || 'puntos') + '.' : 'Hasta ' + max + ' jugadores a la vez en esta consola' + (o.split ? ', con la pantalla partida.' : '.'), html: slots + como,
         items: [...(n > 1 ? [{ t: '▶ EMPEZAR · ' + n + ' jugadores', fn: () => { leave(); if (o.turns) { K.turn = { n, cur: 0, sc: [] }; K.msg('TURNO DE J1', 'Luego J2' + (n > 2 ? ' y J3' : ''), 1800); } go(n); } }] : []), { t: 'Volver', fn: () => { leave(); back(); } }],
         back: () => { leave(); back(); } });
