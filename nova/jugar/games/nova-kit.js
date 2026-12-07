@@ -154,6 +154,13 @@
     const lx = (keys[k.r] ? 1 : 0) - (keys[k.l] ? 1 : 0), ly = (keys[k.d] ? 1 : 0) - (keys[k.u] ? 1 : 0);
     return { lx, ly, b: { a: !!keys[k.a], b: !!keys[k.b], x: !!keys[k.x], y: !!keys[k.y], r2: !!keys[k.a], up: ly < 0, down: ly > 0, left: lx < 0, right: lx > 0 } };
   }
+  // Jugadores en OTRO dispositivo (NOVA Multijugador online): la consola los mete aquí como J2/J3 de verdad
+  K.netJoin = function (slot, on) {
+    const P = slot === 1 ? P2 : P3; if (on === false) { if (LOC.devs[slot] && LOC.devs[slot].type === 'net') LOC.devs[slot] = null; P.local = false; }
+    else if (!LOC.devs[slot]) { LOC.devs[slot] = { key: 'net' + slot, type: 'net' }; P.local = true; P.seen = performance.now(); K.msg('JUGADOR ' + (slot + 1) + ' SE UNE', 'desde otro dispositivo', 1600); try { K.sfx('pickup'); } catch (e) {} }
+    setTimeout(() => { try { K.onJoin && K.onJoin(); } catch (e) {} }, 50);
+  };
+  K.freeSlot = () => { const i = LOC.devs.indexOf(null, 1); return i > 0 ? i : -1; };
   const NOMB = { kbL: 'teclado (WASD + F)', kbR: 'teclado (flechas + L)' };
   let smT = 0, smV = false; function soloMando() { const n = performance.now(); if (n - smT > 1000) { smT = n; try { smV = !!window.__novaInputLock && localStorage.getItem('novaInput') !== 'teclado'; } catch (e) { smV = false; } } return smV; }
   function locPoll() {
@@ -167,7 +174,7 @@
       if (c.j && !LOC.prevJ[c.key] && !taken.has(c.key)) { const slot = LOC.devs.indexOf(null, 1); if (slot > 0) { LOC.devs[slot] = c; taken.add(c.key); setTimeout(() => { try { K.onJoin && K.onJoin(); } catch (e) {} }, 50); K.msg('JUGADOR ' + (slot + 1) + ' SE UNE', c.type === 'pad' ? 'con otro mando' : 'con el ' + NOMB[c.type], 1600); try { K.sfx('pickup'); } catch (e) {} } }
       LOC.prevJ[c.key] = c.j;
     }
-    for (let i = 1; i < 3; i++) { const d = LOC.devs[i]; if (!d) continue; const P = i === 1 ? P2 : P3;
+    for (let i = 1; i < 3; i++) { const d = LOC.devs[i]; if (!d || d.type === 'net') continue; const P = i === 1 ? P2 : P3;
       let st = null; if (d.type === 'pad') { const p = pads.find(q => q.index === d.index); st = p ? readRaw(p) : { lx: 0, ly: 0, b: {} }; } else st = readZone(d.type);
       P.local = true; P.set(st); }
   }
@@ -183,7 +190,7 @@
   K.mpItem = (go, back, o) => (K.__mpOwn = true, [{ t: '👥 MULTIJUGADOR', fn: () => K.lobby(go, back, o) }]);
   K.lobby = function (go, back, o) {
     o = o || {}; const prevJ = K.onJoin, max = o.max || 3, leave = () => { K.onJoin = prevJ; };
-    const DEV = d => d.type === 'pad' ? '🎮 Otro mando' : d.type === 'kbL' ? '⌨️ Teclado · WASD (acción F)' : '⌨️ Teclado · flechas (acción L)';
+    const DEV = d => d.type === 'net' ? '🌐 En otro dispositivo' : d.type === 'pad' ? '🎮 Otro mando' : d.type === 'kbL' ? '⌨️ Teclado · WASD (acción F)' : '⌨️ Teclado · flechas (acción L)';
     const show = () => {
       const n = Math.min(max, K.players().length), hayMando = !!K.input.pad, cols = ['#4aa8ff', '#ff5a8a', '#5ae07a'];
       const slots = [0, 1, 2].slice(0, max).map(i => { const d = K.local.devs[i]; const on = i === 0 || d;
@@ -204,7 +211,22 @@
       items: [{ t: '👥 Otra ronda', fn: () => { K.turn = { n: T.n, cur: 0, sc: [] }; K.msg('TURNO DE J1', '', 1400); again(); } }, { t: 'Menú', fn: menu }] }), 900);
     return true;
   };
-  K.splitRender = function (renderer, scene, cams, texts) {
+  const NETR = {}; let netOdd = false;
+  function netRender(slot, renderer, scene, cam) {
+    let r = NETR[slot];
+    if (!r) { const cv = document.createElement('canvas'); cv.width = 960; cv.height = 540; r = NETR[slot] = new THREE.WebGLRenderer({ canvas: cv, antialias: false, preserveDrawingBuffer: false }); r.setPixelRatio(1); r.setSize(960, 540, false);
+      try { r.outputEncoding = renderer.outputEncoding; r.toneMapping = renderer.toneMapping; r.toneMappingExposure = renderer.toneMappingExposure; r.shadowMap.enabled = renderer.shadowMap.enabled; r.shadowMap.type = renderer.shadowMap.type; } catch (e) {}
+      (window.__novaNetCanvas = window.__novaNetCanvas || {})[slot] = cv; }
+    if (Math.abs(cam.aspect - 16 / 9) > 1e-3) { cam.aspect = 16 / 9; cam.updateProjectionMatrix(); }
+    r.render(scene, cam);
+  }
+  K.splitRender = function (renderer, scene, cams, texts, slots) {
+    slots = slots || K.players().slice(0, cams.length);
+    if (cams.length > 1 && slots.some(sl => LOC.devs[sl] && LOC.devs[sl].type === 'net')) {   // los de otro dispositivo, a su propia pantalla
+      netOdd = !netOdd; const lc = [], lt = [];
+      cams.forEach((c, k) => { const sl = slots[k]; if (LOC.devs[sl] && LOC.devs[sl].type === 'net') { if (netOdd || cams.length < 3) netRender(sl, renderer, scene, c); } else { lc.push(c); lt.push(texts && texts[k]); } });
+      cams = lc; texts = lt;
+    }
     const n = cams.length, W = innerWidth, H = innerHeight;
     const vp = n === 1 ? [[0, 0, W, H]] : n === 2 ? [[0, H / 2, W, H / 2], [0, 0, W, H / 2]] : [[0, H / 2, W, H / 2], [0, 0, W / 2, H / 2], [W / 2, 0, W / 2, H / 2]];
     renderer.setScissorTest(n > 1); document.body.classList.toggle('ksplit', n > 1);
