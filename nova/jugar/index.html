@@ -358,10 +358,12 @@ html.lite *, html.lite *::before, html.lite *::after { backdrop-filter: none !im
 </div>
 
 <div id="gameWrap"></div>
-<button id="exitBtn"><span class="k" id="exitK">■</span><span id="exitTxt">Salir · menú NOVA</span></button>
+<button id="exitBtn"><span class="k" id="exitK">■</span><span id="exitTxt">Salir · menú NOVA · 👥 Multijugador</span></button>
 <div id="launch"></div>
 <div id="quick" class="scr"><div class="box"><h3 id="qTitle">MENÚ DE LA CONSOLA</h3><div class="opts">
+  <button class="qo" id="qTurn" style="display:none;background:#1fb6a0"><span>▶</span>Empezar turno</button>
   <button class="qo" id="qBack"><span>▶</span>Volver al juego</button>
+  <button class="qo" id="qMp"><span>👥</span>Multijugador por turnos</button>
   <button class="qo" id="qCtl"><span>🎮</span>Controles</button>
   <button class="qo" id="qSong"><span>🎵</span>Otra canción</button>
   <button class="qo" id="qHome"><span>⌂</span>Ir al inicio</button>
@@ -786,7 +788,8 @@ function getPads() {
   const up = () => padUp && Date.now() - padUp.__t < 600 ? [padUp] : [];
   return (running ? __nvChoose([up, origGet, own]) : __nvChoose([own])).arr;
 }
-function findPad() { for (const p of getPads()) if (p && p.connected !== false) return p; return null; }
+let TT = null;   // multijugador por turnos de la consola (para los juegos que no lo traen)
+function findPad() { const ps = getPads().filter(p => p && p.connected !== false); if (TT && ps[TT.cur]) return ps[TT.cur]; return ps[0] || null; }
 const isStd = p => !!p && p.mapping === 'standard';
 function defaults(p) { return isStd(p) ? { ok: 0, back: 1, menu: [16, 8] } : { ok: 2, back: 1, menu: [8, 12, 13, 14, 15, 16] }; }
 function map(p) { return Object.assign(defaults(p), cfg.pads[p.id] || {}); }
@@ -813,6 +816,7 @@ let padUp = null;
 addEventListener('message', e => {
   const d = e.data; if (!d || typeof d !== 'object' || !d.nova || !frame || e.source !== frame.contentWindow) return;
   if (d.nova === 'padUp') { padUp = d.snap; padUp.__t = Date.now(); }
+  else if (d.nova === 'turnos' && running) { openQuick(true); ttMenu(); }
   else if (d.nova === 'key' && running) { if (screen === 'quick') closeQuick(); else if (screen === 'game') openQuick(); }
 });
 function readPad() {
@@ -1268,7 +1272,7 @@ $('mGVol').onclick = () => { cfg.gvol = { bajo: 'apagado', apagado: 'normal', no
 $('mVol').onclick = () => { cfg.myVol = cfg.myVol >= 1 ? 0.2 : Math.round((cfg.myVol + 0.2) * 10) / 10; player.volume = cfg.myVol; store(); renderMusic(); };
 $('mNext').onclick = () => { if (!playKind) { playKind = wantKind() || 'home'; } nextSong(); };
 $('icoMus').onclick = () => { openPanel('musp', renderMusic); setF($('mUp')); };
-$('qSong').onclick = () => { if (playKind === 'game') nextSong(); else toast('🎵', 'Sin música propia', 'Sube canciones en «Mi música» (🎵 arriba en el inicio).'); };
+let QSONG = () => { if (playKind === 'game') nextSong(); else toast('🎵', 'Sin música propia', 'Sube canciones en «Mi música» (🎵 arriba en el inicio).'); }; $('qSong').onclick = QSONG;
 setInterval(syncMusic, 400); loadSongs();
 
 // ================== JUGAR ==================
@@ -1297,31 +1301,71 @@ function launch(g) {
       w.addEventListener('mousemove', showExit);
     } catch (e) { origGet = null; }
     if (!g.selfPad) sendAdapt(g);
+    setTimeout(() => { try { const w = frameWin(); if (running === g && !(w.K && w.K.lobby)) toast('👥', '¿Jugáis varios?', 'Pulsa ' + (numScheme() ? '■' : 'SELECT') + ' o Tab → Multijugador por turnos'); } catch (e) {} }, 6000);
     setTimeout(() => { $('launch').classList.remove('on'); $('gameWrap').classList.add('on'); screen = 'game'; musicLevel(); focusGame(); const p = pad || findPad(); toast('🎮', g.short, numScheme() ? 'Para salir pulsa el cuadradito ■ del centro del mando (o Tab).' : `Para salir pulsa ${isStd(p) ? 'SELECT o el botón PS' : 'SELECT'} (o la tecla Tab).`); showExit(); }, Math.max(900, 3600 - (performance.now() - launchT)));
   };
 }
 let exitT = 0;
-function exitLabel() { const n = numScheme(); $('exitK').textContent = n ? '■' : 'SELECT'; $('exitTxt').textContent = n ? 'Pulsa el cuadradito para salir' : 'Salir · menú NOVA'; }
+function exitLabel() { const n = numScheme(); $('exitK').textContent = n ? '■' : 'SELECT'; $('exitTxt').textContent = (n ? 'Pulsa el cuadradito para salir' : 'Salir · menú NOVA') + ' · 👥 Multijugador'; }
 function showExit() { exitLabel(); document.body.classList.add('showExit'); clearTimeout(exitT); exitT = setTimeout(() => document.body.classList.remove('showExit'), 2500); }
 addEventListener('mousemove', () => { if (screen === 'game') showExit(); });
 $('exitBtn').onclick = () => openQuick();
 function focusGame() { try { frame.focus(); frameWin().focus(); } catch (e) {} }
 function muteGamePad(on) { try { frame.contentWindow.postMessage({ nova: 'mute', on: !!on }, '*'); } catch (e) {} try { const w = frameWin(); w.__novaMuted = !!on; if (on) { if (!w.__realGet) w.__realGet = w.navigator.getGamepads; w.navigator.getGamepads = () => []; } else if (w.__realGet) { w.navigator.getGamepads = w.__realGet; w.__realGet = null; } } catch (e) {} }
+
+// ===== MULTIJUGADOR POR TURNOS (para los juegos que no tienen el suyo): cada uno juega un rato y se pasa el mando =====
+const TTL = ['#4aa8ff', '#ff5a8a', '#5ae07a'];
+function ttBadge() {
+  let b = $('ttB'); if (!b) { b = document.createElement('div'); b.id = 'ttB'; b.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:60;pointer-events:none;font:800 17px Inter,system-ui;color:#fff;background:rgba(0,0,0,.6);padding:6px 16px;border-radius:20px;display:none'; document.body.appendChild(b); }
+  if (!TT || !running) { b.style.display = 'none'; return; }
+  const s = Math.max(0, Math.ceil(TT.left)); b.style.display = screen === 'game' ? '' : 'none'; b.style.borderBottom = '3px solid ' + TTL[TT.cur];
+  b.textContent = '👥 Turno de J' + (TT.cur + 1) + ' · ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+function ttMenu() {
+  const n = getPads().filter(p => p && p.connected !== false).length;
+  $('qTitle').textContent = '👥 MULTIJUGADOR POR TURNOS';
+  const o = $('quick').querySelector('.opts'); o.dataset.prev = o.dataset.prev || o.innerHTML;
+  o.innerHTML = `<p style="opacity:.8;margin:0 0 10px;line-height:1.5">Cada jugador juega unos minutos y luego le toca al siguiente. Si hay varios mandos, cada uno usa el suyo; si no, os pasáis el mando.${n > 1 ? '' : '<br><small>Mandos conectados: ' + n + '</small>'}</p>` +
+    [[2, 3], [3, 3], [2, 5], [3, 5]].map(([j, m]) => `<button class="qo" data-j="${j}" data-m="${m}"><span>👥</span>${j} jugadores · ${m} min cada turno</button>`).join('') + (TT ? '<button class="qo" data-stop="1"><span>⏹</span>Terminar los turnos</button>' : '') + '<button class="qo" data-back="1"><span>↩</span>Volver</button>';
+  o.querySelectorAll('.qo').forEach(b => b.onclick = () => { ttRestore();
+    if (b.dataset.j) { TT = { n: +b.dataset.j, cur: 0, len: +b.dataset.m * 60, left: +b.dataset.m * 60 }; toast('👥', 'Turno de J1', 'Tienes ' + b.dataset.m + ' minutos'); closeQuick(); }
+    else if (b.dataset.stop) { TT = null; ttBadge(); toast('👥', 'Turnos terminados', ''); closeQuick(); }
+    else openQuick(true); });
+  setF(o.querySelector('.qo'));
+}
+function ttRestore() { const o = $('quick').querySelector('.opts'); if (o.dataset.prev) { o.innerHTML = o.dataset.prev; delete o.dataset.prev; qWire(); } }
+function ttTick(dt) {
+  if (!TT || !running) { ttBadge(); return; }
+  if (screen === 'game') { TT.left -= dt; if (TT.left <= 0) { TT.cur = (TT.cur + 1) % TT.n; TT.left = TT.len; ttCambio(); } }
+  ttBadge();
+}
+function ttCambio() {
+  try { frameWin().__novaSleep = true; } catch (e) {}
+  openQuick(true); $('qTitle').textContent = '⏰ ¡TURNO DE J' + (TT.cur + 1) + '!'; sfx.ok();
+  const t = $('qTurn'); t.style.display = ''; t.innerHTML = '<span>▶</span>Empezar el turno de J' + (TT.cur + 1) + (getPads().filter(p => p && p.connected !== false).length > TT.cur ? ' (con su mando)' : ' (pasa el mando)'); setF(t);
+}
 function openQuick(silent) {
   if (!running) return; quickOpen = true; muteGamePad(true); window.focus();
   try { const d = frameWin().document; if (d.pointerLockElement) d.exitPointerLock(); } catch (e) {}
   $('qTitle').textContent = running.title + ' · MENÚ DE NOVA'; $('gameWrap').classList.add('on');
   $('quick').classList.add('on'); screen = 'quick'; setF($('qBack')); if (!silent) sfx.ok(); lock = performance.now() + 300;
 }
-function closeQuick() { quickOpen = false; $('quick').classList.remove('on'); muteGamePad(false); if (running) { screen = 'game'; $('gameWrap').classList.add('on'); document.body.classList.add('playing'); focusGame(); } lock = performance.now() + 300; }
+function closeQuick() { ttRestore(); quickOpen = false; $('quick').classList.remove('on'); muteGamePad(false); if (running) { screen = 'game'; $('gameWrap').classList.add('on'); document.body.classList.add('playing'); focusGame(); } lock = performance.now() + 300; }
 function resumeGame() { for (const s of PANELS) $(s).classList.remove('on'); $('gameWrap').classList.add('on'); document.body.classList.add('playing'); closeQuick(); musicLevel(); }
+function qWire() {
 $('qBack').onclick = closeQuick;
 $('qCtl').onclick = () => openControls(running, true);
+$('qMp').onclick = ttMenu;
+$('qTurn').onclick = () => { $('qTurn').style.display = 'none'; closeQuick(); try { const w = frameWin(); w.__novaWake && w.__novaWake(); } catch (e) {} };
 $('qHome').onclick = () => { quickOpen = false; $('quick').classList.remove('on'); $('gameWrap').classList.remove('on'); document.body.classList.remove('playing'); muteGamePad(true); goHome(); toast('⏸', running.short + ' sigue abierto', 'Elige el juego y pulsa «Volver al juego».'); };
 $('qClose').onclick = () => { closeGame(); goHome(); };
+const qs = $('qSong'); if (qs && QSONG) qs.onclick = QSONG;
+}
+qWire();
 function closeGame(silent) {
   quickOpen = false; $('quick').classList.remove('on'); $('gameWrap').classList.remove('on'); document.body.classList.remove('playing', 'showExit');
   if (frame) { try { frame.src = 'about:blank'; } catch (e) {} frame.remove(); } frame = null; origGet = null;
+  TT = null; ttBadge();
   if (!silent && running) toast('👋', 'Has salido de ' + running.short, 'Tu progreso está guardado.'); running = null; musicLevel(); checkTrophies();
 }
 
@@ -1729,6 +1773,7 @@ function tick() {
   if (NOVA_LITE && (tickOdd = !tickOdd)) return;   // en el portátil la consola se revisa 30 veces por segundo (sobra)
   const nowT = performance.now(), dt = Math.min(0.1, (nowT - lastT) / 1000); lastT = nowT;
   if (screen === 'game' && running) { cfg.time[running.id] = (cfg.time[running.id] || 0) + dt; }
+  ttTick(dt);
   const inGame = screen === 'game' && running;
   if (MP.role && !running && (MP.conn || MP.call) && screen !== 'mp') mpEnd('Has salido de la partida online.');
   if (running && frame) { try { const w = frameWin(), dorm = !(inGame || screen === 'loading'); if (w && w.__novaWake && !!w.__novaSleep !== dorm) { if (dorm) { w.__novaSleep = true; if (w.__novaSetVol) w.__novaSetVol(0); } else { w.__novaWake(); applyGameVol(); } } } catch (e) {} }

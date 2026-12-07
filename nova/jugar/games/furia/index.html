@@ -96,8 +96,8 @@ function hurtMe(d, fromX, fromZ) {
   else { K.sfx('hurt'); K3.hurtFlash(0.5); K.rumble(180, 0.8, 0.4); }
   P.hp -= d; P.inv = 0.4; if (P.hp <= 0) { P.hp = 0; die(); } hud();
 }
-function die() { if (st !== 'play') return; st = 'over'; K.stopMusic(); K.sfx('lose'); save.best = Math.max(save.best, arena); K.save('furiaSave', save); setTimeout(() => K.menu({ title: 'HAS CAÍDO', color: '#c82a2a', sub: 'Las valquirias no vendrán hoy. ¿Lo intentas otra vez?', items: [{ t: 'Reintentar zona', fn: () => { const a = arena; reset(); for (const f of foes) scene.remove(f.h.g); foes = []; arena = a; P.z = ARENAS[a].z + 12; startArena(); } }, { t: 'Menú principal', fn: mainMenu }] }), 1400); }
-function win() { st = 'over'; K.stopMusic(); K.sfx('win'); save.wins++; save.best = 4; K.save('furiaSave', save); K.msg('¡HRUNGNIR HA CAÍDO!', 'Has vencido al Troll de Hielo', 3500); setTimeout(() => K.menu({ title: '⚔️ ¡VICTORIA!', color: '#ffd84a', sub: 'Los nueve reinos cantarán tu nombre.', items: [{ t: 'Jugar otra vez', fn: reset }, { t: 'Menú principal', fn: mainMenu }] }), 3500); }
+function die() { if (st !== 'play') return; st = 'over'; K.stopMusic(); K.sfx('lose'); save.best = Math.max(save.best, arena); K.save('furiaSave', save); if (K.turnOver(arena, reset, mainMenu, 'zonas')) return; setTimeout(() => K.menu({ title: 'HAS CAÍDO', color: '#c82a2a', sub: 'Las valquirias no vendrán hoy. ¿Lo intentas otra vez?', items: [{ t: 'Reintentar zona', fn: () => { const a = arena; reset(); for (const f of foes) scene.remove(f.h.g); foes = []; arena = a; P.z = ARENAS[a].z + 12; startArena(); } }, { t: 'Menú principal', fn: mainMenu }] }), 1400); }
+function win() { st = 'over'; K.stopMusic(); K.sfx('win'); save.wins++; save.best = 4; K.save('furiaSave', save); K.msg('¡HRUNGNIR HA CAÍDO!', 'Has vencido al Troll de Hielo', 3500); if (K.turnOver(5, reset, mainMenu, 'zonas')) return; setTimeout(() => K.menu({ title: '⚔️ ¡VICTORIA!', color: '#ffd84a', sub: 'Los nueve reinos cantarán tu nombre.', items: [{ t: 'Jugar otra vez', fn: reset }, { t: 'Menú principal', fn: mainMenu }] }), 3500); }
 function attack(heavy) {
   if (P.atk > 0 || P.roll > 0) return;
   P.atkN = P.atkT > 0 ? (P.atkN + 1) % 3 : 0; P.atkT = 0.7; P.atk = heavy ? 0.65 : 0.32; P.heavy = heavy; P.swung = false; K.sfx('swing');
@@ -111,7 +111,7 @@ function doSwing() {
   if (heavy) { FX.emit(P.x + Math.sin(P.yaw) * 2, P.y + 0.3, P.z + Math.cos(P.yaw) * 2, 0xffffff, 20, 6, 0.4, 2); K.noise(0.2, 0.2, 400, 'lowpass'); }
 }
 const CTRL = [['🕹izq', 'Moverse'], ['🕹der', 'Cámara'], ['R1', 'Ataque rápido (combo x3)'], ['R2', 'Ataque fuerte (rompe escudos)'], ['L1', 'Bloquear (mantener) · L1+R2 lanzar hacha'], ['4', 'Hacer volver el hacha'], ['3', 'Esquivar rodando'], ['L3+R3 / 1', 'Modo FURIA (cuando la barra roja está llena)'], ['▶', 'Pausa']];
-function mainMenu() { st = 'menu'; K.stopMusic(); K.menu({ title: 'FURIA NÓRDICA', color: '#c8e0ff', sub: 'Un guerrero, un hacha mágica y cuatro zonas heladas llenas de draugr, lobos y hechiceros. Al final, el Troll de Hielo.', html: `Victorias: <b>${save.wins}</b> · Enemigos derrotados: <b>${save.kills}</b>`, items: [{ t: '▶ COMENZAR', fn: reset }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL), items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
+function mainMenu() { K.turn = null; st = 'menu'; K.stopMusic(); K.menu({ title: 'FURIA NÓRDICA', color: '#c8e0ff', sub: 'Un guerrero, un hacha mágica y cuatro zonas heladas llenas de draugr, lobos y hechiceros. Al final, el Troll de Hielo.', html: K.joinHint() + `Victorias: <b>${save.wins}</b> · Enemigos derrotados: <b>${save.kills}</b>`, items: [...K.turnItem(reset, mainMenu), { t: '▶ COMENZAR', fn: reset }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL), items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
 function pause() { if (st !== 'play') return; st = 'pause'; K.paused = true; K.menu({ title: 'PAUSA', items: [{ t: 'Continuar', fn: () => { st = 'play'; K.paused = false; } }, { t: 'Abandonar', fn: () => { K.paused = false; mainMenu(); } }], back: () => { st = 'play'; K.paused = false; } }); }
 K.onBlur = () => pause();
 reset(); st = 'menu'; K.stopMusic(); for (const f of foes) scene.remove(f.h.g); foes = [];
@@ -197,6 +197,7 @@ K.loop((dt, t) => {
   K3.update(dt); FX.update(dt);
   renderer.render(scene, camera);
 });
+K.onJoin = () => { if (typeof st === 'undefined' || st === 'menu') mainMenu(); };
 mainMenu();
 if (location.hash === '#debug') window.__g = { get st() { return st; }, get arena() { return arena; }, get foes() { return foes.filter(f => !f.dead).length; }, get hp() { return P.hp; }, get axe() { return axe.state; } };
 }

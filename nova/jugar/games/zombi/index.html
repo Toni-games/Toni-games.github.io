@@ -116,10 +116,10 @@ const flashL = new THREE.PointLight(0xffc070, 0, 8); scene.add(flashL);
 function reload() { const g = P.guns[P.sel], W = WP[g.k]; if (P.relT > 0 || g.ammo >= W.mag || g.res <= 0) return; P.relT = W.rel * (P.fastRel ? 0.5 : 1); K.sfx('reload'); hud(); }
 function gameOver() {
   if (st !== 'play') return; st = 'over'; K.stopMusic(); K.sfx('lose'); save.games++; const rec = round > save.best; save.best = Math.max(save.best, round); K.save('zombiSave', save);
-  setTimeout(() => K.menu({ title: rec ? '¡NUEVO RÉCORD!' : 'TE HAN COMIDO', color: '#c8201a', sub: `Has sobrevivido <b>${round}</b> rondas · ${kills} zombis eliminados`, items: [{ t: 'Volver a jugar', fn: reset }, { t: 'Menú principal', fn: mainMenu }] }), 1500);
+  if (K.turnOver(round, reset, mainMenu, 'rondas')) return; setTimeout(() => K.menu({ title: rec ? '¡NUEVO RÉCORD!' : 'TE HAN COMIDO', color: '#c8201a', sub: `Has sobrevivido <b>${round}</b> rondas · ${kills} zombis eliminados`, items: [{ t: 'Volver a jugar', fn: reset }, { t: 'Menú principal', fn: mainMenu }] }), 1500);
 }
 const CTRL = [['🕹izq', 'Moverse (L3 correr)'], ['🕹der', 'Cámara'], ['L2', 'Apuntar'], ['R2', 'Disparar'], ['R1 L1', 'Cambiar de arma'], ['1', 'Recargar'], ['2', 'Comprar en las paredes'], ['3', 'Saltar'], ['4', 'Golpe cuerpo a cuerpo'], ['▶', 'Pausa']];
-function mainMenu() { st = 'menu'; K.stopMusic(); K.menu({ title: 'NOCHE ZOMBI', color: '#c8201a', sub: 'Sobrevive a las oleadas de zombis en un pueblo de noche. Gana puntos, compra armas en las paredes y aguanta todas las rondas que puedas.', html: `Mejor ronda: <b>${save.best}</b> · Zombis eliminados: <b>${save.kills}</b>`, items: [{ t: '▶ JUGAR', fn: reset }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL), items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
+function mainMenu() { K.turn = null; st = 'menu'; K.stopMusic(); K.menu({ title: 'NOCHE ZOMBI', color: '#c8201a', sub: 'Sobrevive a las oleadas de zombis en un pueblo de noche. Gana puntos, compra armas en las paredes y aguanta todas las rondas que puedas.', html: K.joinHint() + `Mejor ronda: <b>${save.best}</b> · Zombis eliminados: <b>${save.kills}</b>`, items: [...K.turnItem(reset, mainMenu), { t: '▶ JUGAR', fn: reset }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL), items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
 function pause() { if (st !== 'play') return; st = 'pause'; K.paused = true; K.menu({ title: 'PAUSA', items: [{ t: 'Continuar', fn: () => { st = 'play'; K.paused = false; } }, { t: 'Abandonar', fn: () => { K.paused = false; mainMenu(); } }], back: () => { st = 'play'; K.paused = false; } }); }
 K.onBlur = () => pause();
 reset(); st = 'menu'; K.stopMusic();
@@ -190,6 +190,7 @@ K.loop((dt, t) => {
   K3.update(dt); FX.update(dt);
   renderer.render(scene, camera);
 });
+K.onJoin = () => { if (typeof st === 'undefined' || st === 'menu') mainMenu(); };
 mainMenu();
 if (location.hash === '#debug') window.__g = { get st() { return st; }, get round() { return round; }, get pts() { return pts; }, get zs() { return zs.length; }, get hp() { return P.hp; } };
 }

@@ -89,7 +89,7 @@ function hurt(t, d, by) {
   if (t.hp <= 0 && !t.dead) { t.dead = true; t.respawn = 5; t.g.visible = false; score[by.team]++; by.kills++; if (by.me) save.kills++; FX.emit(t.x, t.y + 1, t.z, 0xff6a1a, 120, 14, 1.2, 3); FX.emit(t.x, t.y + 1, t.z, 0x333333, 60, 5, 2.5, -1); K.sfx('boom'); K3.feed(`<b style="color:${by.team ? '#ff8a7a' : '#8ab0ff'}">${by.me ? 'Tú' : by.team ? 'Rojo' : 'Azul'}</b> destruye a <b>${t.me ? 'ti' : t.team ? 'un tanque rojo' : 'un tanque azul'}</b>`); if (t.me) K.msg('¡DESTRUIDO!', 'Vuelves en 5 segundos', 2000); if (score[by.team] >= goal) end(by.team === 0); }
   hud();
 }
-function end(win) { st = 'over'; K.stopMusic(); save.games++; if (win) save.wins++; K.save('tanquesSave', save); K.sfx(win ? 'win' : 'lose'); setTimeout(() => K.menu({ title: win ? '🏆 ¡VICTORIA!' : 'DERROTA', color: win ? '#ffd84a' : '#ff8a7a', sub: `Azul ${score[0]} - ${score[1]} Rojo · Tus destrucciones: <b>${me.kills}</b>`, items: [{ t: 'Otra batalla', fn: start }, { t: 'Menú principal', fn: mainMenu }] }), 1500); }
+function end(win) { st = 'over'; K.stopMusic(); save.games++; if (win) save.wins++; K.save('tanquesSave', save); K.sfx(win ? 'win' : 'lose'); if (K.turnOver(me.kills + (win ? 10 : 0), start, mainMenu, 'puntos')) return; setTimeout(() => K.menu({ title: win ? '🏆 ¡VICTORIA!' : 'DERROTA', color: win ? '#ffd84a' : '#ff8a7a', sub: `Azul ${score[0]} - ${score[1]} Rojo · Tus destrucciones: <b>${me.kills}</b>`, items: [{ t: 'Otra batalla', fn: start }, { t: 'Menú principal', fn: mainMenu }] }), 1500); }
 function hud() { $('sa').textContent = 'AZUL ' + score[0]; $('sb').textContent = 'ROJO ' + score[1]; $('hpB').style.width = Math.max(0, me.hp) + '%'; $('rel').innerHTML = me.dead ? '' : me.cd > 0 ? 'RECARGANDO…' : '🎯 LISTO · R2'; }
 function ai(t, dt) {
   const A = t.ai; A.t -= dt;
@@ -100,7 +100,7 @@ function ai(t, dt) {
   if (A.tg) { const aim = Math.atan2(A.tg.x - t.x, A.tg.z - t.z) - t.yaw, ad = K.wrapA(aim - t.tyaw + R(-0.06, 0.06)); t.tyaw += Math.max(-dt * 1.6, Math.min(dt * 1.6, ad)); const d = Math.hypot(A.tg.x - t.x, A.tg.z - t.z); t.pitch = Math.max(-0.05, (d - 70) / 400 + (A.tg.y - t.y) / d * 0.6); if (Math.abs(ad) < 0.1 && d < 80) fire(t); }
 }
 const CTRL = [['R2 / L2', 'Acelerar / marcha atrás'], ['🕹izq', 'Girar el tanque (también avanzar)'], ['🕹der', 'Girar la torreta y apuntar'], ['R1 · 3 (✕)', 'Disparar'], ['▶', 'Pausa']];
-function mainMenu() { st = 'menu'; K.stopMusic(); K.menu({ title: 'ACERO TOTAL', color: '#ffb040', sub: 'Batalla de tanques 5 contra 5 en un desierto lleno de ruinas. Mueve el tanque, gira la torreta, rompe cajas para conseguir reparaciones y destruye a los rojos.', html: `Victorias: <b>${save.wins}</b> · Tanques destruidos: <b>${save.kills}</b>`, items: [{ t: '▶ BATALLA 5 vs 5', fn: start }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL), items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
+function mainMenu() { K.turn = null; st = 'menu'; K.stopMusic(); K.menu({ title: 'ACERO TOTAL', color: '#ffb040', sub: 'Batalla de tanques 5 contra 5 en un desierto lleno de ruinas. Mueve el tanque, gira la torreta, rompe cajas para conseguir reparaciones y destruye a los rojos.', html: K.joinHint() + `Victorias: <b>${save.wins}</b> · Tanques destruidos: <b>${save.kills}</b>`, items: [...K.turnItem(start, mainMenu), { t: '▶ BATALLA 5 vs 5', fn: start }, { t: 'Controles', fn: () => K.menu({ title: 'CONTROLES', html: K.keysHtml(CTRL), items: [{ t: 'Volver', fn: mainMenu }], back: mainMenu }) }] }); }
 function pause() { if (st !== 'play') return; st = 'pause'; K.paused = true; K.menu({ title: 'PAUSA', items: [{ t: 'Continuar', fn: () => { st = 'play'; K.paused = false; } }, { t: 'Abandonar', fn: () => { K.paused = false; mainMenu(); } }], back: () => { st = 'play'; K.paused = false; } }); }
 K.onBlur = () => pause();
 const mc = $('mini').getContext('2d'); let camYaw = 0;
@@ -131,6 +131,7 @@ K.loop((dt, t) => {
 });
 function mini() { const g = mc, S = 180, k = S / (AR * 2); g.clearRect(0, 0, S, S); g.fillStyle = 'rgba(200,180,140,.5)'; for (const w of walls) g.fillRect((w.x - w.hw + AR) * k, (w.z - w.hd + AR) * k, w.hw * 2 * k, w.hd * 2 * k);
   for (const tk of tanks) { if (tk.dead) continue; g.fillStyle = tk.me ? '#ffe14a' : tk.team ? '#ff5a4a' : '#5a9aff'; g.beginPath(); g.arc((tk.x + AR) * k, (tk.z + AR) * k, tk.me ? 5 : 3.5, 0, TAU); g.fill(); } }
+K.onJoin = () => { if (typeof st === 'undefined' || st === 'menu') mainMenu(); };
 mainMenu();
 if (location.hash === '#debug') window.__g = { get st() { return st; }, get score() { return score.join('-'); }, get hp() { return me && me.hp; } };
 }

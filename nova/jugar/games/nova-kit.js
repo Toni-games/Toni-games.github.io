@@ -174,7 +174,7 @@
   K.turn = null;
   K.turnItem = (go, back) => K.mpItem(go, back, { turns: true });
   // Botón «👥 MULTIJUGADOR» de cada juego: abre la sala donde se ve quién está y cómo unirse
-  K.mpItem = (go, back, o) => [{ t: '👥 MULTIJUGADOR', fn: () => K.lobby(go, back, o) }];
+  K.mpItem = (go, back, o) => (K.__mpOwn = true, [{ t: '👥 MULTIJUGADOR', fn: () => K.lobby(go, back, o) }]);
   K.lobby = function (go, back, o) {
     o = o || {}; const prevJ = K.onJoin, max = o.max || 3, leave = () => { K.onJoin = prevJ; };
     const DEV = d => d.type === 'pad' ? '🎮 Otro mando' : d.type === 'kbL' ? '⌨️ Teclado · WASD (acción F)' : '⌨️ Teclado · flechas (acción L)';
@@ -224,6 +224,9 @@
   K.menu = function (o) {
     ensure();
     const box = K.$('kmenu').querySelector('.box');
+    // Juegos sin multijugador propio: su menú principal lleva igualmente el botón, que abre los turnos de la consola
+    if (!K.__mpOwn && !o.noMp && o.items.some(it => /jugar|▶|empezar|comenzar|correr|despegar/i.test(it.t)) && !o.items.some(it => /MULTIJUGADOR|Otra|otra|Reintentar|Continuar/.test(it.t)) && window.parent !== window)
+      o.items = [...o.items, { t: '👥 MULTIJUGADOR', fn: () => { try { parent.postMessage({ nova: 'turnos' }, '*'); } catch (e) {} } }];
     box.innerHTML = `<h1 style="color:${o.color || '#fff'}">${o.title || ''}</h1>${o.sub ? `<p class="sub">${o.sub}</p>` : ''}${o.html ? `<div class="html">${o.html}</div>` : ''}<div class="its">${o.items.map((it, i) => `<button data-i="${i}">${it.t}</button>`).join('')}</div>`;
     mItems = o.items; mSel = 0; mBack = o.back || null; K.menuOpen = true; K.$('kmenu').classList.add('on');
     box.querySelectorAll('button').forEach(bt => { bt.onclick = () => { mSel = +bt.dataset.i; pick(); }; bt.onmouseenter = () => { mSel = +bt.dataset.i; mark(); }; });
