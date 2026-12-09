@@ -62,6 +62,14 @@ while true; do
     t0=$(date +%s); firefox-esr --kiosk "$DIR" >> "$LOG" 2>&1; rc=$?
   fi
   dur=$(( $(date +%s) - t0 ))
+  # Alt + Shift en la consola: escritorio Linux normal. Al cerrar sesión (o "Volver a NOVA") vuelve la consola.
+  if [ -f ~/.nova-escritorio ]; then
+    rm -f ~/.nova-escritorio; [ -n "$LOGO" ] && kill $LOGO 2>/dev/null; LOGO=
+    echo "$(date +%T) abro el escritorio" >> "$LOG"
+    if command -v startlxde >/dev/null; then startlxde >> "$LOG" 2>&1; elif command -v lxterminal >/dev/null; then lxterminal; fi
+    echo "$(date +%T) vuelvo a la consola" >> "$LOG"
+    xsetroot -solid '#05070f' 2>/dev/null; fallos=0; sleep 1; continue
+  fi
   echo "$(date +%T) se ha cerrado tras ${dur}s (codigo $rc)" >> "$LOG"
   [ -n "$LOGO" ] && kill $LOGO 2>/dev/null; LOGO=
   if [ $dur -lt 90 ]; then fallos=$((fallos+1)); else fallos=0; fi

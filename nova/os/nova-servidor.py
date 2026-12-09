@@ -485,12 +485,65 @@ class H(http.server.SimpleHTTPRequestHandler):
                 elif a == 'off': connect_off()
                 return self.json(connect_estado())
             except Exception as e: return self.json({'on': False, 'error': str(e)})
+        if self.path.startswith('/__nova/escritorio'):
+            if 'estado' in self.path: return self.json(ESC)
+            if shutil.which('startlxde'):
+                ESC['estado'] = 'listo'; self.json({'estado': 'saliendo'})
+                threading.Timer(0.6, ir_al_escritorio).start(); return
+            if ESC['estado'] not in ('instalando',):
+                threading.Thread(target=instalar_escritorio, daemon=True).start()
+            return self.json(ESC)
         if self.path.startswith('/__nova/'):
             c = ORDENES.get(self.path[8:].split('?')[0])
             self.send_response(200 if c else 404); self.end_headers()
             if c: subprocess.Popen(c)
             return
         super().do_GET()
+
+# ---------------- escritorio Linux normal (Alt + Shift en la consola) ----------------
+ESC = {'estado': 'listo' if shutil.which('startlxde') else 'falta', 'msg': ''}
+PAQ_ESCRITORIO = ['lxde-core', 'lxterminal', 'lxtask', 'lxappearance', 'mousepad', 'gpicview', 'xarchiver', 'pavucontrol', 'network-manager-gnome']
+
+def preparar_escritorio():
+    """Deja el escritorio listo: icono y menú para volver a NOVA."""
+    u, uid = usuario()
+    try:
+        import pwd; h = pwd.getpwnam(u).pw_dir
+    except Exception: h = '/home/' + u
+    entrada = '[Desktop Entry]\nType=Application\nName=Volver a NOVA\nComment=Cierra el escritorio y vuelve a la consola\nIcon=/opt/nova/logo.png\nExec=/opt/nova/volver-nova.sh\nCategories=System;\nTerminal=false\n'
+    open('/opt/nova/volver-nova.sh', 'w').write('#!/bin/sh\n# Cierra el escritorio: la consola NOVA se vuelve a abrir sola\npkill -u "$(id -u)" -x lxsession; pkill -u "$(id -u)" -x openbox; pkill -u "$(id -u)" -x lxpanel\n')
+    os.chmod('/opt/nova/volver-nova.sh', 0o755)
+    try: open('/usr/share/applications/volver-nova.desktop', 'w').write(entrada)
+    except Exception as e: print('menu', e)
+    for d in ('Escritorio', 'Desktop'):
+        try:
+            p = os.path.join(h, d); os.makedirs(p, exist_ok=True)
+            f = os.path.join(p, 'volver-nova.desktop'); open(f, 'w').write(entrada); os.chmod(f, 0o755)
+            os.chown(p, uid, uid); os.chown(f, uid, uid)
+        except Exception as e: print('icono', e)
+
+def instalar_escritorio():
+    ESC.update(estado='instalando', msg='Descargando el escritorio (unos 150 MB)…')
+    try:
+        env = dict(os.environ, DEBIAN_FRONTEND='noninteractive')
+        subprocess.run(['apt-get', 'update'], env=env, timeout=900, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        ESC['msg'] = 'Instalando el escritorio… (5-15 minutos)'
+        r = subprocess.run(['apt-get', 'install', '-y', '--no-install-recommends'] + PAQ_ESCRITORIO, env=env, timeout=3600, capture_output=True, text=True)
+        if not shutil.which('startlxde'):
+            ESC.update(estado='error', msg=('No se pudo instalar. ¿Hay internet? ' + (r.stderr or '')[-160:]).strip()); return
+        preparar_escritorio()
+        ESC.update(estado='listo', msg='¡Escritorio instalado! Pulsa otra vez Alt + Shift.')
+    except Exception as e:
+        ESC.update(estado='error', msg='Error al instalar: ' + str(e)[:120])
+
+def ir_al_escritorio():
+    u, uid = usuario()
+    try:
+        import pwd; h = pwd.getpwnam(u).pw_dir
+    except Exception: h = '/home/' + u
+    preparar_escritorio()
+    f = os.path.join(h, '.nova-escritorio'); open(f, 'w').write('1'); os.chown(f, uid, uid)
+    subprocess.Popen(['pkill', '-f', 'chromium'])
 
 def ajuste_arranque():   # el arreglo del arranque lento se pone ya, sin esperar al siguiente encendido
     try:

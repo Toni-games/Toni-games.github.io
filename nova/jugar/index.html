@@ -353,6 +353,7 @@ html.lite *, html.lite *::before, html.lite *::after { backdrop-filter: none !im
     <button class="srow" id="sCol"><span>Color del perfil</span><span class="v"></span></button>
     <button class="srow" id="sName"><span>Nombre del jugador</span><span class="v"></span></button>
     <div class="sec">SISTEMA</div>
+    <button class="srow" id="sDesk" style="display:none"><span>🖥️ Ir al escritorio Linux (o Alt + Shift)</span><span class="v">›</span></button>
     <div class="srow"><span>Versión</span><span class="v" id="sVer"></span></div>
   </div>
 </div>
@@ -379,6 +380,30 @@ html.lite *, html.lite *::before, html.lite *::after { backdrop-filter: none !im
 // Modo básico (versión para Windows XP / ordenadores viejos): index.html?lite=1
 const NOVA_LITE = /[?&]lite=1/.test(location.search);
 const NOVA_OS = /[?&]os=1/.test(location.search);   // NOVA OS: el portátil arranca directamente en la consola
+// ===== Alt + Shift: salir de la consola al escritorio Linux normal (solo NOVA OS) =====
+let escT = 0, escPoll = 0;
+function altShift(e) {
+  if (!NOVA_OS || !e.altKey || !e.shiftKey || !(e.key === 'Shift' || e.key === 'Alt' || e.code.startsWith('Shift') || e.code.startsWith('Alt'))) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (performance.now() < escT) return; escT = performance.now() + 2500;
+  irEscritorio();
+}
+function irEscritorio() {
+  fetch('/__nova/escritorio').then(r => r.json()).then(j => {
+    if (j.estado === 'saliendo') { try { sfx.back(); } catch (e) {} try { if (running) closeGame(true); } catch (e) {} toast('🖥️', 'Abriendo el escritorio', 'Para volver: icono «Volver a NOVA» o cerrar sesión'); return; }
+    if (j.estado === 'instalando' || j.estado === 'falta') { toast('⬇️', 'Instalando el escritorio', 'La primera vez se descarga (necesita internet, 5-15 min). Te aviso al terminar.'); vigilarEscritorio(); return; }
+    if (j.estado === 'error') toast('⚠️', 'No se pudo instalar el escritorio', j.msg || '¿Hay internet?');
+  }).catch(() => toast('⚠️', 'Escritorio', 'No responde el sistema de NOVA OS'));
+}
+function vigilarEscritorio() {
+  clearInterval(escPoll);
+  escPoll = setInterval(() => fetch('/__nova/escritorio/estado').then(r => r.json()).then(j => {
+    if (j.estado === 'listo') { clearInterval(escPoll); toast('✅', 'Escritorio instalado', 'Pulsa Alt + Shift para ir al escritorio'); }
+    else if (j.estado === 'error') { clearInterval(escPoll); toast('⚠️', 'No se pudo instalar el escritorio', j.msg || ''); }
+  }).catch(() => {}), 5000);
+}
+addEventListener('keydown', altShift, true);
+addEventListener('DOMContentLoaded', () => { const b = document.getElementById('sDesk'); if (b && NOVA_OS) { b.style.display = ''; b.onclick = () => irEscritorio(); } });
 if (NOVA_OS) addEventListener('load', () => setTimeout(() => fetch('/__nova/listo').catch(() => {}), 300));
 if (NOVA_LITE) { document.documentElement.classList.add('lite'); try { localStorage.setItem('novaLite', '1'); } catch (e) {} }
 else { try { localStorage.removeItem('novaLite'); } catch (e) {} }
@@ -1297,7 +1322,7 @@ function launch(g) {
     } catch (e) {}
     try { const w = frameWin(); origGet = w.__novaRealPads || w.navigator.getGamepads.bind(w.navigator); if (!w.__novaBridge) w.navigator.getGamepads = padOverride(w, origGet);
       const hookSub = () => { for (const f of w.document.querySelectorAll('iframe')) { try { const cw = f.contentWindow; if (cw && !cw.__novaHooked && !cw.__novaBridge) { cw.__novaHooked = true; cw.navigator.getGamepads = padOverride(cw, cw.navigator.getGamepads.bind(cw.navigator)); } } catch (e) {} } }; hookSub(); clearInterval(window.__novaHk); window.__novaHk = setInterval(hookSub, 1000);
-      w.addEventListener('keydown', e => { if (e.code === 'Tab' || e.code === 'Home') { e.preventDefault(); openQuick(); } }, true);
+      w.addEventListener('keydown', e => { altShift(e); if (e.defaultPrevented) return; if (e.code === 'Tab' || e.code === 'Home') { e.preventDefault(); openQuick(); } }, true);
       w.addEventListener('mousemove', showExit);
     } catch (e) { origGet = null; }
     if (!g.selfPad) sendAdapt(g);
