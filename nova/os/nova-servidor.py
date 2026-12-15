@@ -503,6 +503,68 @@ class H(http.server.SimpleHTTPRequestHandler):
 # ---------------- escritorio Linux normal (Alt + Shift en la consola) ----------------
 ESC = {'estado': 'listo' if shutil.which('startlxde') else 'falta', 'msg': ''}
 PAQ_ESCRITORIO = ['lxde-core', 'lxterminal', 'lxtask', 'lxappearance', 'mousepad', 'gpicview', 'xarchiver', 'pavucontrol', 'network-manager-gnome']
+# v64: discos duros (udisks2 + gvfs), NTFS/exFAT, que no se cuelgue (earlyoom) y YouTube ligero (mpv + yt-dlp)
+PAQ_EXTRA = ['udisks2', 'gvfs', 'gvfs-backends', 'gvfs-fuse', 'ntfs-3g', 'exfatprogs', 'earlyoom', 'mpv', 'zenity', 'policykit-1']
+
+YT_LIGERO = r'''#!/bin/bash
+# YouTube ligero de NOVA OS: busca y reproduce vídeos con mpv (mucho más rápido que la web en este portátil)
+q=$(zenity --entry --title="YouTube ligero" --width=420 --text="Escribe qué quieres ver (o pega un enlace de YouTube):") || exit 0
+[ -z "$q" ] && exit 0
+if echo "$q" | grep -qE '^https?://'; then url="$q"; else
+  T=$(mktemp); ( yt-dlp --flat-playlist --print "%(id)s|%(title)s" "ytsearch12:$q" > "$T" 2>/dev/null; echo 100 ) | zenity --progress --pulsate --auto-close --no-cancel --text="Buscando «$q»…" --title="YouTube ligero"
+  lista=$(cat "$T"); rm -f "$T"
+  [ -z "$lista" ] && { zenity --error --text="No he encontrado nada (¿hay internet?)"; exit 0; }
+  id=$(echo "$lista" | awk -F'|' '{print $1; sub(/^[^|]*\|/,""); print}' | zenity --list --title="YouTube ligero" --width=640 --height=420 --text="Elige un vídeo:" --column=id --column="Vídeo" --hide-column=1 --print-column=1) || exit 0
+  [ -z "$id" ] && exit 0; url="https://www.youtube.com/watch?v=$id"
+fi
+exec mpv --fs --hwdec=no --cache=yes --demuxer-max-bytes=20MiB --ytdl-format="best[height<=360]/bestvideo[height<=360]+bestaudio/best" "$url"
+'''
+
+def escribir(p, txt, modo=0o644):
+    try:
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        if leer(p) != txt: open(p, 'w').write(txt)
+        os.chmod(p, modo)
+    except Exception as e: print('escribir', p, e)
+
+def ajustes_escritorio():
+    # Chromium del escritorio: menos procesos y menos memoria (las páginas ya no se quedan colgadas)
+    escribir('/etc/chromium.d/nova-ligero', 'export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --renderer-process-limit=2 --enable-low-end-device-mode --process-per-site --disk-cache-size=33554432 --disable-background-networking --disable-features=Translate,OptimizationHints,MediaRouter"\n')
+    # bloqueador de anuncios (uBlock Origin Lite): YouTube y muchas webs pesan muchísimo menos
+    escribir('/etc/chromium/policies/managed/nova.json', json.dumps({
+        'ExtensionInstallForcelist': ['ddkjiahejlhfcafbddmgiahcphecmpfh;https://clients2.google.com/service/update2/crx'],
+        'BackgroundModeEnabled': False, 'MetricsReportingEnabled': False, 'TranslateEnabled': False}))
+    # earlyoom: si se acaba la memoria cierra la pestaña más pesada en vez de congelar el portátil horas
+    escribir('/etc/default/earlyoom', 'EARLYOOM_ARGS="-r 0 -m 6 -s 15 --prefer \'(chromium|chrome|mpv)\' --avoid \'(^|/)(Xorg|openbox|lxpanel|lxsession|pcmanfm|python3|pulseaudio)$\'"\n')
+    if shutil.which('earlyoom'):
+        subprocess.run(['systemctl', 'enable', '--now', 'earlyoom.service'], capture_output=True)
+        subprocess.run(['systemctl', 'restart', 'earlyoom.service'], capture_output=True)
+    escribir('/opt/nova/youtube-ligero.sh', YT_LIGERO, 0o755)
+    escribir('/usr/share/applications/youtube-ligero.desktop', '[Desktop Entry]\nType=Application\nName=YouTube ligero\nComment=Ver vídeos de YouTube sin que se cuelgue\nIcon=mpv\nExec=/opt/nova/youtube-ligero.sh\nCategories=AudioVideo;Video;\nTerminal=false\n')
+
+def bajar_ytdlp():
+    p = '/usr/local/bin/yt-dlp'
+    try:
+        if os.path.exists(p) and time.time() - os.path.getmtime(p) < 7 * 86400: return
+        urllib.request.urlretrieve('https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp', p + '.tmp')
+        if os.path.getsize(p + '.tmp') > 1000000: os.replace(p + '.tmp', p); os.chmod(p, 0o755)
+    except Exception as e: print('yt-dlp', e)
+
+def mejorar_escritorio():
+    # para quien ya tenía el escritorio: instala lo nuevo en cuanto hay internet (una sola vez)
+    if not shutil.which('startlxde'): return
+    ajustes_escritorio(); preparar_escritorio()
+    for i in range(60):
+        if all(shutil.which(c) for c in ('earlyoom', 'mpv', 'zenity', 'udisksctl')) and os.path.exists('/usr/local/bin/yt-dlp'): break
+        try:
+            urllib.request.urlopen('https://deb.debian.org', timeout=8)
+            env = dict(os.environ, DEBIAN_FRONTEND='noninteractive')
+            subprocess.run(['apt-get', 'update'], env=env, timeout=900, capture_output=True)
+            subprocess.run(['apt-get', 'install', '-y', '--no-install-recommends'] + PAQ_EXTRA, env=env, timeout=3600, capture_output=True)
+            bajar_ytdlp(); ajustes_escritorio(); preparar_escritorio()
+        except Exception as e: print('mejorar_escritorio', e)
+        time.sleep(60)
+    bajar_ytdlp()
 
 def preparar_escritorio():
     """Deja el escritorio listo: icono y menú para volver a NOVA."""
@@ -515,11 +577,27 @@ def preparar_escritorio():
     os.chmod('/opt/nova/volver-nova.sh', 0o755)
     try: open('/usr/share/applications/volver-nova.desktop', 'w').write(entrada)
     except Exception as e: print('menu', e)
+    cfg = {
+        '.config/pcmanfm/LXDE/pcmanfm.conf': '[config]\nbm_open_method=0\n\n[volume]\nmount_on_startup=1\nmount_removable=1\nautorun=0\n\n[ui]\nshow_hidden=0\n',
+        '.config/pcmanfm/LXDE/desktop-items-0.conf': '[*]\nwallpaper_mode=color\ndesktop_bg=#0b1730\ndesktop_fg=#ffffff\ndesktop_shadow=#000000\nshow_documents=0\nshow_trash=1\nshow_mounts=1\n',
+    }
+    for rel, txt in cfg.items():
+        p = os.path.join(h, rel)
+        if os.path.exists(p) and rel.endswith('desktop-items-0.conf') and 'show_mounts=1' in leer(p): continue
+        try:
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            if rel.endswith('pcmanfm.conf') and os.path.exists(p) and 'mount_removable=1' in leer(p): continue
+            open(p, 'w').write(txt)
+            for q in (os.path.dirname(os.path.dirname(os.path.dirname(p))), os.path.dirname(os.path.dirname(p)), os.path.dirname(p), p): os.chown(q, uid, uid)
+        except Exception as e: print('pcmanfm', e)
     for d in ('Escritorio', 'Desktop'):
         try:
             p = os.path.join(h, d); os.makedirs(p, exist_ok=True)
             f = os.path.join(p, 'volver-nova.desktop'); open(f, 'w').write(entrada); os.chmod(f, 0o755)
             os.chown(p, uid, uid); os.chown(f, uid, uid)
+            y = leer('/usr/share/applications/youtube-ligero.desktop')
+            if y and shutil.which('mpv'):
+                f2 = os.path.join(p, 'youtube-ligero.desktop'); open(f2, 'w').write(y); os.chmod(f2, 0o755); os.chown(f2, uid, uid)
         except Exception as e: print('icono', e)
 
 def instalar_escritorio():
@@ -528,10 +606,10 @@ def instalar_escritorio():
         env = dict(os.environ, DEBIAN_FRONTEND='noninteractive')
         subprocess.run(['apt-get', 'update'], env=env, timeout=900, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         ESC['msg'] = 'Instalando el escritorio… (5-15 minutos)'
-        r = subprocess.run(['apt-get', 'install', '-y', '--no-install-recommends'] + PAQ_ESCRITORIO, env=env, timeout=3600, capture_output=True, text=True)
+        r = subprocess.run(['apt-get', 'install', '-y', '--no-install-recommends'] + PAQ_ESCRITORIO + PAQ_EXTRA, env=env, timeout=3600, capture_output=True, text=True)
         if not shutil.which('startlxde'):
             ESC.update(estado='error', msg=('No se pudo instalar. ¿Hay internet? ' + (r.stderr or '')[-160:]).strip()); return
-        preparar_escritorio()
+        bajar_ytdlp(); ajustes_escritorio(); preparar_escritorio()
         ESC.update(estado='listo', msg='¡Escritorio instalado! Pulsa otra vez Alt + Shift.')
     except Exception as e:
         ESC.update(estado='error', msg='Error al instalar: ' + str(e)[:120])
@@ -554,4 +632,5 @@ def ajuste_arranque():   # el arreglo del arranque lento se pone ya, sin esperar
 if os.environ.pop('NOVA_TRAS_ACTUALIZAR', None):
     threading.Thread(target=ajuste_arranque, daemon=True).start()   # recién actualizado sin apagar: deja el sonido bien puesto
     threading.Thread(target=lambda: (time.sleep(6), arreglar_sonido()), daemon=True).start()
+threading.Timer(25, mejorar_escritorio).start()   # escritorio: discos, memoria y YouTube ligero
 S(('127.0.0.1', 8080), H).serve_forever()
