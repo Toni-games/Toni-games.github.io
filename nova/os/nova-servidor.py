@@ -485,6 +485,11 @@ class H(http.server.SimpleHTTPRequestHandler):
                 elif a == 'off': connect_off()
                 return self.json(connect_estado())
             except Exception as e: return self.json({'on': False, 'error': str(e)})
+        if self.path.startswith('/__nova/memoria-extra'):
+            a = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get('accion', [''])[0]
+            if a == 'on' and MEM['estado'] not in ('creando', 'apagando'): MEM['estado'] = 'creando'; threading.Thread(target=mem_encender, daemon=True).start()
+            if a == 'off' and MEM['estado'] not in ('creando', 'apagando'): MEM['estado'] = 'apagando'; threading.Thread(target=mem_apagar, daemon=True).start()
+            return self.json(mem_estado() if MEM['estado'] not in ('creando', 'apagando', 'error') else dict(MEM))
         if self.path.startswith('/__nova/escritorio'):
             if 'estado' in self.path: return self.json(ESC)
             if shutil.which('startlxde'):
@@ -528,6 +533,23 @@ def escribir(p, txt, modo=0o644):
         os.chmod(p, modo)
     except Exception as e: print('escribir', p, e)
 
+MEM_SH = r"""#!/bin/bash
+# 💾 Memoria extra en el disco duro (NOVA OS)
+U=http://127.0.0.1:8080/__nova/memoria-extra
+est() { wget -qO- "$U$1" 2>/dev/null | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d["estado"]+"|"+str(d.get("pct",0))+"|"+d.get("msg","")+"|"+str(d.get("usada",0))+"|"+d.get("disco",""))' 2>/dev/null; }
+IFS='|' read e p m u d <<< "$(est '')"
+if [ "$e" = encendida ]; then
+  zenity --question --title="Memoria extra" --width=420 --text="La memoria extra de 4 GB está ENCENDIDA en: $d\n(ahora mismo se usan $u MB del disco)\n\n¿Quieres apagarla? Apágala siempre ANTES de desenchufar el disco." --ok-label="Apagar" --cancel-label="Dejarla encendida" || exit 0
+  est '?accion=off' >/dev/null
+else
+  zenity --question --title="Memoria extra" --width=440 --text="Usar 4 GB de tu disco duro como memoria extra.\n\n• Solo se usa cuando la memoria normal ya está llena.\n• Es más lenta que la memoria normal, pero evita que se cierren cosas.\n• ¡No desenchufes el disco mientras esté encendida!\n\n¿La enciendo?" --ok-label="Encender" --cancel-label="Cancelar" || exit 0
+  est '?accion=on' >/dev/null
+fi
+( while sleep 1; do IFS='|' read e p m u d <<< "$(est '')"; echo "$p"; echo "# $m"; case "$e" in encendida|apagada|error) break;; esac; done ) | zenity --progress --title="Memoria extra" --width=420 --auto-close --no-cancel --percentage=0
+IFS='|' read e p m u d <<< "$(est '')"
+if [ "$e" = error ]; then zenity --error --width=400 --text="$m"; else zenity --info --width=380 --text="$m"; fi
+"""
+
 def ajustes_escritorio():
     # Chromium del escritorio: menos procesos y menos memoria (las páginas ya no se quedan colgadas)
     escribir('/etc/chromium.d/nova-ligero', 'export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --renderer-process-limit=2 --enable-low-end-device-mode --process-per-site --disk-cache-size=33554432 --disable-background-networking --disable-features=Translate,OptimizationHints,MediaRouter"\n')
@@ -541,6 +563,8 @@ def ajustes_escritorio():
         subprocess.run(['systemctl', 'enable', '--now', 'earlyoom.service'], capture_output=True)
         subprocess.run(['systemctl', 'restart', 'earlyoom.service'], capture_output=True)
     escribir('/opt/nova/youtube-ligero.sh', YT_LIGERO, 0o755)
+    escribir('/opt/nova/memoria-extra.sh', MEM_SH, 0o755)
+    escribir('/usr/share/applications/memoria-extra.desktop', '[Desktop Entry]\nType=Application\nName=Memoria extra (disco)\nComment=Usar 4 GB del disco duro como memoria\nIcon=drive-harddisk\nExec=/opt/nova/memoria-extra.sh\nCategories=System;\nTerminal=false\n')
     escribir('/usr/share/applications/youtube-ligero.desktop', '[Desktop Entry]\nType=Application\nName=YouTube ligero\nComment=Ver vídeos de YouTube sin que se cuelgue\nIcon=mpv\nExec=/opt/nova/youtube-ligero.sh\nCategories=AudioVideo;Video;\nTerminal=false\n')
 
 def bajar_ytdlp():
@@ -637,6 +661,9 @@ def preparar_escritorio():
             p = os.path.join(h, d); os.makedirs(p, exist_ok=True)
             f = os.path.join(p, 'volver-nova.desktop'); open(f, 'w').write(entrada); os.chmod(f, 0o755)
             os.chown(p, uid, uid); os.chown(f, uid, uid)
+            mx = leer('/usr/share/applications/memoria-extra.desktop')
+            if mx:
+                f4 = os.path.join(p, 'memoria-extra.desktop'); open(f4, 'w').write(mx); os.chmod(f4, 0o755); os.chown(f4, uid, uid)
             c = leer('/usr/share/applications/claude-code.desktop')
             if c and os.path.exists(CC_JS):
                 f3 = os.path.join(p, 'claude-code.desktop'); open(f3, 'w').write(c); os.chmod(f3, 0o755); os.chown(f3, uid, uid)
@@ -668,6 +695,120 @@ def ir_al_escritorio():
     f = os.path.join(h, '.nova-escritorio'); open(f, 'w').write('1'); os.chown(f, uid, uid)
     subprocess.Popen(['pkill', '-f', 'chromium'])
 
+# ---------------- 💾 Memoria extra en el disco duro (swap de 4 GB) ----------------
+# Solo se usa cuando la RAM y la memoria comprimida (zram) ya están llenas. Es mucho más lenta que la RAM,
+# pero evita que se cierren cosas por falta de memoria. ¡No desenchufar el disco mientras está encendida!
+MEM = {'estado': 'apagada', 'pct': 0, 'msg': '', 'disco': '', 'usada': 0}
+MEM_NOMBRE = 'NOVA-memoria-extra.swap'
+MEM_MARCA = '/opt/nova/.memoria-extra'
+
+def mem_discos():
+    try: d = json.loads(cmd(['lsblk', '-J', '-b', '-o', 'NAME,PATH,SIZE,FSTYPE,MOUNTPOINT,RM,TRAN,TYPE,LABEL,PKNAME'], 10))
+    except Exception: return []
+    raiz = os.path.basename(os.path.realpath([l.split()[0] for l in leer('/proc/mounts').splitlines() if l.split()[1] == '/'][0]))
+    out = []
+    def ver(n, usb):
+        usb = usb or n.get('tran') == 'usb' or str(n.get('rm')) in ('1', 'True', 'true')
+        if n.get('type') == 'part' and usb and (n.get('fstype') or '') in ('ntfs', 'exfat', 'vfat', 'ext4', 'ext3', 'ext2', 'btrfs', 'xfs') and not raiz.startswith((n.get('pkname') or 'zz')):
+            out.append(n)
+        for c in n.get('children') or []: ver(c, usb)
+    for n in d.get('blockdevices', []):
+        if raiz.startswith(n.get('name', 'zz')): continue
+        ver(n, False)
+    return sorted(out, key=lambda n: -int(n.get('size') or 0))
+
+def mem_montar(n):
+    dev, fs = n['path'], n['fstype']
+    for l in leer('/proc/mounts').splitlines():
+        p = l.split()
+        if p[0] == dev:
+            if p[2] != 'fuseblk': return p[1].replace('\\040', ' ')
+            # montado con ntfs-3g (FUSE): para memoria no es seguro; se vuelve a montar con el driver del núcleo
+            if subprocess.run(['umount', p[1].replace('\\040', ' ')], capture_output=True).returncode != 0:
+                raise Exception('El disco se está usando: cierra las carpetas y programas que tengan algo abierto del disco y vuelve a probar.')
+    mp = '/run/nova-mem/' + os.path.basename(dev); os.makedirs(mp, exist_ok=True)
+    t = {'ntfs': 'ntfs3'}.get(fs, fs)
+    o = 'rw,uid=1000,gid=1000' if t in ('ntfs3', 'exfat', 'vfat') else 'rw'
+    r = subprocess.run(['mount', '-t', t, '-o', o, dev, mp], capture_output=True, text=True)
+    if r.returncode != 0:
+        if t == 'ntfs3': raise Exception('El disco no se quitó bien la última vez en Windows. Conéctalo a Windows, ábrelo y usa "Expulsar" antes de desenchufarlo; luego vuelve a probar aquí.')
+        raise Exception('No he podido abrir el disco: ' + (r.stderr or '').strip()[:120])
+    return mp
+
+def mem_loop_activo():
+    for l in leer('/proc/swaps').splitlines()[1:]:
+        p = l.split()
+        if p and p[0].startswith('/dev/loop'):
+            bf = leer('/sys/block/%s/loop/backing_file' % os.path.basename(p[0])).strip()
+            if bf.endswith(MEM_NOMBRE): return p[0], int(p[3]) // 1024, bf
+    return None
+
+def mem_estado():
+    a = mem_loop_activo()
+    if a: MEM.update(estado='encendida', usada=a[1], disco=MEM.get('disco') or os.path.dirname(a[2]))
+    elif MEM['estado'] == 'encendida': MEM.update(estado='apagada', usada=0)
+    return dict(MEM)
+
+def mem_encender():
+    try:
+        if mem_loop_activo(): MEM['estado'] = 'encendida'; return
+        MEM.update(estado='creando', pct=0, msg='Buscando el disco duro…')
+        discos = mem_discos()
+        if not discos: MEM.update(estado='error', msg='No encuentro ningún disco duro o pendrive conectado por USB.'); return
+        n = discos[0]
+        mp = mem_montar(n)
+        f = os.path.join(mp, MEM_NOMBRE)
+        tam = (3990 if n['fstype'] == 'vfat' else 4096) * 1048576      # en FAT32 un archivo no puede pasar de 4 GB
+        MEM['disco'] = (n.get('label') or os.path.basename(n['path'])) + ' (' + str(int(n['size']) // 1000000000) + ' GB)'
+        if not os.path.exists(f) or os.path.getsize(f) != tam:
+            st = os.statvfs(mp)
+            if st.f_bavail * st.f_frsize < tam + 512 * 1048576:
+                MEM.update(estado='error', msg='El disco no tiene 4,5 GB libres.'); return
+            MEM['msg'] = 'Preparando 4 GB en el disco (solo la primera vez, unos 3 minutos)…'
+            ok = subprocess.run(['fallocate', '-l', str(tam), f], capture_output=True).returncode == 0
+            if not ok:
+                trozo = b'\0' * (4 * 1048576)
+                with open(f + '.tmp', 'wb') as h:
+                    for i in range(tam // len(trozo)):
+                        h.write(trozo)
+                        if i % 16 == 0: MEM['pct'] = int(i * len(trozo) * 100 / tam)
+                    h.flush(); os.fsync(h.fileno())
+                os.replace(f + '.tmp', f)
+        MEM.update(pct=100, msg='Encendiendo la memoria extra…')
+        subprocess.run(['modprobe', 'loop'], capture_output=True)
+        os.chmod(f, 0o600)
+        loop = cmd(['losetup', '-f', '--show', f], 20).strip()
+        if not loop.startswith('/dev/loop'): MEM.update(estado='error', msg='No he podido preparar la memoria extra.'); return
+        subprocess.run(['mkswap', loop], capture_output=True)
+        r = subprocess.run(['swapon', '-p', '10', loop], capture_output=True, text=True)
+        if r.returncode != 0:
+            subprocess.run(['losetup', '-d', loop], capture_output=True)
+            MEM.update(estado='error', msg='No he podido encender la memoria extra: ' + (r.stderr or '')[:100]); return
+        open(MEM_MARCA, 'w').write(n['path'])
+        MEM.update(estado='encendida', msg='¡4 GB de memoria extra encendidos!', usada=0)
+    except Exception as e:
+        MEM.update(estado='error', msg=str(e)[:220])
+
+def mem_apagar():
+    try:
+        MEM.update(estado='apagando', msg='Pasando lo que hay en el disco a la memoria… (puede tardar un poco)')
+        a = mem_loop_activo()
+        if a:
+            r = subprocess.run(['swapoff', a[0]], capture_output=True, text=True, timeout=900)
+            if r.returncode != 0:
+                MEM.update(estado='encendida', msg='No se puede apagar ahora: falta memoria. Cierra algún programa y vuelve a probar.'); return
+            subprocess.run(['losetup', '-d', a[0]], capture_output=True)
+            subprocess.run(['sync'], capture_output=True)
+        try: os.remove(MEM_MARCA)
+        except Exception: pass
+        MEM.update(estado='apagada', msg='Memoria extra apagada. Ya puedes desenchufar el disco.', usada=0)
+    except Exception as e:
+        MEM.update(estado='error', msg=str(e)[:200])
+
+def mem_al_encender():   # si estaba encendida, se vuelve a encender sola al arrancar (si el disco está puesto)
+    time.sleep(90)
+    if os.path.exists(MEM_MARCA) and not mem_loop_activo(): mem_encender()
+
 def ajuste_arranque():   # el arreglo del arranque lento se pone ya, sin esperar al siguiente encendido
     try:
         if not os.path.exists('/opt/nova/.ajustes-4'):
@@ -677,5 +818,6 @@ def ajuste_arranque():   # el arreglo del arranque lento se pone ya, sin esperar
 if os.environ.pop('NOVA_TRAS_ACTUALIZAR', None):
     threading.Thread(target=ajuste_arranque, daemon=True).start()   # recién actualizado sin apagar: deja el sonido bien puesto
     threading.Thread(target=lambda: (time.sleep(6), arreglar_sonido()), daemon=True).start()
-threading.Timer(25, mejorar_escritorio).start()   # escritorio: discos, memoria y YouTube ligero
+threading.Timer(25, mejorar_escritorio).start()
+threading.Thread(target=mem_al_encender, daemon=True).start()   # escritorio: discos, memoria y YouTube ligero
 S(('127.0.0.1', 8080), H).serve_forever()

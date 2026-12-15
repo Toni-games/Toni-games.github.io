@@ -353,6 +353,7 @@ html.lite *, html.lite *::before, html.lite *::after { backdrop-filter: none !im
     <button class="srow" id="sCol"><span>Color del perfil</span><span class="v"></span></button>
     <button class="srow" id="sName"><span>Nombre del jugador</span><span class="v"></span></button>
     <div class="sec">SISTEMA</div>
+    <button class="srow" id="sMem" style="display:none"><span>💾 Memoria extra en el disco duro (4 GB)</span><span class="v" id="sMemV">…</span></button>
     <button class="srow" id="sDesk" style="display:none"><span>🖥️ Ir al escritorio Linux (o Alt + Shift)</span><span class="v">›</span></button>
     <div class="srow"><span>Versión</span><span class="v" id="sVer"></span></div>
   </div>
@@ -403,6 +404,30 @@ function vigilarEscritorio() {
   }).catch(() => {}), 5000);
 }
 addEventListener('keydown', altShift, true);
+// ===== 💾 Memoria extra en el disco duro (NOVA OS) =====
+let memPoll = 0;
+function memTxt(j) { return j.estado === 'encendida' ? 'Encendida · ' + (j.usada || 0) + ' MB usados' : j.estado === 'creando' ? 'Preparando… ' + (j.pct || 0) + '%' : j.estado === 'apagando' ? 'Apagando…' : 'Apagada'; }
+function memRefresh() { return fetch('/__nova/memoria-extra').then(r => r.json()).then(j => { const v = document.getElementById('sMemV'); if (v) v.textContent = memTxt(j); return j; }).catch(() => null); }
+function memVigilar() {
+  clearInterval(memPoll);
+  memPoll = setInterval(() => memRefresh().then(j => {
+    if (!j || j.estado === 'creando' || j.estado === 'apagando') return;
+    clearInterval(memPoll);
+    if (j.estado === 'error') toast('⚠️', 'Memoria extra', j.msg || 'No se ha podido');
+    else toast(j.estado === 'encendida' ? '💾' : '✅', j.estado === 'encendida' ? 'Memoria extra encendida' : 'Memoria extra apagada', j.msg || '');
+  }), 1500);
+}
+function memToggle() {
+  memRefresh().then(j => {
+    if (!j) return toast('⚠️', 'Memoria extra', 'No responde el sistema de NOVA OS');
+    if (j.estado === 'creando' || j.estado === 'apagando') return toast('⏳', 'Memoria extra', 'Espera, estoy en ello…');
+    const on = j.estado !== 'encendida';
+    if (on) toast('💾', 'Encendiendo la memoria extra', 'Usa 4 GB del disco duro. ¡No lo desenchufes mientras esté encendida!');
+    else toast('💾', 'Apagando la memoria extra', 'Cuando termine, ya podrás desenchufar el disco');
+    fetch('/__nova/memoria-extra?accion=' + (on ? 'on' : 'off')).then(() => memVigilar()).catch(() => {});
+  });
+}
+addEventListener('DOMContentLoaded', () => { const m = document.getElementById('sMem'); if (m && NOVA_OS) { m.style.display = ''; m.onclick = memToggle; memRefresh(); } });
 addEventListener('DOMContentLoaded', () => { const b = document.getElementById('sDesk'); if (b && NOVA_OS) { b.style.display = ''; b.onclick = () => irEscritorio(); } });
 if (NOVA_OS) addEventListener('load', () => setTimeout(() => fetch('/__nova/listo').catch(() => {}), 300));
 if (NOVA_LITE) { document.documentElement.classList.add('lite'); try { localStorage.setItem('novaLite', '1'); } catch (e) {} }
@@ -1158,7 +1183,7 @@ function checkTrophies(quietOld) {
 }
 
 // ================== AJUSTES ==================
-function openSettings() { openPanel('sets'); updSettings(); setF(document.querySelector('#sets button.srow')); }
+function openSettings() { openPanel('sets'); updSettings(); if (NOVA_OS) memRefresh(); setF(document.querySelector('#sets button.srow')); }
 function updSettings() {
   const p = pad || findPad();
   $('padInfo').innerHTML = p ? `🎮 <b style="color:#fff">${shortName(p.id)}</b> · ${p.buttons.length} botones · ${isStd(p) ? 'mando estándar' : 'mando genérico'}` : 'Ningún mando detectado. Conéctalo y pulsa un botón.';
