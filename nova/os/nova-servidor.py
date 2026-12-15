@@ -514,6 +514,8 @@ PAQ_EXTRA = ['udisks2', 'gvfs', 'gvfs-backends', 'gvfs-fuse', 'ntfs-3g', 'exfatp
 
 YT_LIGERO = r'''#!/bin/bash
 # YouTube ligero de NOVA OS: busca y reproduce vídeos con mpv (mucho más rápido que la web en este portátil)
+# Siempre pide el formato H.264 (avc1): el procesador del portátil no puede con VP9 ni AV1.
+fmt() { echo "bestvideo[height<=$1][vcodec^=avc1]+bestaudio[ext=m4a]/best[height<=$1][vcodec^=avc1]/bestvideo[height<=$1]+bestaudio/best[height<=$1]/worst"; }
 q=$(zenity --entry --title="YouTube ligero" --width=420 --text="Escribe qué quieres ver (o pega un enlace de YouTube):") || exit 0
 [ -z "$q" ] && exit 0
 if echo "$q" | grep -qE '^https?://'; then url="$q"; else
@@ -523,7 +525,25 @@ if echo "$q" | grep -qE '^https?://'; then url="$q"; else
   id=$(echo "$lista" | awk -F'|' '{print $1; sub(/^[^|]*\|/,""); print}' | zenity --list --title="YouTube ligero" --width=640 --height=420 --text="Elige un vídeo:" --column=id --column="Vídeo" --hide-column=1 --print-column=1) || exit 0
   [ -z "$id" ] && exit 0; url="https://www.youtube.com/watch?v=$id"
 fi
-exec mpv --fs --hwdec=no --cache=yes --demuxer-max-bytes=20MiB --ytdl-format="best[height<=360]/bestvideo[height<=360]+bestaudio/best" "$url"
+ULT=~/.config/nova-yt-calidad; c=$(cat "$ULT" 2>/dev/null || echo 240)
+cal=$(zenity --list --radiolist --title="YouTube ligero" --width=420 --height=340 --text="¿Con qué calidad? (cuanto más baja, más fluido)" --column="" --column="Calidad" --column="" \
+  $( for h in 144 240 360 480 720 1080; do [ "$h" = "$c" ] && echo TRUE || echo FALSE; echo "$h"; case $h in 144) echo "La más fluida";; 240) echo "Recomendada en este portátil";; 360) echo "Buena, puede ir algo justa";; 480) echo "Puede ir a tirones";; *) echo "Va a ir a tirones";; esac; done ) --print-column=2) || exit 0
+[ -z "$cal" ] && cal=240; mkdir -p ~/.config; echo "$cal" > "$ULT"
+# controles: volumen con flechas arriba/abajo, + y -, o la rueda del ratón; calidad con las teclas 1 a 6
+IN=~/.config/nova-yt-input.conf
+{
+  echo 'UP add volume 5'; echo 'DOWN add volume -5'; echo '+ add volume 5'; echo '- add volume -5'
+  echo 'WHEEL_UP add volume 5'; echo 'WHEEL_DOWN add volume -5'; echo 'm cycle mute'; echo 'SPACE cycle pause'; echo 'q quit'; echo 'ESC quit'
+  echo 'RIGHT seek 10'; echo 'LEFT seek -10'; echo 'f cycle fullscreen'
+  n=1; for h in 144 240 360 480 720 1080; do
+    echo "$n set ytdl-format \"$(fmt $h)\" ; set start \"\${=time-pos}\" ; loadfile \"\${path}\" ; show-text \"Calidad ${h}p (cargando...)\" 3000"; n=$((n+1))
+  done
+  echo 'h show-text "Volumen: flechas arriba/abajo o + -   ·   Calidad: 1=144p 2=240p 3=360p 4=480p 5=720p 6=1080p   ·   Pausa: espacio   ·   Salir: Q" 6000'
+} > "$IN"
+exec mpv --fs --hwdec=no --vo=xv,x11 --profile=fast --framedrop=vo --vd-lavc-skiploopfilter=all --vd-lavc-fast \
+  --cache=yes --demuxer-max-bytes=30MiB --volume=80 --volume-max=150 --input-conf="$IN" \
+  --osd-playing-msg="Volumen: flechas arriba/abajo  ·  Calidad: teclas 1-6 (144p a 1080p)  ·  Ayuda: H  ·  Salir: Q" --osd-duration=5000 \
+  --ytdl-format="$(fmt $cal)" "$url"
 '''
 
 def escribir(p, txt, modo=0o644):
@@ -753,9 +773,11 @@ def mem_encender():
     try:
         if mem_loop_activo(): MEM['estado'] = 'encendida'; return
         MEM.update(estado='creando', pct=0, msg='Buscando el disco duro…')
+        subprocess.run(['sync'], capture_output=True, timeout=120)
         discos = mem_discos()
         if not discos: MEM.update(estado='error', msg='No encuentro ningún disco duro o pendrive conectado por USB.'); return
         n = discos[0]
+        MEM['msg'] = 'Abriendo el disco ' + (n.get('label') or n['path']) + '…'
         mp = mem_montar(n)
         f = os.path.join(mp, MEM_NOMBRE)
         tam = (3990 if n['fstype'] == 'vfat' else 4096) * 1048576      # en FAT32 un archivo no puede pasar de 4 GB
@@ -764,15 +786,25 @@ def mem_encender():
             st = os.statvfs(mp)
             if st.f_bavail * st.f_frsize < tam + 512 * 1048576:
                 MEM.update(estado='error', msg='El disco no tiene 4,5 GB libres.'); return
-            MEM['msg'] = 'Preparando 4 GB en el disco (solo la primera vez, unos 3 minutos)…'
-            ok = subprocess.run(['fallocate', '-l', str(tam), f], capture_output=True).returncode == 0
+            ok = False
+            if n['fstype'] in ('ext4', 'xfs', 'btrfs'):     # en estos discos se reserva al instante
+                ok = subprocess.run(['fallocate', '-l', str(tam), f], capture_output=True, timeout=120).returncode == 0
             if not ok:
-                trozo = b'\0' * (4 * 1048576)
-                with open(f + '.tmp', 'wb') as h:
-                    for i in range(tam // len(trozo)):
-                        h.write(trozo)
-                        if i % 16 == 0: MEM['pct'] = int(i * len(trozo) * 100 / tam)
-                    h.flush(); os.fsync(h.fileno())
+                # NTFS / exFAT / FAT32: se escribe de 4 en 4 MB, vaciando la memoria cada 64 MB (si no, el portátil se queda sin RAM)
+                trozo = b'\0' * (4 * 1048576); total = tam // len(trozo); t0 = time.time()
+                fd = os.open(f + '.tmp', os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                try:
+                    for i in range(total):
+                        os.write(fd, trozo)
+                        if i % 16 == 15:
+                            os.fdatasync(fd)
+                            try: os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+                            except Exception: pass
+                            hecho = (i + 1) * 4; v = hecho / max(1, time.time() - t0)
+                            MEM['pct'] = int((i + 1) * 100 / total)
+                            MEM['msg'] = 'Preparando 4 GB en el disco (solo la primera vez): %d de 4096 MB · faltan unos %d min' % (hecho, max(1, int((4096 - hecho) / max(v, 1) / 60) + 1))
+                    os.fdatasync(fd)
+                finally: os.close(fd)
                 os.replace(f + '.tmp', f)
         MEM.update(pct=100, msg='Encendiendo la memoria extra…')
         subprocess.run(['modprobe', 'loop'], capture_output=True)
