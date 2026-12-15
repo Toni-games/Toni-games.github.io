@@ -550,18 +550,55 @@ def bajar_ytdlp():
         if os.path.getsize(p + '.tmp') > 1000000: os.replace(p + '.tmp', p); os.chmod(p, 0o755)
     except Exception as e: print('yt-dlp', e)
 
+# ---------------- Claude Code en el terminal ----------------
+# El portátil es de 32 bits: la versión actual de Claude Code no funciona en él, pero la 2.1.112 (la última
+# hecha solo en JavaScript) sí, con el Node 18 de Debian. Las actualizaciones automáticas van apagadas porque
+# las versiones nuevas son de 64 bits y lo romperían.
+CC_VER = '2.1.112'
+CC_DIR = '/opt/nova/claude-code'
+CC_JS = CC_DIR + '/lib/node_modules/@anthropic-ai/claude-code/cli.js'
+CC_WRAP = """#!/bin/sh
+# Claude Code en NOVA OS (versión %s, la última que funciona en procesadores de 32 bits)
+export DISABLE_AUTOUPDATER=1 USE_BUILTIN_RIPGREP=0
+exec node --max-old-space-size=320 %s "$@"
+""" % (CC_VER, CC_JS)
+CC_LANZA = """#!/bin/bash
+# Abre Claude Code en una carpeta de proyectos (la primera vez te pide iniciar sesión)
+mkdir -p ~/Proyectos && cd ~/Proyectos
+echo "=== Claude Code en NOVA OS ==="
+echo "Estás en la carpeta Proyectos. Escribe lo que quieras pedir y pulsa Enter."
+echo "La primera vez: elige iniciar sesión, abre el enlace en el navegador y pega aquí el código."
+echo "Para salir: escribe /exit"
+echo
+claude
+echo; read -p "Claude Code se ha cerrado. Pulsa Enter para cerrar esta ventana."
+"""
+def instalar_claude_code():
+    if os.path.exists(CC_JS) and leer('/usr/local/bin/claude') == CC_WRAP: return True
+    import platform
+    env = dict(os.environ, DEBIAN_FRONTEND='noninteractive', HOME='/root')
+    if not shutil.which('node') or not shutil.which('npm') or not shutil.which('rg'):
+        subprocess.run(['apt-get', 'install', '-y', '--no-install-recommends', 'nodejs', 'npm', 'ripgrep', 'git', 'ca-certificates'], env=env, timeout=3600, capture_output=True)
+    if not shutil.which('npm'): return False
+    r = subprocess.run(['npm', 'install', '-g', '--prefix', CC_DIR, '--no-audit', '--no-fund', '--omit=optional', '@anthropic-ai/claude-code@' + CC_VER], env=env, timeout=1800, capture_output=True, text=True)
+    if not os.path.exists(CC_JS): print('claude-code', r.stderr[-300:]); return False
+    escribir('/usr/local/bin/claude', CC_WRAP, 0o755)
+    escribir('/opt/nova/claude-code.sh', CC_LANZA, 0o755)
+    escribir('/usr/share/applications/claude-code.desktop', '[Desktop Entry]\nType=Application\nName=Claude Code\nComment=Claude Code en el terminal\nIcon=utilities-terminal\nExec=lxterminal --title="Claude Code" -e /opt/nova/claude-code.sh\nCategories=Development;\nTerminal=false\n')
+    return True
+
 def mejorar_escritorio():
     # para quien ya tenía el escritorio: instala lo nuevo en cuanto hay internet (una sola vez)
     if not shutil.which('startlxde'): return
     ajustes_escritorio(); preparar_escritorio()
     for i in range(60):
-        if all(shutil.which(c) for c in ('earlyoom', 'mpv', 'zenity', 'udisksctl')) and os.path.exists('/usr/local/bin/yt-dlp'): break
+        if all(shutil.which(c) for c in ('earlyoom', 'mpv', 'zenity', 'udisksctl')) and os.path.exists('/usr/local/bin/yt-dlp') and os.path.exists(CC_JS): instalar_claude_code(); preparar_escritorio(); break
         try:
             urllib.request.urlopen('https://deb.debian.org', timeout=8)
             env = dict(os.environ, DEBIAN_FRONTEND='noninteractive')
             subprocess.run(['apt-get', 'update'], env=env, timeout=900, capture_output=True)
             subprocess.run(['apt-get', 'install', '-y', '--no-install-recommends'] + PAQ_EXTRA, env=env, timeout=3600, capture_output=True)
-            bajar_ytdlp(); ajustes_escritorio(); preparar_escritorio()
+            bajar_ytdlp(); ajustes_escritorio(); instalar_claude_code(); preparar_escritorio()
         except Exception as e: print('mejorar_escritorio', e)
         time.sleep(60)
     bajar_ytdlp()
@@ -595,6 +632,9 @@ def preparar_escritorio():
             p = os.path.join(h, d); os.makedirs(p, exist_ok=True)
             f = os.path.join(p, 'volver-nova.desktop'); open(f, 'w').write(entrada); os.chmod(f, 0o755)
             os.chown(p, uid, uid); os.chown(f, uid, uid)
+            c = leer('/usr/share/applications/claude-code.desktop')
+            if c and os.path.exists(CC_JS):
+                f3 = os.path.join(p, 'claude-code.desktop'); open(f3, 'w').write(c); os.chmod(f3, 0o755); os.chown(f3, uid, uid)
             y = leer('/usr/share/applications/youtube-ligero.desktop')
             if y and shutil.which('mpv'):
                 f2 = os.path.join(p, 'youtube-ligero.desktop'); open(f2, 'w').write(y); os.chmod(f2, 0o755); os.chown(f2, uid, uid)
