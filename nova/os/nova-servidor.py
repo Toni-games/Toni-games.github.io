@@ -504,6 +504,7 @@ class H(http.server.SimpleHTTPRequestHandler):
 ESC = {'estado': 'listo' if shutil.which('startlxde') else 'falta', 'msg': ''}
 PAQ_ESCRITORIO = ['lxde-core', 'lxterminal', 'lxtask', 'lxappearance', 'mousepad', 'gpicview', 'xarchiver', 'pavucontrol', 'network-manager-gnome']
 # v64: discos duros (udisks2 + gvfs), NTFS/exFAT, que no se cuelgue (earlyoom) y YouTube ligero (mpv + yt-dlp)
+LENTO = ['nice', '-n', '19', 'ionice', '-c', '3']   # instalaciones sin quitarle fuerza a lo que estás usando
 PAQ_EXTRA = ['udisks2', 'gvfs', 'gvfs-backends', 'gvfs-fuse', 'ntfs-3g', 'exfatprogs', 'earlyoom', 'mpv', 'zenity', 'policykit-1']
 
 YT_LIGERO = r'''#!/bin/bash
@@ -535,7 +536,7 @@ def ajustes_escritorio():
         'ExtensionInstallForcelist': ['ddkjiahejlhfcafbddmgiahcphecmpfh;https://clients2.google.com/service/update2/crx'],
         'BackgroundModeEnabled': False, 'MetricsReportingEnabled': False, 'TranslateEnabled': False}))
     # earlyoom: si se acaba la memoria cierra la pestaña más pesada en vez de congelar el portátil horas
-    escribir('/etc/default/earlyoom', 'EARLYOOM_ARGS="-r 0 -m 6 -s 15 --prefer \'(chromium|chrome|mpv)\' --avoid \'(^|/)(Xorg|openbox|lxpanel|lxsession|pcmanfm|python3|pulseaudio)$\'"\n')
+    escribir('/etc/default/earlyoom', 'EARLYOOM_ARGS="-r 0 -m 6 -s 15 --prefer \'(npm|node|mpv)$\' --avoid \'(^|/)(Xorg|openbox|lxpanel|lxsession|pcmanfm|python3|pulseaudio)$\'"\n')
     if shutil.which('earlyoom'):
         subprocess.run(['systemctl', 'enable', '--now', 'earlyoom.service'], capture_output=True)
         subprocess.run(['systemctl', 'restart', 'earlyoom.service'], capture_output=True)
@@ -578,30 +579,34 @@ def instalar_claude_code():
     import platform
     env = dict(os.environ, DEBIAN_FRONTEND='noninteractive', HOME='/root')
     if not shutil.which('node') or not shutil.which('npm') or not shutil.which('rg'):
-        subprocess.run(['apt-get', 'install', '-y', '--no-install-recommends', 'nodejs', 'npm', 'ripgrep', 'git', 'ca-certificates'], env=env, timeout=3600, capture_output=True)
+        subprocess.run(LENTO + ['apt-get', 'install', '-y', '--no-install-recommends', 'nodejs', 'npm', 'ripgrep', 'git', 'ca-certificates'], env=env, timeout=3600, capture_output=True)
     if not shutil.which('npm'): return False
-    r = subprocess.run(['npm', 'install', '-g', '--prefix', CC_DIR, '--no-audit', '--no-fund', '--omit=optional', '@anthropic-ai/claude-code@' + CC_VER], env=env, timeout=1800, capture_output=True, text=True)
+    r = subprocess.run(LENTO + ['npm', 'install', '-g', '--prefix', CC_DIR, '--no-audit', '--no-fund', '--omit=optional', '@anthropic-ai/claude-code@' + CC_VER], env=env, timeout=1800, capture_output=True, text=True)
     if not os.path.exists(CC_JS): print('claude-code', r.stderr[-300:]); return False
     escribir('/usr/local/bin/claude', CC_WRAP, 0o755)
     escribir('/opt/nova/claude-code.sh', CC_LANZA, 0o755)
     escribir('/usr/share/applications/claude-code.desktop', '[Desktop Entry]\nType=Application\nName=Claude Code\nComment=Claude Code en el terminal\nIcon=utilities-terminal\nExec=lxterminal --title="Claude Code" -e /opt/nova/claude-code.sh\nCategories=Development;\nTerminal=false\n')
     return True
 
+def en_escritorio():
+    return subprocess.run(['pgrep', '-x', 'lxsession'], capture_output=True).returncode == 0
+
 def mejorar_escritorio():
-    # para quien ya tenía el escritorio: instala lo nuevo en cuanto hay internet (una sola vez)
+    # para quien ya tenía el escritorio: instala lo nuevo cuando estás EN EL ESCRITORIO (nunca mientras juegas en la consola)
     if not shutil.which('startlxde'): return
     ajustes_escritorio(); preparar_escritorio()
-    for i in range(60):
+    for i in range(100000):
+        if not en_escritorio(): time.sleep(20); continue
         if all(shutil.which(c) for c in ('earlyoom', 'mpv', 'zenity', 'udisksctl')) and os.path.exists('/usr/local/bin/yt-dlp') and os.path.exists(CC_JS): instalar_claude_code(); preparar_escritorio(); break
         try:
             urllib.request.urlopen('https://deb.debian.org', timeout=8)
             env = dict(os.environ, DEBIAN_FRONTEND='noninteractive')
             subprocess.run(['apt-get', 'update'], env=env, timeout=900, capture_output=True)
-            subprocess.run(['apt-get', 'install', '-y', '--no-install-recommends'] + PAQ_EXTRA, env=env, timeout=3600, capture_output=True)
+            subprocess.run(LENTO + ['apt-get', 'install', '-y', '--no-install-recommends'] + PAQ_EXTRA, env=env, timeout=3600, capture_output=True)
             bajar_ytdlp(); ajustes_escritorio(); instalar_claude_code(); preparar_escritorio()
         except Exception as e: print('mejorar_escritorio', e)
         time.sleep(60)
-    bajar_ytdlp()
+    if en_escritorio(): bajar_ytdlp()
 
 def preparar_escritorio():
     """Deja el escritorio listo: icono y menú para volver a NOVA."""
@@ -646,7 +651,7 @@ def instalar_escritorio():
         env = dict(os.environ, DEBIAN_FRONTEND='noninteractive')
         subprocess.run(['apt-get', 'update'], env=env, timeout=900, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         ESC['msg'] = 'Instalando el escritorio… (5-15 minutos)'
-        r = subprocess.run(['apt-get', 'install', '-y', '--no-install-recommends'] + PAQ_ESCRITORIO + PAQ_EXTRA, env=env, timeout=3600, capture_output=True, text=True)
+        r = subprocess.run(LENTO + ['apt-get', 'install', '-y', '--no-install-recommends'] + PAQ_ESCRITORIO + PAQ_EXTRA, env=env, timeout=3600, capture_output=True, text=True)
         if not shutil.which('startlxde'):
             ESC.update(estado='error', msg=('No se pudo instalar. ¿Hay internet? ' + (r.stderr or '')[-160:]).strip()); return
         bajar_ytdlp(); ajustes_escritorio(); preparar_escritorio()
