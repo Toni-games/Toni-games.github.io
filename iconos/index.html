@@ -1043,6 +1043,8 @@ input[type=range]{width:100%;height:40px}
       if (!esApp2()) g2.append(boton2("Pantalla completa", pantallaCompleta2));
       L.append(g2);
       const vivo = sensor.recibido && performance.now() - sensor.ultimo < 1500;
+      const ua = navigator.userAgent, v = ua.match(/OS (\d+)_(\d+)/), nav = /CriOS/.test(ua) ? "Chrome" : /FxiOS/.test(ua) ? "Firefox" : /EdgiOS/.test(ua) ? "Edge" : /Safari/.test(ua) ? "Safari" : "otro navegador (dentro de una app)";
+      L.append(el2("div", "tecla", "Datos: iPadOS " + (v ? v[1] + "." + v[2] : /Macintosh/.test(ua) ? "13 o más" : "?") + " · " + nav + (esApp2() ? " (icono de inicio)" : "") + " · permiso: " + (sensor.permiso || "no pedido") + " · datos: " + (sensor.datos || 0) + " · " + (window.isSecureContext ? "https ok" : "sin https")));
       L.append(el2("div", "tecla", !sensor.activo ? "Estado: sensor apagado" : vivo ? "Estado: ✅ llegan datos del sensor (" + (sensor.fuente === "movimiento" ? "acelerómetro" : "giroscopio") + ")" : "Estado: ❌ no llegan datos. Ajustes del iPad → Safari → «Movimiento y orientación», y recarga."));
       L.append(el2("div", "grupo", "Iconos"));
       const g3 = el2("div", "botones");
@@ -1425,8 +1427,10 @@ input[type=range]{width:100%;height:40px}
       const po = typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function" ? DeviceOrientationEvent.requestPermission() : null;
       const r1 = pm ? await pm.catch(() => "denied") : "granted";
       const r2 = po ? await po.catch(() => "denied") : "granted";
+      sensor.permiso = (pm ? r1 : "sin pregunta") + " / " + (po ? r2 : "sin pregunta");
       if (r1 !== "granted" && r2 !== "granted") permitido = false;
     } catch (e) {
+      sensor.permiso = "error: " + (e && e.message || e);
     }
     escuchar2();
     sensor.activo = true;
