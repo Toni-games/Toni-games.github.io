@@ -1,0 +1,10 @@
+{
+  "name": "Iconos con gravedad",
+  "short_name": "Gravedad",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b2a5a",
+  "theme_color": "#0b2a5a",
+  "icons": [{"src": "icono.png", "sizes": "180x180", "type": "image/png"}]
+}
