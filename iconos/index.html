@@ -1423,10 +1423,10 @@ input[type=range]{width:100%;height:40px}
   async function activarSensor() {
     let permitido = true;
     try {
-      const pm = typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function" ? DeviceMotionEvent.requestPermission() : null;
-      const po = typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function" ? DeviceOrientationEvent.requestPermission() : null;
+      const pm = typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function" ? DeviceMotionEvent.requestPermission() : typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function" ? DeviceOrientationEvent.requestPermission() : null;
+      const po = null;
       const r1 = pm ? await pm.catch(() => "denied") : "granted";
-      const r2 = po ? await po.catch(() => "denied") : "granted";
+      const r2 = r1;
       sensor.permiso = (pm ? r1 : "sin pregunta") + " / " + (po ? r2 : "sin pregunta");
       if (r1 !== "granted" && r2 !== "granted") permitido = false;
     } catch (e) {
@@ -1434,7 +1434,7 @@ input[type=range]{width:100%;height:40px}
     }
     escuchar2();
     sensor.activo = true;
-    if (!permitido) aviso2("El iPad ha dicho que no al sensor. Cierra Safari del todo (desliza la app hacia arriba), vuelve a abrir el enlace y toca «Permitir».");
+    if (!permitido) aviso2("El iPad ha dicho que no al sensor. Borra los datos de github.io en Ajustes → Safari → Avanzado → Datos de sitios web, cierra Safari del todo y vuelve a abrir el enlace.");
     else aviso2("Sensor activado: inclina el iPad");
     setTimeout(() => {
       if (sensor.activo && !sensor.recibido) aviso2("El sensor no manda datos. Ve a Ajustes del iPad → Safari y activa «Movimiento y orientación». Luego recarga la página.");
