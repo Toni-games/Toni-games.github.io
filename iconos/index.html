@@ -455,7 +455,7 @@ input[type=range]{width:100%;height:40px}
       }
       for (const c of cuerpos) {
         if (c.roto || c.dormido) continue;
-        const x0 = c.libre ? vis.x0 : z.x0, y0 = c.libre ? vis.y0 : z.y0, x1 = c.libre ? vis.x1 : z.x1, y1 = c.libre ? vis.y1 : z.y1;
+        const x0 = c.libre ? vis.x0 : z.x0, y0 = c.libre ? vis.y0 : z.y0, x1 = c.libre ? vis.x1 : z.x1, y1 = c.libre ? Math.min(vis.y1, sueloDock) : z.y1;
         for (const p of c.partes) {
           let [px, py] = pos2(c, p);
           if (px < x0 + p.r) pared2(c, 1, 0, x0 + p.r - px, px - p.r, py, vel);
@@ -1256,8 +1256,8 @@ input[type=range]{width:100%;height:40px}
     if (manual) ng = manual;
     else if (sensor.activo && sensor.recibido) {
       const m = Math.hypot(sensor.gx, sensor.gy);
-      ng = m > 0.04 ? { x: sensor.gx / m, y: sensor.gy / m } : { x: gx, y: gy };
-      fuerza = Math.min(1, m * 1.4);
+      ng = m > 0.05 ? { x: sensor.gx / m, y: sensor.gy / m } : { x: gx, y: gy };
+      fuerza = 1;
     } else ng = abajoFisico2();
     if (Math.abs(ng.x - gDesp.x) + Math.abs(ng.y - gDesp.y) > 0.03 || Math.abs(fuerza - gDesp.f) > 0.05) {
       despertarTodo2();
@@ -1582,7 +1582,7 @@ input[type=range]{width:100%;height:40px}
   const cuerpos = [], trozos = [], balas = [], textos = [];
   let sinGravedad = false, manual = null;
   let gx = 0, gy = 1;
-  let dockArriba = 657;
+  let dockArriba = 657, sueloDock = 735;
   const ZONA = () => ({ x0: vis.x0, y0: vis.y0, x1: vis.x1, y1: dockArriba });
   let agarrado = null, encima = null;
   const REBOTE = 0.3, ROCE = 0.45;
