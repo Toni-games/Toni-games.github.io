@@ -132,10 +132,8 @@ input[type=range]{width:100%;height:40px}
     }
     const o = (baseO === null ? 90 : baseO) * Math.PI / 180, co = Math.cos(o), si = Math.sin(o);
     let gx2 = (x * co - y * si) / 9.81, gy2 = (x * si - y * co) / 9.81;
-    if (sensor.invertir) {
-      gx2 = -gx2;
-      gy2 = -gy2;
-    }
+    if (datos.ladosAlReves !== false) gx2 = -gx2;
+    if (datos.arribaAlReves) gy2 = -gy2;
     sensor.gx += (gx2 - sensor.gx) * 0.3;
     sensor.gy += (gy2 - sensor.gy) * 0.3;
   }, alMovimiento2 = function(e) {
@@ -1036,10 +1034,18 @@ input[type=range]{width:100%;height:40px}
       L.append(el2("div", "grupo", "Sensor de inclinación"));
       const g2 = el2("div", "botones");
       g2.append(boton2(sensor.activo ? "Sensor activado" : "Activar sensor", () => sensor.activo ? (desactivarSensor2(), pintarMenu2()) : activarSensor(), sensor.activo));
-      g2.append(boton2(sensor.invertir ? "Invertido" : "Invertir sensor", () => {
-        sensor.invertir = !sensor.invertir;
+      g2.append(boton2("Cambiar izquierda ↔ derecha", () => {
+        datos.ladosAlReves = datos.ladosAlReves === false;
+        guardar2();
+        despertarTodo2();
         pintarMenu2();
-      }, sensor.invertir));
+      }));
+      g2.append(boton2("Cambiar arriba ↕ abajo", () => {
+        datos.arribaAlReves = !datos.arribaAlReves;
+        guardar2();
+        despertarTodo2();
+        pintarMenu2();
+      }));
       if (!esApp2()) g2.append(boton2("Pantalla completa", pantallaCompleta2));
       L.append(g2);
       const vivo = sensor.recibido && performance.now() - sensor.ultimo < 1500;
