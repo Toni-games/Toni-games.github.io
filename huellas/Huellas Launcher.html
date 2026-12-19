@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Huellas · Launcher</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#f4efe6;--acc:#ff8a3d;--acc2:#ffd08a;--panel:rgba(14,18,30,.72)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0b1020;color:var(--ink);font:16px/1.5 Fredoka,"Trebuchet MS",sans-serif;overflow:hidden}
+#bg{position:fixed;inset:0;width:100%;height:100%}
+main{position:relative;z-index:1;height:100%;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:28px;padding:5vh 5vw;align-items:center}
+h1{margin:0;font-size:clamp(56px,9vw,120px);line-height:1;letter-spacing:.04em;background:linear-gradient(#ffe2a8,#ff8a3d);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 rgba(0,0,0,.35))}
+.sub{margin:6px 0 26px;font-size:20px;color:#f2e8dc;opacity:.9}
+.play{display:inline-flex;align-items:center;gap:14px;border:0;border-radius:18px;padding:18px 44px;font:700 30px Fredoka,sans-serif;color:#2a1408;background:linear-gradient(#ffb36a,#ff7a2d);box-shadow:0 8px 0 #b2521c,0 14px 30px rgba(0,0,0,.4);cursor:pointer;transition:transform .12s}
+.play:hover,.play:focus-visible{transform:translateY(-2px) scale(1.03);outline:3px solid #fff3}
+.play:active{transform:translateY(4px);box-shadow:0 4px 0 #b2521c}
+.play[disabled]{filter:grayscale(.8) brightness(.7);cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.btn{border:1px solid #ffffff30;background:#ffffff14;color:var(--ink);border-radius:12px;padding:10px 16px;font:600 15px Fredoka,sans-serif;cursor:pointer}
+.btn:hover{background:#ffffff26}
+#status{margin-top:20px;display:flex;align-items:center;gap:10px;font-size:16px;min-height:26px}
+.dot{width:12px;height:12px;border-radius:50%;background:#7fe07a;box-shadow:0 0 10px #7fe07a}
+.dot.busy{background:var(--acc2);box-shadow:0 0 10px var(--acc2);animation:pulse 1s infinite}
+.dot.err{background:#ff6a6a;box-shadow:0 0 10px #ff6a6a}
+@keyframes pulse{50%{opacity:.3}}
+.bar{height:6px;border-radius:4px;background:#ffffff1c;overflow:hidden;margin-top:10px;width:min(420px,100%)}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd08a,#ff8a3d);transition:width .3s}
+aside{background:var(--panel);border:1px solid #ffffff1f;border-radius:20px;padding:22px 24px;backdrop-filter:blur(6px);max-height:86vh;overflow:auto}
+aside h2{margin:0 0 6px;font-size:22px;color:var(--acc2)}
+.ver{display:flex;gap:16px;font-size:14px;opacity:.85;margin-bottom:14px;flex-wrap:wrap}
+ul{margin:0 0 18px;padding-left:20px}li{margin:4px 0}
+.slot{display:flex;justify-content:space-between;gap:10px;background:#ffffff0f;border-radius:12px;padding:10px 14px;margin:8px 0;font-size:15px}
+.slot b{color:#fff}.slot span{opacity:.75}
+.hint{position:fixed;bottom:14px;left:0;right:0;text-align:center;font-size:13px;opacity:.6;z-index:1}
+@media(max-width:820px){main{grid-template-columns:1fr;overflow:auto}aside{max-height:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<main>
+  <section>
+    <h1>HUELLAS</h1>
+    <p class="sub">Un mundo sin humanos... por ahora</p>
+    <button class="play" id="play" disabled>▶ JUGAR</button>
+    <div id="status"><span class="dot busy" id="dot"></span><span id="msg">Buscando actualizaciones...</span></div>
+    <div class="bar"><i id="prog"></i></div>
+    <div class="row">
+      <button class="btn" id="check">Buscar actualizaciones</button>
+      <button class="btn" id="full">Pantalla completa</button>
+    </div>
+  </section>
+  <aside>
+    <h2>Novedades</h2>
+    <div class="ver"><span>Instalada: <b id="vInst">—</b></span><span>Última: <b id="vLast">—</b></span></div>
+    <ul id="news"><li>Conectando con el servidor...</li></ul>
+    <h2>Tus partidas</h2>
+    <div id="slots"></div>
+  </aside>
+</main>
+<div class="hint">Enter o botón 3 / Start del mando para jugar · El launcher descarga solo las versiones nuevas</div>
+<script>
+(function () {
+  var SOURCES = ['https://raw.githubusercontent.com/Toni-games/Toni-games.github.io/main/huellas/', 'https://toni-games.github.io/huellas/'];
+  var K_HTML = 'huellas_launcher_html', K_VER = 'huellas_launcher_ver', K_NEWS = 'huellas_launcher_news';
+  var $ = function (id) { return document.getElementById(id); };
+  function store(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function status(t, kind) { $('msg').textContent = t; $('dot').className = 'dot' + (kind ? ' ' + kind : ''); }
+  function prog(p) { $('prog').style.width = Math.round(p * 100) + '%'; }
+  function showNews(list) {
+    var ul = $('news'); ul.textContent = '';
+    (list || []).forEach(function (n) { var li = document.createElement('li'); li.textContent = n; ul.appendChild(li); });
+    if (!ul.children.length) { var li = document.createElement('li'); li.textContent = 'Sin novedades guardadas todavía.'; ul.appendChild(li); }
+  }
+  function fmt(s) { s = s | 0; var h = (s / 3600) | 0, m = ((s % 3600) / 60) | 0; return h ? h + ' h ' + m + ' min' : m + ' min'; }
+  function showSlots() {
+    var box = $('slots'); box.textContent = '';
+    for (var n = 1; n <= 3; n++) {
+      var d = null; try { d = JSON.parse(load('huellas_ranura_' + n) || 'null'); } catch (e) { }
+      var row = document.createElement('div'); row.className = 'slot';
+      var a = document.createElement('b'), b = document.createElement('span');
+      if (d) { var c = (d.cores || []).reduce(function (x, y) { return x + y; }, 0); a.textContent = 'Ranura ' + n + ' · Capítulo ' + (d.chapter || 1); b.textContent = c + '/5 núcleos · ' + fmt(d.playT || 0); }
+      else { a.textContent = 'Ranura ' + n; b.textContent = 'vacía'; }
+      row.appendChild(a); row.appendChild(b); box.appendChild(row);
+    }
+  }
+  function refreshInstalled() { $('vInst').textContent = load(K_VER) || 'ninguna'; $('play').disabled = !load(K_HTML); }
+  function getFrom(i, file, asText) {
+    return fetch(SOURCES[i] + file + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return asText ? r.text() : r.json(); })
+      .catch(function (e) { if (i + 1 < SOURCES.length) return getFrom(i + 1, file, asText); throw e; });
+  }
+  function check() {
+    status('Buscando actualizaciones...', 'busy'); prog(.1);
+    getFrom(0, 'version.json', false).then(function (v) {
+      $('vLast').textContent = v.version; showNews(v.novedades); store(K_NEWS, JSON.stringify(v.novedades || []));
+      if (load(K_VER) === v.version && load(K_HTML)) { prog(1); status('Tienes la última versión (' + v.version + '). ¡A jugar!'); refreshInstalled(); return; }
+      status('Descargando la versión ' + v.version + '...', 'busy'); prog(.35);
+      return getFrom(0, 'index.html', true).then(function (html) { prog(.75);
+        if (html.indexOf('HUELLAS') < 0 || html.length < 50000) throw new Error('archivo incompleto');
+        if (!store(K_HTML, html)) throw new Error('sin espacio');
+        store(K_VER, v.version); prog(1); status('¡Actualizado a la versión ' + v.version + '!'); refreshInstalled();
+      });
+    }).catch(function (e) {
+      prog(0); refreshInstalled();
+      try { showNews(JSON.parse(load(K_NEWS) || '[]')); } catch (x) { }
+      if (load(K_HTML)) status('Sin conexión: se jugará la versión ' + load(K_VER) + ' guardada', 'err');
+      else status('No se pudo descargar el juego. Conéctate a internet y pulsa "Buscar actualizaciones".', 'err');
+    });
+  }
+  function play() {
+    var html = load(K_HTML); if (!html) return;
+    window.__desdeLauncher = true; stop = true;
+    document.open(); document.write(html); document.close();
+  }
+  $('play').onclick = play; $('check').onclick = check;
+  $('full').onclick = function () { try { if (!document.fullscreenElement) document.documentElement.requestFullscreen(); else document.exitFullscreen(); } catch (e) { } };
+  addEventListener('keydown', function (e) { if (e.key === 'Enter' && !$('play').disabled) play(); });
+  // mando
+  var stop = false;
+  function pad() { if (stop) return; var ps = navigator.getGamepads ? navigator.getGamepads() : []; for (var i = 0; i < ps.length; i++) { var g = ps[i]; if (!g) continue; for (var b = 0; b < g.buttons.length; b++) if ((b === 0 || b === 2 || b === 9) && g.buttons[b] && g.buttons[b].pressed && !$('play').disabled) { play(); return; } } requestAnimationFrame(pad); }
+  requestAnimationFrame(pad);
+  // fondo animado: cielo, colinas, luciérnagas y Lumo
+  var cv = $('bg'), c = cv.getContext('2d'), W = 0, H = 0, T = 0, stars = [], flies = [];
+  function rs() { W = cv.width = innerWidth; H = cv.height = innerHeight; }
+  addEventListener('resize', rs); rs();
+  for (var i = 0; i < 120; i++) stars.push([Math.random(), Math.random() * .6, Math.random() * 1.6 + .3, Math.random() * 6]);
+  for (i = 0; i < 26; i++) flies.push([Math.random(), .55 + Math.random() * .4, Math.random() * 6]);
+  function hill(base, amp, f, ph, col, par) { c.fillStyle = col; c.beginPath(); c.moveTo(0, H); for (var x = 0; x <= W + 10; x += 10) { var y = H * base - Math.sin(x * f + ph + T * par) * amp - Math.sin(x * f * 2.3 + ph) * amp * .4; c.lineTo(x, y); } c.lineTo(W, H); c.fill(); }
+  function frame() {
+    if (stop) return; T += 1 / 60;
+    var g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0b1230'); g.addColorStop(.55, '#3a2e5a'); g.addColorStop(1, '#ff9a5a'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    for (var i = 0; i < stars.length; i++) { var s = stars[i]; c.globalAlpha = .4 + Math.sin(T * 2 + s[3]) * .35; c.fillStyle = '#fff'; c.fillRect(s[0] * W, s[1] * H, s[2], s[2]); }
+    c.globalAlpha = 1; c.fillStyle = '#fff3d8'; c.beginPath(); c.arc(W * .78, H * .2, 34, 0, 7); c.fill(); c.fillStyle = 'rgba(255,240,200,.12)'; c.beginPath(); c.arc(W * .78, H * .2, 70, 0, 7); c.fill();
+    hill(.72, 40, .004, 1, '#3c3a66', .02); hill(.8, 34, .006, 3, '#2a3a4e', .04); hill(.9, 26, .009, 5, '#1a2a2c', .06);
+    // Lumo sentado en la colina
+    var fx = W * .64, fy = H * .9 - Math.sin(fx * .009 + 5 + T * .06) * 26 - Math.sin(fx * .009 * 2.3 + 5) * 10.4;
+    c.save(); c.translate(fx, fy); c.scale(2.2, 2.2);
+    c.fillStyle = '#121a1c'; c.beginPath(); c.ellipse(0, -10, 12, 9, -.5, 0, 7); c.fill(); c.beginPath(); c.arc(8, -22, 7, 0, 7); c.fill();
+    c.beginPath(); c.moveTo(4, -27); c.lineTo(5, -36); c.lineTo(9, -28); c.fill(); c.beginPath(); c.moveTo(9, -27); c.lineTo(12, -35); c.lineTo(13, -26); c.fill();
+    c.beginPath(); c.moveTo(14, -22); c.lineTo(20, -19); c.lineTo(13, -17); c.fill();
+    var tw = Math.sin(T * 1.6) * .2; c.save(); c.translate(-10, -6); c.rotate(.6 + tw); c.beginPath(); c.ellipse(-12, 0, 14, 6, 0, 0, 7); c.fill(); c.restore();
+    c.fillStyle = '#d63a3a'; c.beginPath(); c.ellipse(4, -16, 5, 3, .3, 0, 7); c.fill();
+    var fl = Math.sin(T * 6) * 2; c.beginPath(); c.moveTo(1, -16); c.quadraticCurveTo(-8, -14 + fl, -16, -18 + fl * 1.4); c.lineTo(-15, -14 + fl * 1.4); c.quadraticCurveTo(-7, -11, 1, -13); c.fill();
+    c.restore();
+    for (i = 0; i < flies.length; i++) { var f = flies[i], b = .5 + Math.sin(T * 3 + f[2]) * .5, x = (f[0] * W + Math.sin(T * .3 + f[2]) * 40), y = f[1] * H + Math.cos(T * .5 + f[2]) * 20; c.fillStyle = 'rgba(220,255,140,' + (.2 + b * .7) + ')'; c.beginPath(); c.arc(x, y, 2, 0, 7); c.fill(); c.fillStyle = 'rgba(220,255,140,' + b * .12 + ')'; c.beginPath(); c.arc(x, y, 9, 0, 7); c.fill(); }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  refreshInstalled(); showSlots(); check();
+})();
+</script>
+</body>
+</html>
