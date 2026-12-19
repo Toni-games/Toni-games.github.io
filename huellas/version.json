@@ -1,16 +1,15 @@
 {
-  "version": "2.4",
+  "version": "2.5",
   "launcher": 3,
   "fecha": "2026-12-19",
   "novedades": [
-    "Estaciones del año: primavera con flores, otoño con hojas naranjas, invierno con nieve y el lago congelado (se cruza andando)",
-    "Tormentas con rayos que tumban árboles secos y parten rocas, y niebla que no deja ver lejos",
-    "4 cuevas secretas en el plano de atrás, una ciudad sumergida bajo el lago y 7 recuerdos humanos que encontrar",
-    "Tren abandonado: Pico lo arregla y puedes viajar entre 7 estaciones",
-    "Árbol de habilidades, 8 amuletos y 8 bufandas de colores (Pausa > Lumo)",
-    "Amigos que te acompañan (Saltarín, Trufo y Rayo), Pueblo del Arca que crece y 5 misiones secundarias",
-    "Modo 2 jugadores en el mismo PC y modo foto con filtros, poses y marcos",
-    "Lumo ya no se aplasta al darse la vuelta, y Colmillo de Hierro es más fácil",
+    "Nuevo cambio de personaje: pulsa Tab y el otro llega andando, os cambiáis y el anterior se despide y se va",
+    "Mantén Tab (o pulsa G) para que el otro personaje te acompañe siempre en pantalla",
+    "Espíritu animal: cada jefe te da uno. Pulsa T y transfórmate 10 minutos en pájaro, conejo, nutria, ciervo, jabalí, lobo u oso",
+    "Pico cava en 8 direcciones, hace túneles más anchos y puede trepar por ellos hacia arriba",
+    "Las estaciones del año cambian cada día",
+    "Estaciones de tren antiguas con locomotoras de vapor, casas abandonadas y mucha más vegetación",
+    "Arreglado: ya no te hundes en el suelo al correr por el bosque",
     "Música principal relajante de fondo (se cambia en Pausa > Opciones > Mi música > Modo)"
   ]
 }
