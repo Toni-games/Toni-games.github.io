@@ -1,8 +1,9 @@
 {
-  "version": "2.5",
+  "version": "2.5.1",
   "launcher": 3,
   "fecha": "2026-12-19",
   "novedades": [
+    "Arreglado: el juego ya no se congela al atacar con el oso",
     "Nuevo cambio de personaje: pulsa Tab y el otro llega andando, os cambiáis y el anterior se despide y se va",
     "Mantén Tab (o pulsa G) para que el otro personaje te acompañe siempre en pantalla",
     "Espíritu animal: cada jefe te da uno. Pulsa T y transfórmate 10 minutos en pájaro, conejo, nutria, ciervo, jabalí, lobo u oso",
