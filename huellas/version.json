@@ -1,8 +1,9 @@
 {
-  "version": "2.1",
-  "launcher": 2,
+  "version": "2.1.1",
+  "launcher": 3,
   "fecha": "2026-12-19",
   "novedades": [
+    "Descargas mucho más rápidas, con barra de progreso y sin quedarse atascadas",
     "Huellas ya es una app: se abre a pantalla completa con su propio icono",
     "Launcher nuevo, con Lumo y Pico animados, y actualizaciones al momento",
     "Mi música: mete tus propias canciones (MP3, WAV, OGG, M4A o vídeos MP4) y elige en qué zona suenan",

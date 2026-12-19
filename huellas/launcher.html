@@ -72,7 +72,7 @@ html,body{margin:0;height:100%;background:#120f26;color:var(--ink);font:16px/1.4
 <div id="fade"></div>
 <script>
 (function () {
-  var UI_VERSION = 2;
+  var UI_VERSION = 3;
   var REPO = 'Toni-games/Toni-games.github.io', DIR = 'huellas/';
   var K = { html: 'huellas_launcher_html', ver: 'huellas_launcher_ver', news: 'huellas_launcher_news', ui: 'huellas_ui_html', uiv: 'huellas_ui_ver', fs: 'huellas_fs', auto: 'huellas_autoupd' };
   function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -105,7 +105,7 @@ html,body{margin:0;height:100%;background:#120f26;color:var(--ink);font:16px/1.4
         var r = el('div', 'opt'); r.appendChild(el('span', '', o[0])); var on = (load(o[1]) || o[2]) === '1'; var b = el('button', 'navi', on ? 'Sí' : 'No');
         b.onclick = function () { store(o[1], on ? '0' : '1'); render(); }; r.appendChild(b); p.appendChild(r);
       });
-      var r2 = el('div', 'opt'); r2.appendChild(el('span', '', 'Volver a descargar el juego')); var b2 = el('button', 'navi', 'Descargar'); b2.onclick = function () { store(K.ver, ''); check(); }; r2.appendChild(b2); p.appendChild(r2);
+      var r2 = el('div', 'opt'); r2.appendChild(el('span', '', 'Volver a descargar el juego')); var b2 = el('button', 'navi', 'Descargar'); b2.onclick = function () { store(K.ver, ''); busy = false; check(); }; r2.appendChild(b2); p.appendChild(r2);
     }
     navList();
   }
@@ -116,24 +116,46 @@ html,body{margin:0;height:100%;background:#120f26;color:var(--ink);font:16px/1.4
     $('playSub').textContent = !has ? 'Descargando el juego...' : d ? 'Continuar · Capítulo ' + (d.chapter || 1) : 'Empezar la aventura';
   }
   // 2) actualizaciones rápidas: se pide el último cambio exacto (sin cachés)
-  function getJSON(u) { return fetch(u, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
-  function getText(u) { return fetch(u, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }); }
+  function fetchT(u, ms) {
+    var ac = window.AbortController ? new AbortController() : null, tm = setTimeout(function () { if (ac) ac.abort(); }, ms);
+    return fetch(u, { cache: 'no-store', signal: ac ? ac.signal : undefined }).then(function (r) { clearTimeout(tm); if (!r.ok) throw new Error(r.status); return r; }, function (e) { clearTimeout(tm); throw e; });
+  }
+  function getJSON(u, ms) { return fetchT(u, ms || 6000).then(function (r) { return r.json(); }); }
+  // descarga con barra de progreso real
+  function getText(u, ms, onp) {
+    return fetchT(u, ms || 20000).then(function (r) {
+      var total = +r.headers.get('content-length') || 220000;
+      if (!r.body || !r.body.getReader || !window.TextDecoder) return r.text();
+      var rd = r.body.getReader(), dec = new TextDecoder(), out = '', got = 0;
+      function pump() { return rd.read().then(function (x) { if (x.done) return out + dec.decode(); got += x.value.length; out += dec.decode(x.value, { stream: true }); if (onp) onp(Math.min(1, got / total)); return pump(); }); }
+      return pump();
+    });
+  }
+  var RAW = 'https://raw.githubusercontent.com/' + REPO + '/';
+  // el último cambio exacto (máx. 2,5 s); si GitHub tarda, se usa main sin caché
   function bases() {
-    return getJSON('https://api.github.com/repos/' + REPO + '/commits/main').then(function (c) { return ['https://raw.githubusercontent.com/' + REPO + '/' + c.sha + '/' + DIR]; })
-      .catch(function () { return []; }).then(function (b) { return b.concat(['https://raw.githubusercontent.com/' + REPO + '/main/' + DIR, 'https://toni-games.github.io/' + DIR]); });
+    return getJSON('https://api.github.com/repos/' + REPO + '/commits/main?per_page=1', 2500)
+      .then(function (c) { return [RAW + c.sha + '/' + DIR, RAW + 'main/' + DIR]; }, function () { return [RAW + 'main/' + DIR]; })
+      .then(function (b) { return b.concat(['https://toni-games.github.io/' + DIR]); });
   }
   function firstOk(list, f) { var i = 0; function nx() { if (i >= list.length) return Promise.reject(new Error('sin conexión')); var b = list[i++]; return f(b).catch(nx); } return nx(); }
+  var busy = false;
   function check() {
-    status('Buscando actualizaciones...', 'busy'); prog(.15);
+    if (busy) return; busy = true;
+    status('Buscando actualizaciones...', 'busy'); prog(.08);
     var t0 = Date.now();
     bases().then(function (B) {
-      return firstOk(B, function (b) { return getJSON(b + 'version.json?t=' + t0).then(function (v) { return { b: b, v: v }; }); }).then(function (r) {
-        var v = r.v; latest = v.version; news = v.novedades || []; store(K.news, JSON.stringify(news)); render(); prog(.35);
+      return firstOk(B, function (b) { return getJSON(b + 'version.json?t=' + t0, 5000).then(function (v) { return { b: b, v: v }; }); }).then(function (r) {
+        var v = r.v; latest = v.version; news = v.novedades || []; store(K.news, JSON.stringify(news)); render(); prog(.15);
         var jobs = [];
-        if ((v.launcher || 0) > UI_VERSION && (v.launcher || 0) > cachedUiV) jobs.push(getText(r.b + 'launcher.html?t=' + t0).then(function (h) { if (h.indexOf('UI_VERSION') > 0) { store(K.ui, h); store(K.uiv, '' + v.launcher); } }).catch(function () { }));
+        if ((v.launcher || 0) > UI_VERSION && (v.launcher || 0) > cachedUiV) jobs.push(getText(r.b + 'launcher.html?t=' + t0, 15000).then(function (h) { if (h.indexOf('UI_VERSION') > 0) { store(K.ui, h); store(K.uiv, '' + v.launcher); } }).catch(function () { }));
         if (load(K.ver) !== v.version || !load(K.html)) {
-          status('Descargando la versión ' + v.version + '...', 'busy');
-          jobs.push(getText(r.b + 'index.html?t=' + t0).then(function (h) { if (h.indexOf('HUELLAS') < 0 || h.length < 50000) throw new Error('incompleto'); if (!store(K.html, h)) throw new Error('sin espacio'); store(K.ver, v.version); return 'new'; }));
+          status('Descargando la versión ' + v.version + '...' + (load(K.html) ? ' (puedes jugar ya a la ' + load(K.ver) + ')' : ''), 'busy');
+          var B2 = [r.b].concat(B.filter(function (x) { return x !== r.b; }));
+          jobs.push(firstOk(B2, function (b) {
+            return getText(b + 'index.html?t=' + t0, 25000, function (q) { prog(.15 + q * .85); status('Descargando la versión ' + v.version + '... ' + Math.round(q * 100) + '%', 'busy'); })
+              .then(function (h) { if (h.indexOf('HUELLAS') < 0 || h.length < 50000) throw new Error('incompleto'); return h; });
+          }).then(function (h) { if (!store(K.html, h)) throw new Error('sin espacio'); store(K.ver, v.version); return 'new'; }));
         }
         return Promise.all(jobs).then(function (res) {
           prog(1); refresh(); render();
@@ -141,11 +163,13 @@ html,body{margin:0;height:100%;background:#120f26;color:var(--ink);font:16px/1.4
           status(res.indexOf('new') >= 0 ? '¡Actualizado a la versión ' + v.version + '! (' + secs + ' s)' : 'Tienes la última versión (' + v.version + ')');
         });
       });
-    }).catch(function () {
+    }).catch(function (e) {
       prog(0); refresh();
-      if (load(K.html)) status('Sin conexión: se jugará la versión ' + load(K.ver) + ' guardada', 'err');
-      else status('No se pudo descargar el juego. Conéctate a internet.', 'err');
-    });
+      var why = e && e.name === 'AbortError' ? 'GitHub tarda demasiado en responder' : 'sin conexión';
+      if (load(K.html)) status('No se pudo actualizar (' + why + '). Puedes jugar a la versión ' + load(K.ver), 'err');
+      else status('No se pudo descargar (' + why + '). Reintentando en 5 s...', 'err');
+      if (!load(K.html)) setTimeout(check, 5000);
+    }).then(function () { busy = false; });
   }
   // 3) jugar
   function goFull() { try { if ((load(K.fs) || '1') === '1' && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(function () { }); } catch (e) { } }
