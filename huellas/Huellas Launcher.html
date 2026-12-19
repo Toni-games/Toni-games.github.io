@@ -136,7 +136,7 @@ ul{margin:0 0 18px;padding-left:20px}li{margin:4px 0}
     c.globalAlpha = 1; c.fillStyle = '#fff3d8'; c.beginPath(); c.arc(W * .78, H * .2, 34, 0, 7); c.fill(); c.fillStyle = 'rgba(255,240,200,.12)'; c.beginPath(); c.arc(W * .78, H * .2, 70, 0, 7); c.fill();
     hill(.72, 40, .004, 1, '#3c3a66', .02); hill(.8, 34, .006, 3, '#2a3a4e', .04); hill(.9, 26, .009, 5, '#1a2a2c', .06);
     // Lumo sentado en la colina
-    var fx = W * .64, fy = H * .9 - Math.sin(fx * .009 + 5 + T * .06) * 26 - Math.sin(fx * .009 * 2.3 + 5) * 10.4;
+    var fx = W * (W > 820 ? .44 : .7), fy = H * .9 - Math.sin(fx * .009 + 5 + T * .06) * 26 - Math.sin(fx * .009 * 2.3 + 5) * 10.4;
     c.save(); c.translate(fx, fy); c.scale(2.2, 2.2);
     c.fillStyle = '#121a1c'; c.beginPath(); c.ellipse(0, -10, 12, 9, -.5, 0, 7); c.fill(); c.beginPath(); c.arc(8, -22, 7, 0, 7); c.fill();
     c.beginPath(); c.moveTo(4, -27); c.lineTo(5, -36); c.lineTo(9, -28); c.fill(); c.beginPath(); c.moveTo(9, -27); c.lineTo(12, -35); c.lineTo(13, -26); c.fill();
