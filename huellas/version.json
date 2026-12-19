@@ -1,17 +1,16 @@
 {
-  "version": "2.3",
+  "version": "2.4",
   "launcher": 3,
   "fecha": "2026-12-19",
   "novedades": [
-    "Música principal nueva: una música relajante de fondo en todo el juego (se puede cambiar en Mi música → Modo)",
-    "Hogueras: de día te curas; de noche Lumo se tumba, duerme junto al fuego y despierta al amanecer",
-    "Sonido ambiente: pájaros de día, grillos y búhos de noche, ranas y agua en el lago, viento, fuego crepitando y gotas en las minas",
-    "Salto de caza: mantén el botón de atacar para cargar y lanzarte sobre los enemigos",
-    "Esquiva perfecta: esquiva justo antes de un golpe y el tiempo se ralentiza",
-    "Lumo se aúpa solo si se queda justo en el borde de un saliente",
-    "Nenúfares: más juntos, con mejor hitbox, y los rosas avisan antes de hundirse",
-    "Misión de Brisa más fácil: si caes al lago vuelves al último nenúfar y hay menos avispas",
-    "Huellas ya es una app: se abre a pantalla completa con su propio icono",
-    "Mi música: mete tus propias canciones (MP3, WAV, OGG, M4A o vídeos MP4) y elige en qué zona suenan"
+    "Estaciones del año: primavera con flores, otoño con hojas naranjas, invierno con nieve y el lago congelado (se cruza andando)",
+    "Tormentas con rayos que tumban árboles secos y parten rocas, y niebla que no deja ver lejos",
+    "4 cuevas secretas en el plano de atrás, una ciudad sumergida bajo el lago y 7 recuerdos humanos que encontrar",
+    "Tren abandonado: Pico lo arregla y puedes viajar entre 7 estaciones",
+    "Árbol de habilidades, 8 amuletos y 8 bufandas de colores (Pausa > Lumo)",
+    "Amigos que te acompañan (Saltarín, Trufo y Rayo), Pueblo del Arca que crece y 5 misiones secundarias",
+    "Modo 2 jugadores en el mismo PC y modo foto con filtros, poses y marcos",
+    "Lumo ya no se aplasta al darse la vuelta, y Colmillo de Hierro es más fácil",
+    "Música principal relajante de fondo (se cambia en Pausa > Opciones > Mi música > Modo)"
   ]
 }
