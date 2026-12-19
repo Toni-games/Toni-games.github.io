@@ -1,8 +1,9 @@
 {
-  "version": "2.2",
+  "version": "2.3",
   "launcher": 3,
   "fecha": "2026-12-19",
   "novedades": [
+    "Música principal nueva: una música relajante de fondo en todo el juego (se puede cambiar en Mi música → Modo)",
     "Hogueras: de día te curas; de noche Lumo se tumba, duerme junto al fuego y despierta al amanecer",
     "Sonido ambiente: pájaros de día, grillos y búhos de noche, ranas y agua en el lago, viento, fuego crepitando y gotas en las minas",
     "Salto de caza: mantén el botón de atacar para cargar y lanzarte sobre los enemigos",
