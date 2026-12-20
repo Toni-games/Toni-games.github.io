@@ -1,8 +1,10 @@
 {
-  "version": "3.1.0",
+  "version": "3.1.1",
   "launcher": 6,
   "fecha": "2026-12-20",
   "novedades": [
+    "ARREGLADO: algunas partidas guardadas se quedaban congeladas al cargar (fallo de la persecución de las excavadoras)",
+    "NUEVO: Modo prueba (capítulos) en el menú principal: salta a cualquiera de los 17 capítulos o al final para probarlos. Usa una ranura aparte y no toca tus partidas",
     "¡NUEVO PERSONAJE! Nube, la ardilla voladora: búscala en el Bosque Susurrante (después de conocer a Pico) y ayúdala con los lobos",
     "Nube PLANEA: mantén saltar mientras caes y extiende la membrana",
     "Nube rebota en las paredes, rueda (↓ mientras corres) y da mortales hacia atrás (gírate corriendo y salta)",
