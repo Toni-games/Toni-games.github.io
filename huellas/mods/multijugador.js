@@ -72,7 +72,7 @@ function enterPartyWorld() {
   for (const o of objs) if (o.k === 'deadtree') { o.down = true; o.fall = 1; }
   G.flags.swim = true; G.flags.cloak = true; G.flags.wallBroken = true;
   applyAnimal(myAnimal);
-  expSetup(); G.modPause = openPartyPause; G.modObjective = () => (NET.game && NET.game.kind !== 'lobby') ? partyObjective() : expObjective();
+  expSetup(); G.modTarget = expTarget; G.modPause = openPartyPause; G.modObjective = () => (NET.game && NET.game.kind !== 'lobby') ? partyObjective() : expObjective();
   UI.menu = null; G.mode = 'play'; G.zone = -1;
   NET.game = { kind: 'lobby', t: 0, dur: 0, acorns: [], scores: {}, it: null, itT: {}, msg: '' };
 }
@@ -430,6 +430,11 @@ function storyHUD(c) {
   c.font = FONT(12 * S); c.textAlign = 'left'; c.fillStyle = 'rgba(20,24,40,.6)'; rrect(c, x, y - 14 * S, 200 * S, 24 * S, 10 * S);
   c.fillStyle = '#ffffff'; c.fillText(EXP.done ? 'Expedición completada' : 'Puente Arcoíris:', x + 10 * S, y + 3 * S);
   if (!EXP.done) STONES.forEach((s, i) => { const px = x + 120 * S + i * 18 * S, py = y - 1 * S; c.fillStyle = EXP.stones[s.id] ? s.col : 'rgba(255,255,255,.18)'; c.beginPath(); c.moveTo(px, py - 7 * S); c.lineTo(px + 5 * S, py); c.lineTo(px, py + 7 * S); c.lineTo(px - 5 * S, py); c.fill(); });
+}
+function expTarget() {
+  if (!EXP.talked || expCount() >= 4 || EXP.done) return EXP.done ? null : { x: CAPI_X };
+  let best = null; for (const s of STONES) if (!EXP.stones[s.id]) { const t = s.buy ? { x: KP.shop } : { x: s.x, y: stoneY(s) }; if (!best || Math.abs(t.x - P.x) < Math.abs(best.x - P.x)) best = t; }
+  return best;
 }
 function expObjective() {
   if (EXP.done) return '¡Expedición completada! Explorad y jugad a lo que queráis';
