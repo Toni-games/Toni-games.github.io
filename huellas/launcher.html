@@ -72,7 +72,7 @@ html,body{margin:0;height:100%;background:#120f26;color:var(--ink);font:16px/1.4
 <div id="fade"></div>
 <script>
 (function () {
-  var UI_VERSION = 3;
+  var UI_VERSION = 4;
   var REPO = 'Toni-games/Toni-games.github.io', DIR = 'huellas/';
   var K = { html: 'huellas_launcher_html', ver: 'huellas_launcher_ver', news: 'huellas_launcher_news', ui: 'huellas_ui_html', uiv: 'huellas_ui_ver', fs: 'huellas_fs', auto: 'huellas_autoupd' };
   function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -131,15 +131,15 @@ html,body{margin:0;height:100%;background:#120f26;color:var(--ink);font:16px/1.4
       return pump();
     });
   }
-  var RAW = 'https://raw.githubusercontent.com/' + REPO + '/';
+  var RAW = 'https://raw.githubusercontent.com/' + REPO + '/', JSD = 'https://cdn.jsdelivr.net/gh/' + REPO;
   // el último cambio exacto (máx. 2,5 s); si GitHub tarda, se usa main sin caché
   function bases() {
     return getJSON('https://api.github.com/repos/' + REPO + '/commits/main?per_page=1', 2500)
-      .then(function (c) { return [RAW + c.sha + '/' + DIR, RAW + 'main/' + DIR]; }, function () { return [RAW + 'main/' + DIR]; })
-      .then(function (b) { return b.concat(['https://toni-games.github.io/' + DIR]); });
+      .then(function (c) { return [RAW + c.sha + '/' + DIR, JSD + '@' + c.sha + '/' + DIR, RAW + 'main/' + DIR]; }, function () { return [RAW + 'main/' + DIR]; })
+      .then(function (b) { return b.concat(['https://toni-games.github.io/' + DIR, JSD + '@main/' + DIR]); });
   }
   function firstOk(list, f) { var i = 0; function nx() { if (i >= list.length) return Promise.reject(new Error('sin conexión')); var b = list[i++]; return f(b).catch(nx); } return nx(); }
-  var busy = false;
+  var busy = false, tries = 0;
   function check() {
     if (busy) return; busy = true;
     status('Buscando actualizaciones...', 'busy'); prog(.08);
@@ -165,10 +165,11 @@ html,body{margin:0;height:100%;background:#120f26;color:var(--ink);font:16px/1.4
       });
     }).catch(function (e) {
       prog(0); refresh();
-      var why = e && e.name === 'AbortError' ? 'GitHub tarda demasiado en responder' : 'sin conexión';
+      var m = e && e.message || '', why = e && e.name === 'AbortError' ? 'el servidor tarda demasiado' : m === 'sin espacio' ? 'no queda espacio para guardar el juego' : m === 'incompleto' ? 'la descarga llegó incompleta' : /^\d+$/.test(m) ? 'el servidor respondió ' + m : 'sin conexión con los servidores';
+      tries++;
       if (load(K.html)) status('No se pudo actualizar (' + why + '). Puedes jugar a la versión ' + load(K.ver), 'err');
       else status('No se pudo descargar (' + why + '). Reintentando en 5 s...', 'err');
-      if (!load(K.html)) setTimeout(check, 5000);
+      if (!load(K.html) || tries < 3) { setTimeout(check, load(K.html) ? 8000 : 5000); if (load(K.html)) status('No se pudo actualizar (' + why + '). Reintentando... Puedes jugar a la ' + load(K.ver), 'err'); }
     }).then(function () { busy = false; });
   }
   // 3) jugar
