@@ -1,15 +1,13 @@
 {
-  "version": "2.5.1",
+  "version": "2.6",
   "launcher": 3,
   "fecha": "2026-12-19",
   "novedades": [
-    "Arreglado: el juego ya no se congela al atacar con el oso",
+    "Adiós al tren: ahora Viento, un halcón enorme, te agarra del lomo y te lleva volando entre sus 7 nidos",
     "Nuevo cambio de personaje: pulsa Tab y el otro llega andando, os cambiáis y el anterior se despide y se va",
     "Mantén Tab (o pulsa G) para que el otro personaje te acompañe siempre en pantalla",
-    "Espíritu animal: cada jefe te da uno. Pulsa T y transfórmate 10 minutos en pájaro, conejo, nutria, ciervo, jabalí, lobo u oso",
     "Pico cava en 8 direcciones, hace túneles más anchos y puede trepar por ellos hacia arriba",
     "Las estaciones del año cambian cada día",
-    "Estaciones de tren antiguas con locomotoras de vapor, casas abandonadas y mucha más vegetación",
     "Arreglado: ya no te hundes en el suelo al correr por el bosque",
     "Música principal relajante de fondo (se cambia en Pausa > Opciones > Mi música > Modo)"
   ]
