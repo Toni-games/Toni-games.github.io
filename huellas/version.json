@@ -1,15 +1,14 @@
 {
-  "version": "3.3.1",
+  "version": "3.3.2",
   "launcher": 6,
   "fecha": "2026-12-20",
   "novedades": [
+    "ARREGLADO: partidas antiguas del capítulo 15 (crías de Brisa) daban error al cargar",
     "Nube se ve como en su juego original: dibujada pixelada con bordes nítidos",
     "Nube: las animaciones van siempre a la misma velocidad (antes iban demasiado rápidas en pantallas de más de 60 Hz) y las patas y la cola se apoyan bien en las cuestas",
     "Si algo falla, el juego ya no se queda en negro: sigue funcionando y muestra el error arriba (haz una captura y mándasela a Claude)",
     "Los animales ya NO te atacan porque sí: si no les haces nada, no te hacen nada",
     "Si pegas a un animal, se enfada (él y su manada) durante unos segundos; si te alejas y no les haces nada más, se calman",
-    "Dale una baya a un animal (Usar, «Dar una baya»): te da las gracias, te regala bellotas y te sigue un rato. Cada 5 animales alimentados, ¡punto de habilidad!",
-    "Nueva IA de movimiento: los animales pasean, trotan, olfatean, se sientan, se tumban a dormir de noche, saltan obstáculos, esquivan precipicios y el agua, y la manada va junta",
-    "Los jefes y sus ayudantes siguen atacando, y los lobos que acosan a Nube también"
+    "Dale una baya a un animal (Usar, «Dar una baya»): te da las gracias, te regala bellotas y te sigue un rato. Cada 5 animales alimentados, ¡punto de habilidad!"
   ]
 }
