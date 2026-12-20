@@ -222,6 +222,7 @@ function shade(h, a) { const [r, g, b] = hexRgb(h); const f = v => clamp(Math.ro
 /* ---------- objetos ---------- */
 const TREE_PAL = [['#3f7d3a', '#56a046', '#7cc35a'], ['#25553a', '#336f45', '#4a8f55'], ['#3c8250', '#4fa165', '#78c383'], ['#6a8a36', '#86a646', '#a8c25a']];
 function drawTree(c, o) {
+  if (o.cutAt && G.X && G.X.act >= 1 && G.X.act < 9) return;
   const s = o.s, x = o.x, y = o.y + 3, th = o.th || 38 * s, back = o.back;
   const sway = Math.sin(TIME * 1.1 + o.ph) * 2.2 * s + WIND * 3;
   if (!back) { c.fillStyle = 'rgba(0,0,0,.18)'; ell(c, x, y, 24 * s, 5 * s); }
