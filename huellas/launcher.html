@@ -74,7 +74,7 @@ html,body{margin:0;height:100%;background:#120f26;color:var(--ink);font:16px/1.4
 <div id="fade"></div>
 <script>
 (function () {
-  var UI_VERSION = 6;
+  var UI_VERSION = 7;
   window.addEventListener('error', function (e) { try { var m = document.getElementById('msg'); if (m) m.textContent = 'Error del launcher: ' + (e.message || '') + ' (prueba Huellas modo seguro)'; } catch (x) { } });
   var REPO = 'Toni-games/Toni-games.github.io', DIR = 'huellas/';
   var K = { html: 'huellas_launcher_html', ver: 'huellas_launcher_ver', news: 'huellas_launcher_news', ui: 'huellas_ui_html', uiv: 'huellas_ui_ver', fs: 'huellas_fs', auto: 'huellas_autoupd' };
@@ -146,6 +146,7 @@ html,body{margin:0;height:100%;background:#120f26;color:var(--ink);font:16px/1.4
       .then(function (c) { return [RAW + c.sha + '/' + DIR, JSD + '@' + c.sha + '/' + DIR, RAW + 'main/' + DIR]; }, function () { return [RAW + 'main/' + DIR]; })
       .then(function (b) { return b.concat(['https://toni-games.github.io/' + DIR, JSD + '@main/' + DIR]); });
   }
+  function vcmp(a, b) { a = String(a).split('.').map(Number); b = String(b).split('.').map(Number); for (var i = 0; i < Math.max(a.length, b.length); i++) { var d = (a[i] || 0) - (b[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; }
   function firstOk(list, f) { var i = 0; function nx() { if (i >= list.length) return Promise.reject(new Error('sin conexión')); var b = list[i++]; return f(b).catch(nx); } return nx(); }
   var busy = false, tries = 0;
   function check() {
@@ -153,8 +154,16 @@ html,body{margin:0;height:100%;background:#120f26;color:var(--ink);font:16px/1.4
     status('Buscando actualizaciones...', 'busy'); prog(.08);
     var t0 = Date.now();
     bases().then(function (B) {
-      return firstOk(B, function (b) { return getJSON(b + 'version.json?t=' + t0, 5000).then(function (v) { return { b: b, v: v }; }); }).then(function (r) {
-        var v = r.v; latest = v.version; news = v.novedades || []; store(K.news, JSON.stringify(news)); render(); prog(.15);
+      // se pregunta a todos los servidores a la vez y se elige la versión MÁS ALTA (algunas copias, como jsDelivr, pueden ser viejas)
+      return Promise.all(B.map(function (b) { return getJSON(b + 'version.json?t=' + t0, 5000).then(function (v) { return v && v.version ? { b: b, v: v } : null; }, function () { return null; }); })).then(function (all) {
+        var ok = all.filter(Boolean); if (!ok.length) throw new Error('sin conexión');
+        ok.sort(function (x, y) { return vcmp(y.v.version, x.v.version); });
+        return ok[0];
+      }).then(function (r) {
+        var v = r.v;
+        // nunca bajar de versión: si ya tienes una más nueva, te quedas con la tuya
+        if (load(K.html) && load(K.ver) && vcmp(v.version, load(K.ver)) < 0) { latest = load(K.ver); prog(1); refresh(); render(); status('Tienes la última versión (' + load(K.ver) + ')'); return; }
+        latest = v.version; news = v.novedades || []; store(K.news, JSON.stringify(news)); render(); prog(.15);
         var jobs = [];
         if ((v.launcher || 0) > UI_VERSION && (v.launcher || 0) > cachedUiV) jobs.push(getText(r.b + 'launcher.html?t=' + t0, 15000).then(function (h) { if (h.indexOf('UI_VERSION') > 0) { store(K.ui, h); store(K.uiv, '' + v.launcher); } }).catch(function () { }));
         if (load(K.ver) !== v.version || !load(K.html)) {
@@ -162,7 +171,7 @@ html,body{margin:0;height:100%;background:#120f26;color:var(--ink);font:16px/1.4
           var B2 = [r.b].concat(B.filter(function (x) { return x !== r.b; }));
           jobs.push(firstOk(B2, function (b) {
             return getText(b + 'index.html?t=' + t0, 25000, function (q) { prog(.15 + q * .85); status('Descargando la versión ' + v.version + '... ' + Math.round(q * 100) + '%', 'busy'); })
-              .then(function (h) { if (h.indexOf('HUELLAS') < 0 || h.length < 50000) throw new Error('incompleto'); return h; });
+              .then(function (h) { if (h.indexOf('HUELLAS') < 0 || h.length < 50000) throw new Error('incompleto'); if (h.indexOf('GAME_VERSION="' + v.version + '"') < 0 && h.indexOf("GAME_VERSION = '" + v.version + "'") < 0) throw new Error('incompleto'); return h; });
           }).then(function (h) { if (!store(K.html, h)) throw new Error('sin espacio'); store(K.ver, v.version); return 'new'; }));
         }
         return Promise.all(jobs).then(function (res) {
