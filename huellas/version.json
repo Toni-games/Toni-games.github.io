@@ -1,14 +1,12 @@
 {
-  "version": "2.9.2",
+  "version": "2.9.3",
   "launcher": 5,
   "fecha": "2026-12-19",
   "novedades": [
+    "Multijugador: todo el mapa abierto, sin barreras: explorad el mundo entero juntos",
     "Multijugador: ya no te echan de la sala si minimizas o cambias de ventana",
     "Multijugador: si se corta la conexión, se reconecta solo",
     "Multijugador: zona de juego más grande y sin rocas ni árboles que bloqueen el paso",
-    "Multijugador: menos datos por la red, va más fluido",
-    "Multijugador: ya no salen jugadores repetidos al unirse",
-    "Multijugador: flechas en el borde de la pantalla que señalan dónde está cada amigo y a cuántos metros",
-    "Multijugador: en Esc puedes ir directamente con un amigo; nombres de colores encima de cada jugador"
+    "Multijugador: menos datos por la red, va más fluido"
   ]
 }
