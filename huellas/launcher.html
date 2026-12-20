@@ -252,7 +252,7 @@ const TREE_PAL_D = TREE_PAL.map(p => p.map(h => shade(h, -.38)));
 // colores de las copas según la estación (0 primavera, 1 verano, 2 otoño, 3 invierno)
 const AUT_PAL = [['#8a3a1a', '#c8642a', '#f0a040'], ['#7a4a12', '#c88a28', '#f0c850'], ['#7a2418', '#b8402a', '#e8784a']];
 const SEA_PAL = [TREE_PAL.map(p => [p[0], shade(p[1], .1), shade(p[2], .15)]), TREE_PAL, TREE_PAL.map((p, i) => AUT_PAL[i % 3]), TREE_PAL.map(() => ['#56626c', '#c4d0d8', '#ffffff'])];
-const SEA_PAL_D = SEA_PAL.map(L => L.map(p => p.map(h => shade(h, -.38))));
+const SEA_PAL_D = SEA_PAL.map((L, si) => si <= 1 ? TREE_PAL_D : L.map(p => p.map(h => shade(h, -.38))));
 function treePal(sea, i, back) { return (back ? SEA_PAL_D : SEA_PAL)[sea][i] || SEA_PAL[1][0]; }
 function drawPine(c, o) {
   const s = o.s, x = o.x, y = o.y + 3, sw = Math.sin(TIME * 1.3 + o.ph) * 2.5 + WIND * 3;

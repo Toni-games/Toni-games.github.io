@@ -1,14 +1,14 @@
 {
-  "version": "2.9",
+  "version": "2.9.1",
   "launcher": 4,
   "fecha": "2026-12-19",
   "novedades": [
+    "Multijugador: ya no salen jugadores repetidos al unirse",
+    "Multijugador: flechas en el borde de la pantalla que señalan dónde está cada amigo y a cuántos metros",
+    "Multijugador: en Esc puedes ir directamente con un amigo; nombres de colores encima de cada jugador",
+    "Arreglados los árboles negros del fondo en primavera",
     "Segunda parte mejorada: tras la bomba el mundo queda arrasado (árboles muertos, tierra rojiza, sin edificios)",
     "Misiones nuevas: rescata a las crías de Brisa bajo tierra, recoge chispas de vida esquivando el humo y cava hasta Lumo",
-    "En la guerra Lumo corre delante y Pico le sigue; ya se puede escapar de las excavadoras",
-    "Arreglados los retratos de los diálogos (alcaldesa, leñadores, espíritus, Pío)",
-    "¡MODO FIESTA! Multijugador online entre ordenadores, tablets y móviles: Título > Multijugador online",
-    "Crea una sala y pasa el código de 3 letras a tus amigos (hasta 8 jugadores)",
-    "Elige tu animal (zorro, topo, pájaro, conejo, nutria, ciervo, jabalí, lobo u oso) y juega a la Carrera de bellotas o al Pilla-pilla"
+    "En la guerra Lumo corre delante y Pico le sigue; ya se puede escapar de las excavadoras"
   ]
 }
