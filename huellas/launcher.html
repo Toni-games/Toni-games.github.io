@@ -74,7 +74,7 @@ html,body{margin:0;height:100%;background:#120f26;color:var(--ink);font:16px/1.4
 <div id="fade"></div>
 <script>
 (function () {
-  var UI_VERSION = 7;
+  var UI_VERSION = 8;
   window.addEventListener('error', function (e) { try { var m = document.getElementById('msg'); if (m) m.textContent = 'Error del launcher: ' + (e.message || '') + ' (prueba Huellas modo seguro)'; } catch (x) { } });
   var REPO = 'Toni-games/Toni-games.github.io', DIR = 'huellas/';
   var K = { html: 'huellas_launcher_html', ver: 'huellas_launcher_ver', news: 'huellas_launcher_news', ui: 'huellas_ui_html', uiv: 'huellas_ui_ver', fs: 'huellas_fs', auto: 'huellas_autoupd' };
@@ -82,7 +82,18 @@ html,body{margin:0;height:100%;background:#120f26;color:var(--ink);font:16px/1.4
   function store(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
   // 1) si hay un launcher más nuevo guardado, se usa al instante
   var cachedUiV = +(load(K.uiv) || 0);
-  if (!window.__uiSwap && cachedUiV > UI_VERSION && load(K.ui)) { window.__uiSwap = 1; document.open(); document.write(load(K.ui)); document.close(); return; }
+  // si este launcher se escribió DENTRO de otro que aún se estaba cargando (el launcher viejo del .exe), se vuelve a escribir limpio al terminar la carga
+  if (window.__uiSwap && !window.__uiClean) {
+    window.__uiClean = 1; var me = load(K.ui);
+    if (me && me.indexOf('UI_VERSION') > 0) { var redo = function () { document.open(); document.write(me); document.close(); }; if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(redo, 0); }); else setTimeout(redo, 0); return; }
+  }
+  // si hay un launcher más nuevo guardado, se usa (cuando la página termina de cargar: antes, el navegador lo mezclaría con este)
+  if (!window.__uiSwap && cachedUiV > UI_VERSION && load(K.ui)) {
+    window.__uiSwap = 1; window.__uiClean = 1; var nu = load(K.ui);
+    var go = function () { document.open(); document.write(nu); document.close(); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(go, 0); }); else go();
+    return;
+  }
   var $ = function (id) { return document.getElementById(id); };
   // mods: Huellas.exe pasa la lista de archivos de la carpeta «Huellas mods»
   var MODS = [];

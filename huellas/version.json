@@ -1,14 +1,14 @@
 {
   "version": "3.6.0",
-  "launcher": 7,
+  "launcher": 8,
   "fecha": "2026-12-20",
   "novedades": [
+    "Launcher: arreglado que se viera todo doble (dos pantallas encima) al actualizarse el propio launcher",
     "🎬 Huellas es más dramático y emotivo: escenas de cine con cámara lenta, barras negras, color apagado y piano propio en los momentos clave",
     "📜 Recuerdos en sepia: cómo Lía encontró a Lumo y le dio su bufanda, la despedida en el Arca, el bosque antes de la guerra, la promesa de Lumo y Pico, y Brisa con sus crías",
     "💬 Diálogos nuevos y más emotivos en el reencuentro con Lía, el bosque talado, la expulsión, la hoguera, la bomba, Pico solo y el reencuentro con Lumo",
     "🎹 Toda la música de los biomas es ahora de PIANO: una pieza distinta para cada zona (nieve, bosque, pradera, lago, colinas, minas, ruinas, cañón y jefes)",
     "ARREGLADO: las crías de Brisa del capítulo 15 que estaban rodeadas de roca o enterradas del todo ya se pueden rescatar cavando",
-    "Los huecos de las crías y de Lumo se rehacen solos si desaparecen al cargar la partida",
-    "Launcher: ahora pregunta a todos los servidores a la vez, elige siempre la versión más nueva y NUNCA vuelve a una versión anterior"
+    "Los huecos de las crías y de Lumo se rehacen solos si desaparecen al cargar la partida"
   ]
 }
