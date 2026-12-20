@@ -1,13 +1,11 @@
 {
-  "version": "3.0.1",
+  "version": "3.1.0",
   "launcher": 6,
-  "fecha": "2026-12-19",
+  "fecha": "2026-12-20",
   "novedades": [
-    "Olfato (F) mejorado: funciona con Pico y en la segunda parte, y te dice si el objetivo está bajo tierra o más arriba",
-    "¡Sistema de MODS! Pon archivos de mod en la carpeta «Huellas mods», junto a Huellas.exe",
-    "El multijugador ahora es un mod aparte: multijugador.js",
-    "Mod multijugador: mini historia «La Expedición del Arcoíris» con la Capitana Bigotes y 4 piedras de colores",
-    "Mod multijugador: bellotas por todo el mapa, tienda de Trapo y túneles compartidos (lo que cava uno lo ven todos)",
-    "Multijugador: todo el mapa abierto, sin barreras: explorad el mundo entero juntos"
+    "¡NUEVO PERSONAJE! Nube, la ardilla voladora: búscala en el Bosque Susurrante (después de conocer a Pico) y ayúdala con los lobos",
+    "Nube PLANEA: mantén saltar mientras caes y extiende la membrana",
+    "Nube rebota en las paredes, rueda (↓ mientras corres) y da mortales hacia atrás (gírate corriendo y salta)",
+    "Tab ahora cambia entre Lumo, Pico y Nube por turnos"
   ]
 }
