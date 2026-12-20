@@ -74,7 +74,7 @@ html,body{margin:0;height:100%;background:#120f26;color:var(--ink);font:16px/1.4
 <div id="fade"></div>
 <script>
 (function () {
-  var UI_VERSION = 5;
+  var UI_VERSION = 6;
   window.addEventListener('error', function (e) { try { var m = document.getElementById('msg'); if (m) m.textContent = 'Error del launcher: ' + (e.message || '') + ' (prueba Huellas modo seguro)'; } catch (x) { } });
   var REPO = 'Toni-games/Toni-games.github.io', DIR = 'huellas/';
   var K = { html: 'huellas_launcher_html', ver: 'huellas_launcher_ver', news: 'huellas_launcher_news', ui: 'huellas_ui_html', uiv: 'huellas_ui_ver', fs: 'huellas_fs', auto: 'huellas_autoupd' };
@@ -84,6 +84,10 @@ html,body{margin:0;height:100%;background:#120f26;color:var(--ink);font:16px/1.4
   var cachedUiV = +(load(K.uiv) || 0);
   if (!window.__uiSwap && cachedUiV > UI_VERSION && load(K.ui)) { window.__uiSwap = 1; document.open(); document.write(load(K.ui)); document.close(); return; }
   var $ = function (id) { return document.getElementById(id); };
+  // mods: Huellas.exe pasa la lista de archivos de la carpeta «Huellas mods»
+  var MODS = [];
+  try { var mm = /mods=([^&]+)/.exec(location.hash); if (mm) MODS = JSON.parse(decodeURIComponent(mm[1])) || []; } catch (e) { MODS = []; }
+  function modName(u) { return decodeURIComponent(String(u).split('/').pop()).replace(/\.js$/i, ''); }
   function status(t, kind) { $('msg').textContent = t; $('dot').className = 'dot' + (kind ? ' ' + kind : ''); }
   function prog(p) { $('prog').style.width = Math.round(p * 100) + '%'; }
   var latest = null, news = [];
@@ -104,6 +108,7 @@ html,body{margin:0;height:100%;background:#120f26;color:var(--ink);font:16px/1.4
     } else {
       p.appendChild(el('h2', '', 'Ajustes'));
       p.appendChild(el('div', 'meta', 'Launcher v' + UI_VERSION));
+      var mr = el('div', 'opt'); mr.appendChild(el('span', '', 'Mods instalados')); mr.appendChild(el('span', '', MODS.length ? MODS.map(modName).join(', ') : 'Ninguno')); p.appendChild(mr);
       [['Pantalla completa al abrir', K.fs, '1'], ['Buscar actualizaciones al abrir', K.auto, '1']].forEach(function (o) {
         var r = el('div', 'opt'); r.appendChild(el('span', '', o[0])); var on = (load(o[1]) || o[2]) === '1'; var b = el('button', 'navi', on ? 'Sí' : 'No');
         b.onclick = function () { store(o[1], on ? '0' : '1'); render(); }; r.appendChild(b); p.appendChild(r);
@@ -116,7 +121,7 @@ html,body{margin:0;height:100%;background:#120f26;color:var(--ink);font:16px/1.4
   function refresh() {
     var has = !!load(K.html); $('play').disabled = !has; $('chip').textContent = 'Versión ' + (load(K.ver) || '—');
     var last = +(load('huellas_ultima') || 0), d = last ? slots()[last - 1] : null;
-    $('playSub').textContent = !has ? 'Descargando el juego...' : d ? 'Continuar · Capítulo ' + (d.chapter || 1) : 'Empezar la aventura';
+    $('playSub').textContent = (!has ? 'Descargando el juego...' : d ? 'Continuar · Capítulo ' + (d.chapter || 1) : 'Empezar la aventura') + (MODS.length ? ' · ' + MODS.length + ' mod' + (MODS.length > 1 ? 's' : '') : '');
   }
   // 2) actualizaciones rápidas: se pide el último cambio exacto (sin cachés)
   function fetchT(u, ms) {
@@ -179,6 +184,7 @@ html,body{margin:0;height:100%;background:#120f26;color:var(--ink);font:16px/1.4
   function goFull() { try { if ((load(K.fs) || '1') === '1' && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(function () { }); } catch (e) { } }
   function play() {
     var html = load(K.html); if (!html) return;
+    if (MODS.length) { var inj = MODS.map(function (u) { return '<script src="' + String(u).replace(/"/g, '%22') + '"><\/script>'; }).join(''); html = html.lastIndexOf('</body>') > 0 ? html.replace(/<\/body>(?![\s\S]*<\/body>)/, inj + '</body>') : html + inj; }
     goFull(); $('fade').style.opacity = 1; running = false;
     setTimeout(function () { window.__desdeLauncher = true; document.open(); document.write(html); document.close(); }, 450);
   }

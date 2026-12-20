@@ -1,12 +1,13 @@
 {
-  "version": "2.9.3",
-  "launcher": 5,
+  "version": "3.0",
+  "launcher": 6,
   "fecha": "2026-12-19",
   "novedades": [
+    "¡Sistema de MODS! Pon archivos de mod en la carpeta «Huellas mods», junto a Huellas.exe",
+    "El multijugador ahora es un mod aparte: multijugador.js",
+    "Mod multijugador: mini historia «La Expedición del Arcoíris» con la Capitana Bigotes y 4 piedras de colores",
+    "Mod multijugador: bellotas por todo el mapa, tienda de Trapo y túneles compartidos (lo que cava uno lo ven todos)",
     "Multijugador: todo el mapa abierto, sin barreras: explorad el mundo entero juntos",
-    "Multijugador: ya no te echan de la sala si minimizas o cambias de ventana",
-    "Multijugador: si se corta la conexión, se reconecta solo",
-    "Multijugador: zona de juego más grande y sin rocas ni árboles que bloqueen el paso",
-    "Multijugador: menos datos por la red, va más fluido"
+    "Multijugador: ya no te echan de la sala si minimizas o cambias de ventana"
   ]
 }
