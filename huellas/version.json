@@ -1,14 +1,14 @@
 {
-  "version": "3.4.0",
+  "version": "3.4.1",
   "launcher": 6,
   "fecha": "2026-12-20",
   "novedades": [
+    "¡MÚSICA POR BIOMAS! Cada zona tiene su canción: campanillas en la Cumbre Helada, cuerdas celtas en el Bosque, laúd en la Pradera, piano en el Lago y las Colinas…",
+    "10 canciones CC0 (dominio público). Cámbialas en Mi música > Configurar música por bioma (y el volumen de cada zona)",
+    "Si prefieres la música principal de antes: Mi música > Modo",
     "NUEVO: Música por biomas (Pausa o título > Mi música > Configurar música por bioma): elige qué suena en cada zona y su volumen",
     "Biblioteca de música CC0 (piano, cuerdas celtas, laúd, campanillas, ambientes): llegará muy pronto al servidor",
     "Los menús largos ahora se desplazan y ya no se salen de la pantalla",
-    "ARREGLADO: partidas antiguas del capítulo 15 (crías de Brisa) daban error al cargar",
-    "Nube se ve como en su juego original: dibujada pixelada con bordes nítidos",
-    "Nube: las animaciones van siempre a la misma velocidad (antes iban demasiado rápidas en pantallas de más de 60 Hz) y las patas y la cola se apoyan bien en las cuestas",
-    "Si algo falla, el juego ya no se queda en negro: sigue funcionando y muestra el error arriba (haz una captura y mándasela a Claude)"
+    "ARREGLADO: partidas antiguas del capítulo 15 (crías de Brisa) daban error al cargar"
   ]
 }
