@@ -1,14 +1,14 @@
 {
-  "version": "3.6.2",
+  "version": "3.6.3",
   "launcher": 8,
   "fecha": "2026-12-20",
   "novedades": [
+    "ARREGLADO: la música podía quedarse en silencio para siempre si el navegador la bloqueaba al empezar y jugabas con mando. Ahora se reintenta sola cada 2 segundos",
+    "Con internet lento, la música ya no reinicia la descarga una y otra vez",
+    "Nuevo en Mi música: una línea que te dice qué está pasando con la música (sonando, cargando, bloqueada…). Si la pulsas, intenta ponerla otra vez",
     "ARREGLADO: a veces sonaba la música antigua en vez del piano. Ahora, si una canción de piano tarda o falla al cargar, suena otra de piano mientras se vuelve a intentar",
     "Si el navegador no deja sonar la música al empezar, el piano empieza en cuanto pulsas una tecla o tocas la pantalla",
     "El modo de música vuelve a «Música por biomas» (la música antigua solo suena si la eliges en Mi música > Modo)",
-    "ARREGLADO: después de usar el Modo prueba (o de cargar otra partida), aparecían personajes de otros capítulos en sitios raros, o desaparecían todos los animales. Ahora cada partida tiene solo los personajes que le tocan",
-    "Al cargar una partida también se limpian las escenas de cine, los recuerdos a medias, el compañero y la transformación de la partida anterior",
-    "Launcher: arreglado que se viera todo doble (dos pantallas encima) al actualizarse el propio launcher",
-    "🎬 Huellas es más dramático y emotivo: escenas de cine con cámara lenta, barras negras, color apagado y piano propio en los momentos clave"
+    "ARREGLADO: después de usar el Modo prueba (o de cargar otra partida), aparecían personajes de otros capítulos en sitios raros, o desaparecían todos los animales. Ahora cada partida tiene solo los personajes que le tocan"
   ]
 }
